@@ -348,21 +348,65 @@ export class GameEngine {
   private ready = false;
   private cbs: EngineCallbacks;
 
+  /** Device-pixel scale applied over the 960-wide world view. */
+  private viewScale = 1;
+  private framedW = 0;
+  private framedH = 0;
+
   constructor(canvas: HTMLCanvasElement, cbs: EngineCallbacks) {
     this.canvas = canvas;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("2d context missing");
     this.ctx = ctx;
     this.cbs = cbs;
-    if (!canvas.width) canvas.width = 960;
-    if (!canvas.height) canvas.height = 720;
     this.syncView();
   }
 
-  /** Keep camera/world view matched to the live canvas buffer (fills the stage). */
+  /**
+   * World stays 960 units wide so level layout does not change.
+   * Height follows the canvas CSS box (no 640–1400 lock), and the
+   * bitmap is CSS size × DPR so high-density screens stay sharp.
+   */
   syncView() {
-    VIEW_W = Math.max(640, this.canvas.width || 960);
-    VIEW_H = Math.max(560, this.canvas.height || 720);
+    const cssW = this.canvas.clientWidth;
+    const cssH = this.canvas.clientHeight;
+    if (cssW < 32 || cssH < 32) return;
+    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    VIEW_W = 960;
+    VIEW_H = Math.max(1, (VIEW_W * cssH) / cssW);
+    let bw = Math.max(1, Math.round(cssW * dpr));
+    let scale = bw / VIEW_W;
+    let bh = Math.max(1, Math.round(VIEW_H * scale));
+    const maxSide = 4096;
+    if (bw > maxSide || bh > maxSide) {
+      const k = maxSide / Math.max(bw, bh);
+      bw = Math.max(1, Math.round(bw * k));
+      scale = bw / VIEW_W;
+      bh = Math.max(1, Math.round(VIEW_H * scale));
+    }
+    if (this.canvas.width !== bw || this.canvas.height !== bh) {
+      this.canvas.width = bw;
+      this.canvas.height = bh;
+    }
+    this.viewScale = scale;
+    this.ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+    this.holdPlayerInView();
+  }
+
+  /** Keep the runner in frame when the stage aspect changes (rotate, HUD, pause). */
+  private holdPlayerInView() {
+    if (!this.level) return;
+    if (Math.abs(VIEW_W - this.framedW) < 1 && Math.abs(VIEW_H - this.framedH) < 1) return;
+    this.framedW = VIEW_W;
+    this.framedH = VIEW_H;
+    const targetX = this.px + 20 - VIEW_W * 0.38 + this.lookX;
+    const targetY = this.py + 30 - VIEW_H * 0.55 + this.lookY;
+    const maxCamX = Math.max(0, this.level.width - VIEW_W);
+    const maxCamY = this.level.height - VIEW_H;
+    const minCamY = Math.min(0, maxCamY);
+    this.camX = Math.max(0, Math.min(maxCamX, targetX));
+    this.camY = Math.max(minCamY, Math.min(maxCamY, targetY));
   }
 
   private adoptHeroSheet(key: string, img: HTMLImageElement | null) {
@@ -441,6 +485,7 @@ export class GameEngine {
    * @param keepProgress when true (Next Level), keep score/lives/ammo instead of full reset
    */
   startLevel(character: CharacterId, levelIndex: number, keepProgress = false) {
+    this.syncView();
     this.character = character;
     this.levelIdx = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
     this.level = LEVELS[this.levelIdx]!;
@@ -2088,6 +2133,7 @@ export class GameEngine {
     const ctx = this.ctx;
     const w = VIEW_W;
     const h = VIEW_H;
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, 0, 0);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
