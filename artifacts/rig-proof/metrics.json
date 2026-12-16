@@ -1,0 +1,305 @@
+{
+  "grok-9": {
+    "name": "grok-9",
+    "notes": [
+      "Profile on the turnaround faces left. Delivery frames are a horizontal mirror so the sheet faces right.",
+      "The profile shows one arm and one leg. The far pair is that same crop, drawn behind.",
+      "Chest wordmark and sine-wave sit on the front plate, which this profile does not show. They were not invented onto the side."
+    ],
+    "actions": {
+      "idle": {
+        "cell": [
+          363,
+          1608
+        ],
+        "baseline": 1560,
+        "hip_x": 192,
+        "margin": 48,
+        "head_lock": [
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          }
+        ],
+        "engine_aspect": [
+          {
+            "content": [
+              267,
+              1502
+            ],
+            "aspect": 0.177762982689747,
+            "height_limited": true
+          },
+          {
+            "content": [
+              267,
+              1508
+            ],
+            "aspect": 0.1770557029177719,
+            "height_limited": true
+          },
+          {
+            "content": [
+              267,
+              1512
+            ],
+            "aspect": 0.1765873015873016,
+            "height_limited": true
+          },
+          {
+            "content": [
+              267,
+              1506
+            ],
+            "aspect": 0.17729083665338646,
+            "height_limited": true
+          }
+        ]
+      },
+      "run": {
+        "cell": [
+          1166,
+          1573
+        ],
+        "baseline": 1525,
+        "hip_x": 730,
+        "margin": 48,
+        "head_lock": [
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 48942,
+            "exact": true
+          }
+        ],
+        "engine_aspect": [
+          {
+            "content": [
+              1070,
+              1477
+            ],
+            "aspect": 0.7244414353419093,
+            "height_limited": true
+          },
+          {
+            "content": [
+              656,
+              1400
+            ],
+            "aspect": 0.4685714285714286,
+            "height_limited": true
+          },
+          {
+            "content": [
+              1070,
+              1477
+            ],
+            "aspect": 0.7244414353419093,
+            "height_limited": true
+          },
+          {
+            "content": [
+              656,
+              1400
+            ],
+            "aspect": 0.4685714285714286,
+            "height_limited": true
+          }
+        ]
+      }
+    },
+    "counts": {
+      "hand": 21037,
+      "fore": 23179,
+      "upper": 18432,
+      "head": 48942,
+      "foot": 27616,
+      "shin": 35414,
+      "thigh": 20286,
+      "torso": 41287
+    },
+    "rest_mean_abs": 0.46780387225701014
+  },
+  "goblin": {
+    "name": "goblin",
+    "notes": [
+      "Both profiles on the right of the 360 sheet face left. Delivery frames are a horizontal mirror.",
+      "Hair, ear, and face are the canon profile crop. The hood stays on the jacket.",
+      "One sleeve and one pant leg are visible. The far pair reuses that crop.",
+      "The profile cuff is too short to bend on its own, so the sleeve and hand swing as one piece."
+    ],
+    "actions": {
+      "idle": {
+        "cell": [
+          230,
+          812
+        ],
+        "baseline": 784,
+        "hip_x": 111,
+        "margin": 28,
+        "head_lock": [
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          }
+        ],
+        "engine_aspect": [
+          {
+            "content": [
+              172,
+              746
+            ],
+            "aspect": 0.23056300268096513,
+            "height_limited": true
+          },
+          {
+            "content": [
+              172,
+              752
+            ],
+            "aspect": 0.22872340425531915,
+            "height_limited": true
+          },
+          {
+            "content": [
+              174,
+              756
+            ],
+            "aspect": 0.23015873015873015,
+            "height_limited": true
+          },
+          {
+            "content": [
+              172,
+              750
+            ],
+            "aspect": 0.22933333333333333,
+            "height_limited": true
+          }
+        ]
+      },
+      "run": {
+        "cell": [
+          520,
+          796
+        ],
+        "baseline": 768,
+        "hip_x": 310,
+        "margin": 28,
+        "head_lock": [
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 21330,
+            "exact": true
+          }
+        ],
+        "engine_aspect": [
+          {
+            "content": [
+              464,
+              740
+            ],
+            "aspect": 0.6270270270270271,
+            "height_limited": true
+          },
+          {
+            "content": [
+              328,
+              704
+            ],
+            "aspect": 0.4659090909090909,
+            "height_limited": true
+          },
+          {
+            "content": [
+              464,
+              740
+            ],
+            "aspect": 0.6270270270270271,
+            "height_limited": true
+          },
+          {
+            "content": [
+              328,
+              704
+            ],
+            "aspect": 0.4659090909090909,
+            "height_limited": true
+          }
+        ]
+      }
+    },
+    "counts": {
+      "hand": 5591,
+      "fore": 0,
+      "upper": 9625,
+      "head": 21330,
+      "foot": 11591,
+      "shin": 4435,
+      "thigh": 3515,
+      "torso": 13367
+    },
+    "rest_mean_abs": 0.8712385175799809
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "name": "grok-9",
+  "notes": [
+    "Profile on the turnaround faces left. Delivery frames are a horizontal mirror so the sheet faces right.",
+    "The profile shows one arm and one leg. The far pair is that same crop, drawn behind.",
+    "Chest wordmark and sine-wave sit on the front plate, which this profile does not show. They were not invented onto the side."
+  ],
+  "actions": {
+    "idle": {
+      "cell": [
+        363,
+        1608
+      ],
+      "baseline": 1560,
+      "hip_x": 192,
+      "margin": 48,
+      "head_lock": [
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        }
+      ],
+      "engine_aspect": [
+        {
+          "content": [
+            267,
+            1502
+          ],
+          "aspect": 0.177762982689747,
+          "height_limited": true
+        },
+        {
+          "content": [
+            267,
+            1508
+          ],
+          "aspect": 0.1770557029177719,
+          "height_limited": true
+        },
+        {
+          "content": [
+            267,
+            1512
+          ],
+          "aspect": 0.1765873015873016,
+          "height_limited": true
+        },
+        {
+          "content": [
+            267,
+            1506
+          ],
+          "aspect": 0.17729083665338646,
+          "height_limited": true
+        }
+      ]
+    },
+    "run": {
+      "cell": [
+        1166,
+        1573
+      ],
+      "baseline": 1525,
+      "hip_x": 730,
+      "margin": 48,
+      "head_lock": [
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 48942,
+          "exact": true
+        }
+      ],
+      "engine_aspect": [
+        {
+          "content": [
+            1070,
+            1477
+          ],
+          "aspect": 0.7244414353419093,
+          "height_limited": true
+        },
+        {
+          "content": [
+            656,
+            1400
+          ],
+          "aspect": 0.4685714285714286,
+          "height_limited": true
+        },
+        {
+          "content": [
+            1070,
+            1477
+          ],
+          "aspect": 0.7244414353419093,
+          "height_limited": true
+        },
+        {
+          "content": [
+            656,
+            1400
+          ],
+          "aspect": 0.4685714285714286,
+          "height_limited": true
+        }
+      ]
+    }
+  },
+  "counts": {
+    "hand": 21037,
+    "fore": 23179,
+    "upper": 18432,
+    "head": 48942,
+    "foot": 27616,
+    "shin": 35414,
+    "thigh": 20286,
+    "torso": 41287
+  },
+  "rest_mean_abs": 0.46780387225701014
+}
