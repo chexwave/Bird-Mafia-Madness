@@ -348,10 +348,18 @@ export class GameEngine {
   private ready = false;
   private cbs: EngineCallbacks;
 
-  /** Device-pixel scale applied over the 960-wide world view. */
+  /**
+   * Raster scale over the 960-wide world. Kept ≤ 1 so shadowBlur and
+   * full-screen fills stay in world pixels; CSS upscales the bitmap.
+   */
   private viewScale = 1;
   private framedW = 0;
   private framedH = 0;
+  private appliedFilter = "";
+  /** css width/height last rasterized, so the frame loop does not remeasure layout. */
+  private rasterW = 0;
+  private rasterH = 0;
+  private rasterDpr = 0;
 
   constructor(canvas: HTMLCanvasElement, cbs: EngineCallbacks) {
     this.canvas = canvas;
@@ -364,26 +372,27 @@ export class GameEngine {
 
   /**
    * World stays 960 units wide so level layout does not change.
-   * Height follows the canvas CSS box (no 640–1400 lock), and the
-   * bitmap is CSS size × DPR so high-density screens stay sharp.
+   * Height follows the stage. The bitmap stays at most 1.5× the CSS
+   * box and never wider than the 960-unit world, so a ~3.3 DPR phone
+   * does not rasterize a multi-megapixel frame. The element still
+   * fills the stage; the browser upscales.
    */
   syncView() {
     const cssW = this.canvas.clientWidth;
     const cssH = this.canvas.clientHeight;
     if (cssW < 32 || cssH < 32) return;
-    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+    if (cssW === this.rasterW && cssH === this.rasterH && dpr === this.rasterDpr) return;
+    this.rasterW = cssW;
+    this.rasterH = cssH;
+    this.rasterDpr = dpr;
     VIEW_W = 960;
     VIEW_H = Math.max(1, (VIEW_W * cssH) / cssW);
-    let bw = Math.max(1, Math.round(cssW * dpr));
-    let scale = bw / VIEW_W;
-    let bh = Math.max(1, Math.round(VIEW_H * scale));
-    const maxSide = 4096;
-    if (bw > maxSide || bh > maxSide) {
-      const k = maxSide / Math.max(bw, bh);
-      bw = Math.max(1, Math.round(bw * k));
-      scale = bw / VIEW_W;
-      bh = Math.max(1, Math.round(VIEW_H * scale));
-    }
+    // min(css × 1.5, world width): a little sharper than CSS pixels,
+    // never past the 960-wide world where blur and fills blow up.
+    const bw = Math.max(1, Math.round(Math.min(cssW * dpr, VIEW_W)));
+    const scale = bw / VIEW_W;
+    const bh = Math.max(1, Math.round(VIEW_H * scale));
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
       this.canvas.width = bw;
       this.canvas.height = bh;
@@ -527,6 +536,7 @@ export class GameEngine {
     cancelAnimationFrame(this.raf);
     input.clear();
     if (this.canvas?.style) this.canvas.style.filter = "";
+    this.appliedFilter = "";
     this.slowMo = 0;
     this.chromPulse = 0;
   }
@@ -749,7 +759,6 @@ export class GameEngine {
 
   private loop = (now: number) => {
     if (!this.running) return;
-    this.syncView();
     const raw = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.acc += raw;
@@ -2863,15 +2872,17 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // Canvas CSS filter for true desaturate when slow-mo is active
-    if (typeof this.canvas !== "undefined" && this.canvas.style) {
-      if (this.slowMo > 0) {
-        this.canvas.style.filter = "saturate(0.4) brightness(0.92) contrast(1.05)";
-      } else if (this.chromPulse > 0.15) {
-        this.canvas.style.filter = "contrast(1.08) saturate(1.15)";
-      } else {
-        this.canvas.style.filter = "contrast(1.06) saturate(1.08)";
-      }
+    // Canvas CSS filter for true desaturate when slow-mo is active.
+    // Skip the write when unchanged — a style mutation every frame forces layout.
+    const filter =
+      this.slowMo > 0
+        ? "saturate(0.4) brightness(0.92) contrast(1.05)"
+        : this.chromPulse > 0.15
+          ? "contrast(1.08) saturate(1.15)"
+          : "contrast(1.06) saturate(1.08)";
+    if (this.appliedFilter !== filter && this.canvas?.style) {
+      this.appliedFilter = filter;
+      this.canvas.style.filter = filter;
     }
 
     this.drawCinematicGrade(ctx, w, h);
@@ -2897,11 +2908,13 @@ export class GameEngine {
     ctx.fillRect(0, h * 0.72, w, h * 0.28);
     ctx.restore();
 
-    // Fine scanlines
+    // Fine scanlines. Step with the raster scale so a tall phone view
+    // does not issue hundreds of full-width fills per frame.
     ctx.save();
     ctx.globalAlpha = 0.055;
     ctx.fillStyle = "#000";
-    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+    const scan = Math.max(3, Math.round(4 / Math.max(0.35, this.viewScale)));
+    for (let y = 0; y < h; y += scan) ctx.fillRect(0, y, w, 1);
     ctx.restore();
 
     // Film grain (stable-ish per frame)
