@@ -1195,16 +1195,19 @@ export class GameEngine {
     let bestDx = this.facing * 200;
     let bestDy = -90;
     let best = 1e12;
+    let hingeAim = false;
     for (const p of this.platforms) {
       if (p.gone || (p.job !== "bridge" && p.job !== "cheer")) continue;
-      const dx = p.x + p.w * 0.5 - ox;
-      const dy = p.y + p.h * 0.4 - oy;
+      const target = p.job === "bridge" ? this.bridgeHinge(p) : p;
+      const dx = target.x + target.w * 0.5 - ox;
+      const dy = target.y + target.h * 0.5 - oy;
       if (dx * this.facing < -24) continue;
       const d = dx * dx + dy * dy;
-      if (d < 320 * 320 && d < best) {
+      if (d < 420 * 420 && d < best) {
         best = d;
         bestDx = dx;
         bestDy = dy;
+        hingeAim = p.job === "bridge";
       }
     }
     for (const b of this.birds) {
@@ -1217,6 +1220,7 @@ export class GameEngine {
         best = d;
         bestDx = dx;
         bestDy = dy;
+        hingeAim = false;
       }
     }
     if (this.level.horde && !this.bossGoalOpen && this.birds.length > 0 && this.birds.every((b) => b.dead)) {
@@ -1235,14 +1239,15 @@ export class GameEngine {
       if (d < best) {
         bestDx = dx;
         bestDy = dy;
+        hingeAim = false;
       }
     }
     const len = Math.hypot(bestDx, bestDy) || 1;
     let vx = (bestDx / len) * speed;
     let vy = (bestDy / len) * speed;
     if (vx * this.facing < speed * 0.2) vx = this.facing * speed * 0.55;
-    // Always keep a little loft so shots aren't glued to the horizon
-    if (vy > -40) vy = Math.min(vy, -55);
+    // Keep loft against birds. The drawbridge hinge sits on the near lip, below the gun.
+    if (!hingeAim && vy > -40) vy = Math.min(vy, -55);
     return { vx, vy };
   }
 
@@ -1507,6 +1512,18 @@ export class GameEngine {
             ty = this.boss.y + this.boss.h / 2;
           }
         }
+        for (const p of this.platforms) {
+          if (p.gone || p.job !== "bridge") continue;
+          const h = this.bridgeHinge(p);
+          const hx = h.x + h.w * 0.5;
+          const hy = h.y + h.h * 0.5;
+          const d = (hx - l.x) ** 2 + (hy - l.y) ** 2;
+          if (d < best) {
+            best = d;
+            tx = hx;
+            ty = hy;
+          }
+        }
         const ang = Math.atan2(ty - l.y, tx - l.x);
         const spd = Math.hypot(l.vx, l.vy) || 340;
         l.vx = l.vx * 0.88 + Math.cos(ang) * spd * 0.12;
@@ -1559,7 +1576,8 @@ export class GameEngine {
         }
         for (const p of this.platforms) {
           if (p.gone || (p.job !== "bridge" && p.job !== "cheer" && p.job !== "shoot")) continue;
-          if (!aabb(l, p)) continue;
+          const hit = p.job === "bridge" ? this.bridgeHinge(p) : p;
+          if (!aabb(l, hit)) continue;
           if (!l.nova && !l.pierce) l.life = 0;
           if (p.job === "shoot") {
             const bridge = this.platforms.find((b) => b.job === "bridge");
@@ -1567,7 +1585,7 @@ export class GameEngine {
           } else {
             this.breakProp(p);
           }
-          this.fx.hit(p.x + p.w * 0.5, p.y + 12, l.color);
+          this.fx.hit(hit.x + hit.w * 0.5, hit.y + hit.h * 0.45, l.color);
         }
       } else if (aabb(l, this.playerBox())) {
         if (this.shielding) {
@@ -3889,9 +3907,17 @@ export class GameEngine {
     }
   }
 
+  /** Near end of the drawbridge — the lip the runner approaches, not the span's middle. */
+  private bridgeHinge(p: Platform): Rect {
+    return { x: p.x + 2, y: p.y - 22, w: 76, h: 46 };
+  }
+
   private drawShotBridge(ctx: CanvasRenderingContext2D, p: Platform) {
     const go = p.job === "bridge-go";
     const t = go ? Math.min(1, (p.timer ?? 0) / 1.35) : 0;
+    const hinge = this.bridgeHinge(p);
+    const hx = hinge.x + hinge.w * 0.42;
+    const hy = p.y + 8;
     ctx.save();
     ctx.translate(p.x + p.w, p.y + 16);
     ctx.rotate(t * 0.42);
@@ -3917,15 +3943,17 @@ export class GameEngine {
     ctx.shadowColor = "#00f0ff";
     ctx.shadowBlur = go ? 4 : 12;
     ctx.strokeRect(p.x, p.y, p.w, 16);
-    const cx = p.x + p.w * 0.5;
-    const cy = p.y + 36;
     ctx.beginPath();
-    ctx.arc(cx, cy, 14, 0, Math.PI * 2);
-    ctx.moveTo(cx - 22, cy);
-    ctx.lineTo(cx + 22, cy);
-    ctx.moveTo(cx, cy - 22);
-    ctx.lineTo(cx, cy + 22);
+    ctx.arc(hx, hy, 11, 0, Math.PI * 2);
+    ctx.moveTo(hx - 18, hy);
+    ctx.lineTo(hx + 18, hy);
+    ctx.moveTo(hx, hy - 16);
+    ctx.lineTo(hx, hy + 16);
     ctx.stroke();
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#7ef9ff";
+    ctx.fillText("hinge", hx + 16, hy + 4);
     if (go) {
       ctx.strokeStyle = "#ffcc33";
       ctx.globalAlpha = 1 - t;
@@ -3937,7 +3965,6 @@ export class GameEngine {
       ctx.stroke();
     }
     ctx.restore();
-    if (!go) this.drawShootMark(ctx, p.x + p.w * 0.5, p.y - 36, "SHOOT");
   }
 
   private drawShootMark(ctx: CanvasRenderingContext2D, x: number, y: number, label: string) {
