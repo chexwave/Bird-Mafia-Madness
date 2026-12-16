@@ -12,6 +12,7 @@ This script only writes artifacts/rig-proof/. It does not touch the game.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,7 +54,9 @@ def from_premul(p: np.ndarray) -> np.ndarray:
     out = np.zeros(p.shape, np.uint8)
     out[:, :, :3] = np.clip(np.rint(rgb), 0, 255).astype(np.uint8)
     aa = np.clip(np.rint(a), 0, 255).astype(np.uint8)
-    aa[a < 10] = 0
+    # Hard matte. Soft bilinear edges were the light halo.
+    aa[a < 170] = 0
+    aa[a >= 170] = 255
     out[:, :, 3] = aa
     return out
 
@@ -351,6 +354,26 @@ class Rig:
     notes: list[str] = field(default_factory=list)
 
 
+def drop_light_fringe(img: np.ndarray) -> np.ndarray:
+    """Clear the light anti-aliased rim. Interior opaque pixels stay put."""
+    out = img.copy()
+    opaque = out[:, :, 3] == 255
+    if opaque.sum() < 40:
+        return out
+    interior = ndimage.binary_erosion(opaque, iterations=2)
+    if interior.sum() < 20:
+        interior = ndimage.binary_erosion(opaque, iterations=1)
+    if not interior.any():
+        return out
+    edge = opaque & ~interior
+    _, (iy, ix) = ndimage.distance_transform_edt(~interior, return_indices=True)
+    rgb = out[:, :, :3].astype(np.int16)
+    src = rgb[iy, ix]
+    lighter = edge & (rgb.sum(2) > src.sum(2) + 45)
+    out[:, :, 3][lighter] = 0
+    return out
+
+
 def build_sprites(
     crop: np.ndarray,
     won: dict[str, np.ndarray],
@@ -390,15 +413,13 @@ def build_sprites(
         alpha[need] = 255
         # A few pixels of joint overlap, feathered, taken from the canon crop.
         if name != "head":
-            overlap = ndimage.binary_dilation(known, iterations=3) & ~known & ~need
-            # Only overlap into the body, never into empty background.
+            overlap = ndimage.binary_dilation(known, iterations=2) & ~known & ~need
             body = np.zeros(crop.shape[:2], bool)
             for m in won.values():
                 body |= m
-            overlap &= ndimage.binary_dilation(body, iterations=2)
-            dist = ndimage.distance_transform_edt(~known)
-            fade = np.clip(255 * (1.0 - (dist - 1.0) / 3.5), 0, 220).astype(np.uint8)
-            alpha[overlap] = np.maximum(alpha[overlap], fade[overlap])
+            overlap &= body
+            # Solid overlap only. A faded edge composites as a light rim.
+            alpha[overlap] = 255
             rgba[:, :, :3][overlap] = crop[overlap]
         rgba[:, :, 3] = alpha
         # Extend this part's own colors into a disc at each hinge so the
@@ -421,6 +442,8 @@ def build_sprites(
         y0, y1 = int(ys.min()), int(ys.max()) + 1
         x0, x1 = int(xs.min()), int(xs.max()) + 1
         sprite = rgba[y0:y1, x0:x1].copy()
+        if name == "head":
+            sprite = drop_light_fringe(sprite)
         px, py = pivots[name]
         parts[name] = Part(name, sprite, (px - x0, py - y0), (float(px), float(py)), i)
     return parts
@@ -467,7 +490,9 @@ def hinge_pivots(won: dict[str, np.ndarray], fallback: dict[str, tuple[int, int]
     pivots["fore"] = band_center(won["fore"], 0.0, 0.28, fallback["fore"])
     pivots["hand"] = band_center(won["hand"], 0.0, 0.25, fallback["hand"])
     pivots["shin"] = row_center(body, won["shin"], 0.06, fallback["shin"])
-    pivots["foot"] = row_center(body, won["shin"], 0.94, fallback["foot"])
+    # Ankle is the top of the boot, not a point up in the calf. Rotating the
+    # boot around a mid-shin pivot is what threw the sole off the leg.
+    pivots["foot"] = band_center(won["foot"], 0.0, 0.16, fallback["foot"])
     caps = {
         "torso": [(*pivots["torso"], radii["hip"]), (*pivots["upper"], radii["shoulder"])],
         "upper": [(*pivots["upper"], radii["shoulder"]), (*pivots["fore"], radii["elbow"])],
@@ -557,7 +582,7 @@ def make_grok() -> Rig:
         mask=mask,
         parts=parts,
         discs=discs,
-        disc_radius={"shoulder": 12, "elbow": 13, "wrist": 8, "hip": 12, "knee": 14, "ankle": 11},
+        disc_radius={"shoulder": 28, "elbow": 24, "wrist": 16, "hip": 46, "knee": 48, "ankle": 36},
         heal=True,
         heal_radius=8,
         forward_sign=-1,  # face is toward -x before the delivery mirror
@@ -644,7 +669,7 @@ def make_goblin() -> Rig:
         mask=mask,
         parts=parts,
         discs=discs,
-        disc_radius={"shoulder": 6, "elbow": 5, "wrist": 5, "hip": 6, "knee": 5, "ankle": 5},
+        disc_radius={"shoulder": 14, "elbow": 12, "wrist": 11, "hip": 18, "knee": 16, "ankle": 14},
         heal=False,  # inked outlines; blur would mush the line art
         heal_radius=0,
         forward_sign=-1,
@@ -680,48 +705,206 @@ class Pose:
     elbow_n: float = 0
     arm_f: float = 0
     elbow_f: float = 0
-    bob: int = 0  # pixels, negative lifts the head and shoulders
-    foot_n: float = 0  # world angle of the sole; 0 keeps the canon foot angle
+    bob: int = 0  # extra head lift, negative is up. Head is translated only.
+    body_bob: int = 0  # whole-body lift, negative is up. Run only.
+    lean: float = 0  # torso degrees. Negative leans toward the face. Head does not rotate.
+    foot_n: float = 0  # added to the shin angle. 0 keeps the boot glued to the shin.
     foot_f: float = 0
 
 
-def idle_poses() -> list[Pose]:
-    # One angle. Frame 0 is the canon stance. The breath lifts only the head
-    # and sways the arms; the legs stay planted so the lift is not cancelled
-    # when the soles are put back on the baseline.
+def idle_poses(_rig: Rig | None = None) -> list[Pose]:
+    # One angle. Frame 0 is the canon stance. The breath lifts the head and
+    # sways the visible arm. Feet stay down, so the lift survives the baseline.
     out = []
-    for s in (0.0, 0.65, 1.0, 0.35):
+    for s in (0.0, 0.7, 1.0, 0.4):
         out.append(Pose(
-            arm_n=-10.0 * s,
-            elbow_n=14.0 * s,
-            arm_f=-10.0 * s,
-            elbow_f=14.0 * s,
-            bob=-int(round(10 * s)),
+            arm_n=-20.0 * s,
+            elbow_n=26.0 * s,
+            arm_f=-20.0 * s,
+            elbow_f=26.0 * s,
+            bob=-int(round(34 * s)),
         ))
     return out
 
 
-def run_poses() -> list[Pose]:
-    # Four-frame run. Signs are in pre-mirror space (face toward -x).
-    # forward_sign is applied by the caller via the pose numbers below:
-    # negative thigh swings the foot toward -x (the face) when forward_sign is -1
-    # and rotation is clockwise-positive. Tuned after the rotation self-test:
-    # clockwise-positive drops the limb toward +x (backward, away from the face).
-    # Elbow bend stays modest so the forearm does not flatten into a shelf.
-    return [
-        Pose(thigh_n=-34, knee_n=20, thigh_f=38, knee_f=34,
-             arm_n=26, elbow_n=30, arm_f=-28, elbow_f=34,
-             foot_n=-6, foot_f=8),
-        Pose(thigh_n=-4, knee_n=50, thigh_f=12, knee_f=40,
-             arm_n=6, elbow_n=18, arm_f=-8, elbow_f=22,
-             foot_n=4, foot_f=-4),
-        Pose(thigh_n=38, knee_n=34, thigh_f=-34, knee_f=20,
-             arm_n=-28, elbow_n=34, arm_f=26, elbow_f=30,
-             foot_n=8, foot_f=-6),
-        Pose(thigh_n=12, knee_n=40, thigh_f=-4, knee_f=50,
-             arm_n=-8, elbow_n=22, arm_f=6, elbow_f=18,
-             foot_n=-4, foot_f=4),
-    ]
+def _foot_points(rig: Rig) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Toe, heel, and sole offsets from the ankle pivot. Facing left: toe is -x."""
+    sp = rig.parts["foot"].sprite
+    piv = np.array(rig.parts["foot"].pivot, np.float64)
+    ys, xs = np.where(sp[:, :, 3] > 160)
+    if len(xs) < 8:
+        return np.array([-8.0, 6.0]), np.array([8.0, 6.0]), np.array([0.0, 8.0])
+    cut = np.quantile(ys, 0.78)
+    bottom = ys >= cut
+    bx, by = xs[bottom].astype(np.float64), ys[bottom].astype(np.float64)
+    toe = np.array([bx.min(), by[np.argmin(bx)]], np.float64) - piv
+    heel = np.array([bx.max(), by[np.argmax(bx)]], np.float64) - piv
+    sole = np.array([float(np.median(bx)), float(by.max())], np.float64) - piv
+    return toe, heel, sole
+
+
+def _solve_leg(target: np.ndarray, thigh: np.ndarray, shin: np.ndarray) -> tuple[float, float]:
+    """Two-bone IK. Positive knee bend folds the shin toward the back (+x)."""
+    L1 = float(np.linalg.norm(thigh))
+    L2 = float(np.linalg.norm(shin))
+    T = target.astype(np.float64).copy()
+    d = float(np.linalg.norm(T))
+    max_d = L1 + L2 - 0.75
+    min_d = abs(L1 - L2) + 0.75
+    if d > max_d and d > 1e-3:
+        T *= max_d / d
+        d = max_d
+    if d < min_d and d > 1e-3:
+        T *= min_d / d
+        d = min_d
+    d2 = d * d
+    target_dot = (d2 - L1 * L1 - L2 * L2) / 2.0
+    best: tuple[float, float, np.ndarray] | None = None
+    for k in np.linspace(0.0, 135.0, 271):
+        folded = thigh + rot_vec(shin, float(k))
+        err = abs(float(np.dot(thigh, rot_vec(shin, float(k)))) - target_dot)
+        if best is None or err < best[0]:
+            best = (err, float(k), folded)
+    assert best is not None
+    _err, knee, chain = best
+    ang_c = math.atan2(float(chain[1]), float(chain[0]))
+    ang_t = math.atan2(float(T[1]), float(T[0]))
+    thigh_deg = math.degrees(ang_t - ang_c)
+    while thigh_deg > 180:
+        thigh_deg -= 360
+    while thigh_deg < -180:
+        thigh_deg += 360
+    return thigh_deg, knee
+
+
+def _leg_vectors(rig: Rig) -> tuple[np.ndarray, np.ndarray, float]:
+    hip = np.array(rig.parts["thigh"].rest, np.float64)
+    knee = np.array(rig.parts["shin"].rest, np.float64)
+    ankle = np.array(rig.parts["foot"].rest, np.float64)
+    thigh = knee - hip
+    shin = ankle - knee
+    length = float(np.linalg.norm(thigh + shin))
+    return thigh, shin, length
+
+
+def _cycle_poses(rig: Rig, kind: str) -> list[Pose]:
+    """Standard walk/run keys. Feet are placed in world space, then solved with IK.
+
+    The figure faces left in rig space (sheets are mirrored later). Forward is -x.
+    A planted contact point keeps a fixed world x while the hip travels, so the
+    foot rolls (heel, flat, toe) instead of sliding.
+    Keys, in order, from the classic cycle: contact, down, passing, up, then the
+    other leg.
+    """
+    thigh_v, shin_v, leg = _leg_vectors(rig)
+    toe, heel, sole = _foot_points(rig)
+    step = leg * (1.05 if kind == "run" else 0.62)
+    # Hip height above the ground, as a fraction of the straight sole drop.
+    # Smaller = the body is lower.
+    if kind == "walk":
+        heights = [0.97, 0.92, 0.96, 1.00]
+        lifts = [0.0, 0.0, 0.10, 0.16]  # swing-leg clearance, fraction of leg
+        lead = 0.46
+    else:
+        heights = [0.93, 0.86, 0.96, 1.00]
+        lifts = [0.0, 0.02, 0.14, 0.20]
+        lead = 0.28
+    straight = float((thigh_v + shin_v)[1] + max(sole[1], heel[1], toe[1]))
+
+    def hip_world(i: int) -> float:
+        return -i * (step / 4.0)
+
+    def contact_local(which: str) -> np.ndarray:
+        if which == "heel":
+            return heel
+        if which == "toe":
+            return toe
+        return sole
+
+    def foot_target(i: int, strike_frame: int, H: float) -> tuple[np.ndarray, float]:
+        """Ankle offset from the hip, and the foot's world angle (clockwise +).
+
+        H is the shared hip height for this frame. Both legs use it.
+        """
+        phase = (i - strike_frame) % 8
+        # Walk keeps the back toe down through the next contact (double support).
+        # A run has no double support: the foot leaves on the passing pose and
+        # both feet are in the air on the up/flight key.
+        # The strike that owns this phase is `phase` frames before i, not the
+        # next strike. Using the next one put both feet on the same side.
+        strike_i = i - phase
+        plant_x = hip_world(strike_i) - lead * step
+        hx = hip_world(i)
+        leave = 4 if kind == "walk" else 2
+        if phase <= leave:
+            if kind == "walk":
+                ang = [-20, -4, 2, 26, 40][phase]
+                which = "heel" if phase == 0 else ("toe" if phase >= 3 else "sole")
+            else:
+                ang = [-8, 6, 22][phase]
+                which = "heel" if phase == 0 else ("toe" if phase == 2 else "sole")
+            lift = 0.0
+            wx = plant_x
+        else:
+            nxt = plant_x - 2.0 * step
+            t = (phase - leave) / float(8 - leave)
+            wx = plant_x + (nxt - plant_x) * t
+            lift = math.sin(t * math.pi) * (0.22 if kind == "run" else 0.15) * leg
+            if kind == "run" and phase in (3, 7):
+                lift += 0.05 * leg
+            ang = 36 * (1 - t) + (-18) * t
+            which = "sole"
+        local = contact_local(which)
+        rotated = rot_vec(local, ang)
+        # Ground is H below the hip. Lift raises the contact point.
+        ground_y = H - lift
+        ankle = np.array([wx - hx - rotated[0], ground_y - rotated[1]], np.float64)
+        return ankle, ang
+
+    poses: list[Pose] = []
+    for i in range(8):
+        hip_h = straight * heights[i % 4]
+        ankle_n, ang_n = foot_target(i, 0, hip_h)
+        ankle_f, ang_f = foot_target(i, 4, hip_h)
+        t_n, k_n = _solve_leg(ankle_n, thigh_v, shin_v)
+        t_f, k_f = _solve_leg(ankle_f, thigh_v, shin_v)
+        # Small roll relative to the shin. A world-space foot angle twists the
+        # boot off the calf. Heel strike is negative (toes up), toe-off is positive.
+        foot_n = ang_n
+        foot_f = ang_f
+        phase = i % 4
+        if kind == "walk":
+            lean = -6.0 + 3.0 * math.cos(2 * math.pi * i / 8.0)
+            swing = [32, 18, 0, -18, -32, -18, 0, 18][i]
+            elbow = 16.0
+        else:
+            lean = -15.0
+            swing = [48, 24, -8, -36, -48, -24, 8, 36][i]
+            elbow = 78.0
+        # Shorter reach on the down key, and the hip drops by the same amount
+        # so the planted foot stays on one ground line. The head takes only
+        # half of that dip, as a translation. The crop is never rotated.
+        dip = straight * (heights[0] - heights[phase])
+        # Keep the counter-lift small so the untilted head does not leave the collar.
+        head = int(round(max(-12.0, min(8.0, -0.22 * dip))))
+        poses.append(Pose(
+            thigh_n=t_n, knee_n=k_n, foot_n=foot_n,
+            thigh_f=t_f, knee_f=k_f, foot_f=foot_f,
+            arm_n=swing, elbow_n=elbow,
+            arm_f=-swing, elbow_f=elbow,
+            lean=lean,
+            body_bob=int(round(dip)),
+            bob=head,
+        ))
+    return poses
+
+
+def walk_poses(rig: Rig) -> list[Pose]:
+    return _cycle_poses(rig, "walk")
+
+
+def run_poses(rig: Rig) -> list[Pose]:
+    return _cycle_poses(rig, "run")
 
 
 def draw_disc(canvas: np.ndarray, center: tuple[float, float], radius: int, color: tuple[int, int, int]) -> None:
@@ -754,6 +937,51 @@ def heal_joints(canvas: np.ndarray, joints: list[tuple[float, float, int]], head
         interior = disc & opaque & (dist_out > 4) & ~protect & ~cyan
         rgb[interior] = rgb[interior] * 0.42 + blur[interior] * 0.58
     canvas[:, :, :3] = np.clip(np.rint(rgb), 0, 255).astype(np.uint8)
+
+
+def recolor_light_edge(canvas: np.ndarray) -> None:
+    """Replace the pale rim with the color just inside it. Does not grow the silhouette."""
+    opaque = canvas[:, :, 3] >= 200
+    if opaque.sum() < 80:
+        return
+    interior = ndimage.binary_erosion(opaque, iterations=2)
+    if interior.sum() < 30:
+        return
+    edge = opaque & ~interior
+    _, (iy, ix) = ndimage.distance_transform_edt(~interior, return_indices=True)
+    rgb = canvas[:, :, :3]
+    src = rgb[iy, ix]
+    lighter = edge & (rgb.astype(np.int16).sum(2) > src.astype(np.int16).sum(2) + 36)
+    rgb[lighter] = src[lighter]
+    canvas[:, :, 3][canvas[:, :, 3] < 200] = 0
+    canvas[:, :, 3][canvas[:, :, 3] >= 200] = 255
+
+
+def seal_joints(canvas: np.ndarray, joints: list[tuple[float, float, int]]) -> None:
+    """Paint a part-colored cap into the transparent wedge at each hinge."""
+    h, w = canvas.shape[:2]
+    yy, xx = np.ogrid[:h, :w]
+    for x, y, rad in joints:
+        if rad <= 0:
+            continue
+        disc = (xx - x) ** 2 + (yy - y) ** 2 <= float(rad) ** 2
+        opaque = canvas[:, :, 3] >= 200
+        sample = disc & opaque
+        if int(sample.sum()) < 12:
+            continue
+        cols = canvas[:, :, :3][sample].astype(np.int16)
+        luma = cols.sum(1)
+        # Skip the pale rim when picking the cap color.
+        keep = luma < np.percentile(luma, 80)
+        if int(keep.sum()) >= 8:
+            cols = cols[keep]
+        color = np.median(cols, axis=0).astype(np.uint8)
+        dist = ndimage.distance_transform_edt(~opaque)
+        hole = disc & (canvas[:, :, 3] == 0) & (dist <= max(4.0, rad * 0.72))
+        if not hole.any():
+            continue
+        canvas[hole, :3] = color
+        canvas[hole, 3] = 255
 
 
 def fill_gaps(canvas: np.ndarray, head_box: tuple[int, int, int, int] | None, radius: int = 5) -> None:
@@ -797,10 +1025,10 @@ def render_pose(rig: Rig, pose: Pose, clean: bool) -> tuple[np.ndarray, dict]:
     def jpos(rest: tuple[float, float], origin: np.ndarray, origin_rest: np.ndarray, angle: float) -> np.ndarray:
         return origin + rot_vec(np.array(rest, np.float64) - origin_rest, angle)
 
-    # Torso, chest, and legs stay untranslated. Only the head uses `bob`,
-    # as an integer lift, so a breath is not cancelled when soles are pinned
-    # to the baseline and the chest pixels are not resampled.
-    hip = np.array([pad + hip0[0], pad + hip0[1]], np.float64)
+    # body_bob lifts the whole figure. Head bob is an extra translation on top.
+    # Lean rotates the torso and the arm sockets. The head sprite is not rotated.
+    lean = float(pose.lean)
+    hip = np.array([pad + hip0[0], pad + hip0[1] + pose.body_bob], np.float64)
     shoulder_rest = np.array(p["upper"].rest, np.float64)
     elbow_rest = np.array(p["fore"].rest, np.float64)
     wrist_rest = np.array(p["hand"].rest, np.float64)
@@ -809,13 +1037,12 @@ def render_pose(rig: Rig, pose: Pose, clean: bool) -> tuple[np.ndarray, dict]:
     neck_rest = np.array(p["head"].rest, np.float64)
     torso_rest = np.array(p["torso"].rest, np.float64)
 
-    neck = np.array([pad + neck_rest[0], pad + neck_rest[1] + pose.bob], np.float64)
-    shoulder0 = np.array([pad + shoulder_rest[0], pad + shoulder_rest[1]], np.float64)
+    neck = hip + rot_vec(neck_rest - hip0, lean) + np.array([0.0, float(pose.bob)])
+    shoulder0 = hip + rot_vec(shoulder_rest - hip0, lean)
 
     def arm_chain(shoulder_local: float, elbow_local: float):
-        ang_u = shoulder_local
-        shoulder = shoulder0  # torso angle is 0; shoulder is the upper-arm pivot
-        # Upper arm rotates around the shoulder. Elbow is a fixed offset in the arm.
+        ang_u = lean + shoulder_local
+        shoulder = shoulder0
         elbow = shoulder + rot_vec(elbow_rest - shoulder_rest, ang_u)
         ang_f = ang_u + elbow_local
         wrist = elbow + rot_vec(wrist_rest - elbow_rest, ang_f)
@@ -830,15 +1057,27 @@ def render_pose(rig: Rig, pose: Pose, clean: bool) -> tuple[np.ndarray, dict]:
         ang_foot = ang_s + foot_world
         return knee, ankle, ang_t, ang_s, ang_foot
 
-    def blit_part(name: str, world_pivot: np.ndarray, angle: float) -> None:
+    def blit_part(name: str, world_pivot: np.ndarray, angle: float, shade: float = 1.0) -> None:
         part = p[name]
+        if part.sprite[:, :, 3].sum() == 0:
+            return
         if clean:
             sprite, piv = rotate_image(part.sprite, angle, part.pivot, order=1)
         else:
             sprite, piv = rotate_image(part.sprite, angle, part.pivot, order=0)
+        if shade < 0.999:
+            sprite = sprite.copy()
+            sprite[:, :, :3] = np.clip(sprite[:, :, :3].astype(np.float32) * shade, 0, 255).astype(np.uint8)
         x = int(round(world_pivot[0] - piv[0]))
         y = int(round(world_pivot[1] - piv[1]))
         src_over(canvas, sprite, x, y)
+
+    def tuck(shoulder: np.ndarray, wrist: np.ndarray) -> np.ndarray:
+        # Pull the hand up into the cuff so the ribbed hem is covered.
+        gap = 18.0 if rig.name == "goblin" else 8.0
+        v = wrist - shoulder
+        n = float(np.hypot(v[0], v[1])) or 1.0
+        return wrist - v / n * gap
 
     def maybe_disc(joint: str, at: np.ndarray) -> None:
         if not clean:
@@ -851,32 +1090,31 @@ def render_pose(rig: Rig, pose: Pose, clean: bool) -> tuple[np.ndarray, dict]:
     if not rig.use_forearm:
         ang_ef = ang_uf
         wr_f = sh_f + rot_vec(wrist_rest - shoulder_rest, ang_uf)
+    wr_f = tuck(sh_f, wr_f)
+    far = 0.74
     maybe_disc("hip", hip)
     maybe_disc("knee", knee_f)
-    blit_part("thigh", hip, ang_tf)
-    blit_part("shin", knee_f, ang_sf)
+    blit_part("thigh", hip, ang_tf, far)
+    blit_part("shin", knee_f, ang_sf, far)
     maybe_disc("ankle", ankle_f)
-    blit_part("foot", ankle_f, ang_ff)
+    blit_part("foot", ankle_f, ang_ff, far)
     maybe_disc("shoulder", sh_f)
-    blit_part("upper", sh_f, ang_uf)
+    blit_part("upper", sh_f, ang_uf, far)
     if rig.use_forearm:
         maybe_disc("elbow", el_f)
-        blit_part("fore", el_f, ang_ef)
+        blit_part("fore", el_f, ang_ef, far)
     maybe_disc("wrist", wr_f)
-    blit_part("hand", wr_f, ang_ef)
+    blit_part("hand", wr_f, ang_ef, far)
 
-    # Torso is unrotated. Its sprite pivot lands on the (lifted) hip, but the
-    # torso art itself was cut around the hip pivot, so a pure bob would also
-    # lift the chest. Keep the chest on the canon pixels: draw torso at bob 0
-    # and let only the head and arms breathe. That keeps the chest RGB exact.
-    torso_anchor = np.array([pad + torso_rest[0], pad + torso_rest[1]], np.float64)
-    blit_part("torso", torso_anchor, 0)
+    # Torso pivot is the hip. Lean 0 on the idle rest frame does not resample it.
+    blit_part("torso", hip, lean)
 
     knee_n, ankle_n, ang_tn, ang_sn, ang_fn = leg_chain(pose.thigh_n, pose.knee_n, pose.foot_n)
     sh_n, el_n, wr_n, ang_un, ang_en = arm_chain(pose.arm_n, pose.elbow_n if rig.use_forearm else 0.0)
     if not rig.use_forearm:
         ang_en = ang_un
         wr_n = sh_n + rot_vec(wrist_rest - shoulder_rest, ang_un)
+    wr_n = tuck(sh_n, wr_n)
     maybe_disc("knee", knee_n)
     blit_part("thigh", hip, ang_tn)
     blit_part("shin", knee_n, ang_sn)
@@ -900,19 +1138,23 @@ def render_pose(rig: Rig, pose: Pose, clean: bool) -> tuple[np.ndarray, dict]:
     # pure integer lift of the canon head sprite.
     head_box = (head_x, head_y, head_x + head.sprite.shape[1], head_y + head.sprite.shape[0])
     if clean:
-        heal_joints(canvas, [
-            (float(sh_n[0]), float(sh_n[1]), rig.disc_radius["shoulder"] + 2),
-            (float(el_n[0]), float(el_n[1]), rig.disc_radius["elbow"] + 2),
-            (float(wr_n[0]), float(wr_n[1]), rig.disc_radius["wrist"] + 2),
-            (float(hip[0]), float(hip[1]), rig.disc_radius["hip"] + 2),
-            (float(knee_n[0]), float(knee_n[1]), rig.disc_radius["knee"] + 2),
-            (float(ankle_n[0]), float(ankle_n[1]), rig.disc_radius["ankle"] + 2),
-            (float(sh_f[0]), float(sh_f[1]), rig.disc_radius["shoulder"] + 2),
-            (float(el_f[0]), float(el_f[1]), rig.disc_radius["elbow"] + 2),
-            (float(knee_f[0]), float(knee_f[1]), rig.disc_radius["knee"] + 2),
-            (float(ankle_f[0]), float(ankle_f[1]), rig.disc_radius["ankle"] + 2),
-        ], head_box)
-        fill_gaps(canvas, head_box, radius=6 if rig.name == "grok-9" else 4)
+        recolor_light_edge(canvas)
+        joints = [
+            (float(hip[0]), float(hip[1]), rig.disc_radius["hip"]),
+            (float(knee_n[0]), float(knee_n[1]), rig.disc_radius["knee"]),
+            (float(knee_f[0]), float(knee_f[1]), rig.disc_radius["knee"]),
+            (float(ankle_n[0]), float(ankle_n[1]), rig.disc_radius["ankle"]),
+            (float(ankle_f[0]), float(ankle_f[1]), rig.disc_radius["ankle"]),
+            (float(sh_n[0]), float(sh_n[1]), rig.disc_radius["shoulder"]),
+            (float(sh_f[0]), float(sh_f[1]), rig.disc_radius["shoulder"]),
+            (float(el_n[0]), float(el_n[1]), rig.disc_radius["elbow"]),
+            (float(wr_n[0]), float(wr_n[1]), rig.disc_radius["wrist"]),
+            (float(wr_f[0]), float(wr_f[1]), rig.disc_radius["wrist"]),
+            (float(neck[0]), float(neck[1]), 28 if rig.name == "grok-9" else 14),
+        ]
+        seal_joints(canvas, joints)
+        fill_gaps(canvas, None, radius=8 if rig.name == "grok-9" else 5)
+        recolor_light_edge(canvas)
     paste_exact(canvas, head.sprite, head_x, head_y)
 
     meta = {
@@ -924,7 +1166,7 @@ def render_pose(rig: Rig, pose: Pose, clean: bool) -> tuple[np.ndarray, dict]:
     return canvas, meta
 
 
-def place_cells(frames: list[tuple[np.ndarray, dict]], margin: int) -> tuple[list[np.ndarray], dict]:
+def place_cells(frames: list[tuple[np.ndarray, dict]], margin: int, pin_each_foot: bool) -> tuple[list[np.ndarray], dict]:
     measures = []
     for canvas, meta in frames:
         box = bbox_alpha(canvas, 8)
@@ -935,13 +1177,20 @@ def place_cells(frames: list[tuple[np.ndarray, dict]], margin: int) -> tuple[lis
         measures.append({
             "rear": hx - x0,
             "front": x1 - hx,
-            "above": y1 - y0,  # full height, foot is y1
+            "above": y1 - y0,
+            "top": y0,
             "foot": y1,
             "box": box,
         })
     rear = max(m["rear"] for m in measures)
     front = max(m["front"] for m in measures)
-    tall = max(m["above"] for m in measures)
+    # Idle pins every sole to the line, so a head lift stays. The run shares
+    # one ground, so a passing frame whose feet are higher actually floats.
+    ground = max(m["foot"] for m in measures)
+    if pin_each_foot:
+        tall = max(m["above"] for m in measures)
+    else:
+        tall = max(ground - m["top"] for m in measures)
     cell_w = int(np.ceil(rear + front + margin * 2))
     cell_h = int(np.ceil(tall + margin * 2))
     hip_x = int(round(margin + rear))
@@ -951,7 +1200,7 @@ def place_cells(frames: list[tuple[np.ndarray, dict]], margin: int) -> tuple[lis
     for (canvas, meta), m in zip(frames, measures):
         cell = np.zeros((cell_h, cell_w, 4), np.uint8)
         dx = int(round(hip_x - meta["hip"][0]))
-        dy = int(round(baseline - m["foot"]))
+        dy = int(round(baseline - (m["foot"] if pin_each_foot else ground)))
         src_over(cell, canvas, dx, dy)
         cells.append(cell)
         hx, hy = meta["head_xy"]
@@ -982,19 +1231,64 @@ def match_head(cell: np.ndarray, sprite: np.ndarray, x: int, y: int) -> tuple[in
     return int(bad.sum()), int(interior.sum())
 
 
+def _scale_nearest(fr: np.ndarray, scale: float) -> np.ndarray:
+    nw = max(1, int(round(fr.shape[1] * scale)))
+    nh = max(1, int(round(fr.shape[0] * scale)))
+    return np.asarray(Image.fromarray(fr).resize((nw, nh), Image.Resampling.NEAREST))
+
+
+def _body_scale(frames: list[np.ndarray], target_h: int) -> float:
+    heights = []
+    for fr in frames:
+        box = bbox_alpha(fr, 12)
+        heights.append((box[3] - box[1]) if box else fr.shape[0])
+    return target_h / (max(heights) or 1)
+
+
+def save_gif(path: Path, frames: list[np.ndarray], target_body_h: int, live: list[np.ndarray] | None = None) -> None:
+    """Nearest GIF at a shared scale, so a bob or a flight frame is not cropped away.
+
+    When `live` is set, each frame is the rig on the left and the current
+    sprite on the right. An 8-frame cycle holds each live frame for two beats.
+    """
+    scale = _body_scale(frames, target_body_h)
+    images = []
+    for i, fr in enumerate(frames):
+        rgb = composite_on((14, 16, 22), _scale_nearest(fr, scale))
+        if live:
+            other = live[(i // 2) % len(live)] if len(frames) > len(live) else live[i % len(live)]
+            live_scale = target_body_h / max(1, other.shape[0])
+            right = composite_on((14, 16, 22), _scale_nearest(other, live_scale))
+            gap = np.full((max(rgb.shape[0], right.shape[0]), 8, 3), 40, np.uint8)
+            canvas = np.zeros((gap.shape[0], rgb.shape[1] + 8 + right.shape[1], 3), np.uint8)
+            canvas[:] = (14, 16, 22)
+            canvas[: rgb.shape[0], : rgb.shape[1]] = rgb
+            canvas[: right.shape[0], rgb.shape[1] + 8 :] = right
+            # Ground line under both, so a floating frame is obvious.
+            canvas[-1, :, :] = (90, 96, 110)
+            rgb = canvas
+        images.append(Image.fromarray(rgb).quantize(colors=64, method=Image.Quantize.MEDIANCUT))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    images[0].save(path, save_all=True, append_images=images[1:], duration=140, loop=0, disposal=2)
+
+
 def save_png(path: Path, arr: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(arr).save(path)
 
 
-def sheet_2x2(frames: list[np.ndarray]) -> np.ndarray:
+def grid_sheet(frames: list[np.ndarray], cols: int) -> np.ndarray:
     h, w = frames[0].shape[:2]
-    sheet = np.zeros((h * 2, w * 2, 4), np.uint8)
+    rows = (len(frames) + cols - 1) // cols
+    sheet = np.zeros((h * rows, w * cols, 4), np.uint8)
     for i, fr in enumerate(frames):
-        r, c = divmod(i, 2)
-        # row-major: 0 1 / 2 3, so col = i % 2, row = i // 2
+        r, c = divmod(i, cols)
         sheet[r * h : (r + 1) * h, c * w : (c + 1) * w] = fr
     return sheet
+
+
+def sheet_2x2(frames: list[np.ndarray]) -> np.ndarray:
+    return grid_sheet(frames[:4], 2)
 
 
 def part_map_image(rig: Rig) -> np.ndarray:
@@ -1081,12 +1375,19 @@ def fit_height(sprite: np.ndarray, height: int) -> np.ndarray:
     return np.asarray(Image.fromarray(sprite).resize((w, height), Image.Resampling.BOX))
 
 
-def compare_image(rig: Rig, canon_rgba: np.ndarray, idle: list[np.ndarray], run: list[np.ndarray]) -> np.ndarray:
+def compare_image(
+    rig: Rig,
+    canon_rgba: np.ndarray,
+    idle: list[np.ndarray],
+    run: list[np.ndarray],
+    top_name: str = "idle",
+    bot_name: str = "run",
+) -> np.ndarray:
     h = 560
     canon = fit_height(canon_rgba, h)
     rows = []
-    labels_top = ["canon profile", "idle 0", "idle 1", "idle 2", "idle 3"]
-    labels_bot = ["canon profile", "run 0", "run 1", "run 2", "run 3"]
+    labels_top = ["canon profile"] + [f"{top_name} {i}" for i in range(len(idle))]
+    labels_bot = ["canon profile"] + [f"{bot_name} {i}" for i in range(len(run))]
     panels = []
     gap = 18
     for labels, frames in ((labels_top, [canon] + [fit_height(f, h) for f in idle]),
@@ -1224,7 +1525,12 @@ def build_character(rig: Rig, live_idle: str, live_run: str) -> dict:
     save_png(dest / "canon-profile-facing-right.png", canon)
 
     delivered: dict[str, list[np.ndarray]] = {}
-    for action, poses in (("idle", idle_poses()), ("run", run_poses())):
+    actions = (
+        ("idle", idle_poses(rig), True),
+        ("walk", walk_poses(rig), False),
+        ("run", run_poses(rig), False),
+    )
+    for action, poses, pin_feet in actions:
         for clean, folder in ((False, "raw"), (True, "cleaned")):
             rendered = [render_pose(rig, pose, clean=clean) for pose in poses]
             if action == "idle" and clean:
@@ -1232,7 +1538,11 @@ def build_character(rig: Rig, live_idle: str, live_run: str) -> dict:
                 save_png(dest / "rest-diff.png", diff)
                 metrics["rest_mean_abs"] = err
                 print(f"  rest mean abs RGB {err:.2f}")
-            cells, info = place_cells(rendered, margin=48 if rig.name == "grok-9" else 28)
+            cells, info = place_cells(
+                rendered,
+                margin=48 if rig.name == "grok-9" else 28,
+                pin_each_foot=pin_feet,
+            )
             head_sprite = rig.parts["head"].sprite
             head_flip = np.ascontiguousarray(np.flip(head_sprite, 1))
             flipped = []
@@ -1251,8 +1561,18 @@ def build_character(rig: Rig, live_idle: str, live_run: str) -> dict:
                 save_png(dest / folder / f"{action}-{i}.png", fr)
             if clean:
                 delivered[action] = flipped
-                sheet = sheet_2x2(flipped)
-                save_png(dest / f"{action}-sheet.png", sheet)
+                if action == "walk":
+                    # Engine 2×2 is contact, passing, contact, passing.
+                    save_png(dest / "walk-sheet.png", sheet_2x2([flipped[i] for i in (0, 2, 4, 6)]))
+                    save_png(dest / "walk-8-strip.png", grid_sheet(flipped, 8))
+                    save_png(dest / "walk-8-grid.png", grid_sheet(flipped, 4))
+                elif action == "run":
+                    # Engine 2×2 loops contact, flight, contact, flight.
+                    save_png(dest / "run-sheet.png", sheet_2x2([flipped[i] for i in (0, 3, 4, 7)]))
+                    save_png(dest / "run-8-strip.png", grid_sheet(flipped, 8))
+                    save_png(dest / "run-8-grid.png", grid_sheet(flipped, 4))
+                else:
+                    save_png(dest / f"{action}-sheet.png", sheet_2x2(flipped))
                 # Engine scale check: height-limited if crop aspect < 84/86.
                 aspects = []
                 for fr in flipped:
@@ -1269,10 +1589,29 @@ def build_character(rig: Rig, live_idle: str, live_run: str) -> dict:
                     "engine_aspect": aspects,
                 }
                 print(f"  {action} cell {info['cell']} head lock {[lk['mismatched_interior_pixels'] for lk in locks]}")
+                live = live_frames(Path(live_run if action != "idle" else live_idle))
+                save_gif(dest / f"{action}-ingame.gif", flipped, 86, live=live)
+                save_gif(dest / f"{action}-ingame-4x.gif", flipped, 86 * 4, live=live)
 
-    save_png(dest / "compare-canon.png", compare_image(rig, canon, delivered["idle"], delivered["run"]))
-    save_png(dest / "ingame-preview-idle.png", preview_image(rig.name, "idle", delivered["idle"], live_frames(Path(live_idle))))
-    save_png(dest / "ingame-preview-run.png", preview_image(rig.name, "run", delivered["run"], live_frames(Path(live_run))))
+    save_png(dest / "compare-canon.png", compare_image(
+        rig, canon, delivered["idle"], [delivered["walk"][i] for i in (0, 2, 4, 6)],
+        top_name="idle", bot_name="walk",
+    ))
+    save_png(dest / "compare-run.png", compare_image(
+        rig, canon,
+        [delivered["run"][i] for i in (0, 1, 2, 3)],
+        [delivered["run"][i] for i in (4, 5, 6, 7)],
+        top_name="run", bot_name="run",
+    ))
+    live_idle_fr = live_frames(Path(live_idle))
+    live_run_fr = live_frames(Path(live_run))
+    save_png(dest / "ingame-preview-idle.png", preview_image(rig.name, "idle", delivered["idle"], live_idle_fr))
+    save_png(dest / "ingame-preview-walk.png", preview_image(
+        rig.name, "walk", [delivered["walk"][i] for i in (0, 2, 4, 6)], live_run_fr,
+    ))
+    save_png(dest / "ingame-preview-run.png", preview_image(
+        rig.name, "run", [delivered["run"][i] for i in (0, 3, 4, 7)], live_run_fr,
+    ))
     # Combined preview the brief asked for: one image with both actions.
     idle_p = np.asarray(Image.open(dest / "ingame-preview-idle.png").convert("RGB"))
     run_p = np.asarray(Image.open(dest / "ingame-preview-run.png").convert("RGB"))

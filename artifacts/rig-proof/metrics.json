@@ -9,130 +9,299 @@
     "actions": {
       "idle": {
         "cell": [
-          363,
-          1608
+          375,
+          1630
         ],
-        "baseline": 1560,
-        "hip_x": 192,
+        "baseline": 1582,
+        "hip_x": 190,
         "margin": 48,
         "head_lock": [
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           }
         ],
         "engine_aspect": [
           {
             "content": [
-              267,
-              1502
+              263,
+              1500
             ],
-            "aspect": 0.177762982689747,
+            "aspect": 0.17533333333333334,
             "height_limited": true
           },
           {
             "content": [
-              267,
-              1508
+              263,
+              1524
             ],
-            "aspect": 0.1770557029177719,
+            "aspect": 0.1725721784776903,
             "height_limited": true
           },
           {
             "content": [
-              267,
-              1512
+              279,
+              1534
             ],
-            "aspect": 0.1765873015873016,
+            "aspect": 0.181877444589309,
             "height_limited": true
           },
           {
             "content": [
-              267,
-              1506
+              263,
+              1514
             ],
-            "aspect": 0.17729083665338646,
+            "aspect": 0.1737120211360634,
+            "height_limited": true
+          }
+        ]
+      },
+      "walk": {
+        "cell": [
+          932,
+          1596
+        ],
+        "baseline": 1548,
+        "hip_x": 490,
+        "margin": 48,
+        "head_lock": [
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          }
+        ],
+        "engine_aspect": [
+          {
+            "content": [
+              836,
+              1450
+            ],
+            "aspect": 0.576551724137931,
+            "height_limited": true
+          },
+          {
+            "content": [
+              647,
+              1438
+            ],
+            "aspect": 0.44993045897079276,
+            "height_limited": true
+          },
+          {
+            "content": [
+              511,
+              1474
+            ],
+            "aspect": 0.3466757123473541,
+            "height_limited": true
+          },
+          {
+            "content": [
+              619,
+              1441
+            ],
+            "aspect": 0.42956280360860516,
+            "height_limited": true
+          },
+          {
+            "content": [
+              836,
+              1448
+            ],
+            "aspect": 0.5773480662983426,
+            "height_limited": true
+          },
+          {
+            "content": [
+              638,
+              1436
+            ],
+            "aspect": 0.44428969359331477,
+            "height_limited": true
+          },
+          {
+            "content": [
+              511,
+              1474
+            ],
+            "aspect": 0.3466757123473541,
+            "height_limited": true
+          },
+          {
+            "content": [
+              628,
+              1443
+            ],
+            "aspect": 0.4352044352044352,
             "height_limited": true
           }
         ]
       },
       "run": {
         "cell": [
-          1166,
-          1573
+          1008,
+          1584
         ],
-        "baseline": 1525,
-        "hip_x": 730,
+        "baseline": 1536,
+        "hip_x": 560,
         "margin": 48,
         "head_lock": [
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 48942,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 47198,
             "exact": true
           }
         ],
         "engine_aspect": [
           {
             "content": [
-              1070,
-              1477
+              895,
+              1441
             ],
-            "aspect": 0.7244414353419093,
+            "aspect": 0.6210964607911172,
             "height_limited": true
           },
           {
             "content": [
-              656,
-              1400
+              881,
+              1391
             ],
-            "aspect": 0.4685714285714286,
+            "aspect": 0.6333572969086988,
             "height_limited": true
           },
           {
             "content": [
-              1070,
-              1477
+              790,
+              1417
             ],
-            "aspect": 0.7244414353419093,
+            "aspect": 0.5575158786167961,
             "height_limited": true
           },
           {
             "content": [
-              656,
-              1400
+              804,
+              1436
             ],
-            "aspect": 0.4685714285714286,
+            "aspect": 0.5598885793871866,
+            "height_limited": true
+          },
+          {
+            "content": [
+              895,
+              1441
+            ],
+            "aspect": 0.6210964607911172,
+            "height_limited": true
+          },
+          {
+            "content": [
+              881,
+              1391
+            ],
+            "aspect": 0.6333572969086988,
+            "height_limited": true
+          },
+          {
+            "content": [
+              790,
+              1417
+            ],
+            "aspect": 0.5575158786167961,
+            "height_limited": true
+          },
+          {
+            "content": [
+              804,
+              1436
+            ],
+            "aspect": 0.5598885793871866,
             "height_limited": true
           }
         ]
@@ -148,7 +317,7 @@
       "thigh": 20286,
       "torso": 41287
     },
-    "rest_mean_abs": 0.46780387225701014
+    "rest_mean_abs": 18.76053463541001
   },
   "goblin": {
     "name": "goblin",
@@ -161,31 +330,31 @@
     "actions": {
       "idle": {
         "cell": [
-          230,
-          812
+          254,
+          835
         ],
-        "baseline": 784,
+        "baseline": 807,
         "hip_x": 111,
         "margin": 28,
         "head_lock": [
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           }
         ],
@@ -193,98 +362,267 @@
           {
             "content": [
               172,
-              746
+              745
             ],
-            "aspect": 0.23056300268096513,
+            "aspect": 0.23087248322147652,
+            "height_limited": true
+          },
+          {
+            "content": [
+              181,
+              769
+            ],
+            "aspect": 0.235370611183355,
+            "height_limited": true
+          },
+          {
+            "content": [
+              198,
+              779
+            ],
+            "aspect": 0.25417201540436457,
             "height_limited": true
           },
           {
             "content": [
               172,
-              752
+              759
             ],
-            "aspect": 0.22872340425531915,
+            "aspect": 0.22661396574440051,
+            "height_limited": true
+          }
+        ]
+      },
+      "walk": {
+        "cell": [
+          460,
+          798
+        ],
+        "baseline": 770,
+        "hip_x": 271,
+        "margin": 28,
+        "head_lock": [
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          }
+        ],
+        "engine_aspect": [
+          {
+            "content": [
+              404,
+              713
+            ],
+            "aspect": 0.5666199158485273,
             "height_limited": true
           },
           {
             "content": [
-              174,
-              756
+              303,
+              713
             ],
-            "aspect": 0.23015873015873015,
+            "aspect": 0.42496493688639553,
             "height_limited": true
           },
           {
             "content": [
-              172,
-              750
+              252,
+              731
             ],
-            "aspect": 0.22933333333333333,
+            "aspect": 0.3447332421340629,
+            "height_limited": true
+          },
+          {
+            "content": [
+              296,
+              708
+            ],
+            "aspect": 0.4180790960451977,
+            "height_limited": true
+          },
+          {
+            "content": [
+              404,
+              710
+            ],
+            "aspect": 0.5690140845070423,
+            "height_limited": true
+          },
+          {
+            "content": [
+              303,
+              711
+            ],
+            "aspect": 0.42616033755274263,
+            "height_limited": true
+          },
+          {
+            "content": [
+              252,
+              731
+            ],
+            "aspect": 0.3447332421340629,
+            "height_limited": true
+          },
+          {
+            "content": [
+              296,
+              710
+            ],
+            "aspect": 0.4169014084507042,
             "height_limited": true
           }
         ]
       },
       "run": {
         "cell": [
-          520,
-          796
+          501,
+          784
         ],
-        "baseline": 768,
-        "hip_x": 310,
+        "baseline": 756,
+        "hip_x": 279,
         "margin": 28,
         "head_lock": [
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
             "exact": true
           },
           {
             "mismatched_interior_pixels": 0,
-            "interior_pixels": 21330,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
+            "exact": true
+          },
+          {
+            "mismatched_interior_pixels": 0,
+            "interior_pixels": 20349,
             "exact": true
           }
         ],
         "engine_aspect": [
           {
             "content": [
-              464,
-              740
+              445,
+              703
             ],
-            "aspect": 0.6270270270270271,
+            "aspect": 0.6330014224751067,
             "height_limited": true
           },
           {
             "content": [
-              328,
-              704
+              312,
+              692
             ],
-            "aspect": 0.4659090909090909,
+            "aspect": 0.4508670520231214,
             "height_limited": true
           },
           {
             "content": [
-              464,
-              740
+              305,
+              698
             ],
-            "aspect": 0.6270270270270271,
+            "aspect": 0.4369627507163324,
             "height_limited": true
           },
           {
             "content": [
-              328,
-              704
+              342,
+              703
             ],
-            "aspect": 0.4659090909090909,
+            "aspect": 0.4864864864864865,
+            "height_limited": true
+          },
+          {
+            "content": [
+              445,
+              703
+            ],
+            "aspect": 0.6330014224751067,
+            "height_limited": true
+          },
+          {
+            "content": [
+              312,
+              692
+            ],
+            "aspect": 0.4508670520231214,
+            "height_limited": true
+          },
+          {
+            "content": [
+              305,
+              698
+            ],
+            "aspect": 0.4369627507163324,
+            "height_limited": true
+          },
+          {
+            "content": [
+              342,
+              703
+            ],
+            "aspect": 0.4864864864864865,
             "height_limited": true
           }
         ]
@@ -300,6 +638,6 @@
       "thigh": 3515,
       "torso": 13367
     },
-    "rest_mean_abs": 0.8712385175799809
+    "rest_mean_abs": 22.483592224521317
   }
 }

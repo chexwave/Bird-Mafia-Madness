@@ -11,60 +11,59 @@ Both lock profiles face left:
 - GROK-9: the PROFILE figure on `canon/grok-9/grok-9-turnaround-v02.png`
 - Goblin: the lower right figure on `canon/goblin/chaos-goblin-360-turnaround.jpg` (the master). The style sheet marked DRAFT was not used.
 
-The other right-column goblin profile faces the same way, so there is no right-facing profile to cut. Delivery frames are a horizontal mirror of that crop so the sheets face right, which is what the engine draws before it flips for left.
+Delivery frames are a horizontal mirror so the sheets face right. The head is pasted in whole pixels and is never rotated. The far arm and far leg are the same crop, drawn behind at 74% brightness so the near limb reads in front.
 
-Parts are head, torso, upper arm, forearm, hand, thigh, shin, and foot. The profile shows one arm and one leg. The far pair is that same crop, drawn behind. Where the hand covers the thigh, the hidden pixels are extended from nearby low-chroma canon pixels (armor white, black cloth), not a new drawing. Neon stripes are not used as the fill source, so they do not smear across the hole.
+## Locomotion
 
-The head is never rotated or scaled. It is pasted in whole pixels after cleanup, so cleanup cannot repaint the face. GROK-9’s visor stays the cyan slit from the crop. Goblin’s hair, ear, and face stay the crop. The chest wordmark and sine wave are on the front plate, which this profile does not show, so they were not invented onto the side.
+The cycles are the standard keys, not angles picked by eye. Each foot has a plant point in world space. The hip travels at a constant step while that point stays fixed, so a planted foot rolls (heel, flat, toe) instead of sliding. The free leg is solved with two-bone IK, knee bending backward. The boot only rolls a little relative to the shin, so it stays on the calf.
 
-## Sheets
+Walk, eight frames: contact, down, passing, up, then the other leg. Hips dip on the down key and rise on the up key. The torso leans a few degrees toward the direction of travel and rocks slightly against the arms. The head takes only a small part of that dip, as a translation, and stays untilted.
 
-Each action is a 2×2 grid, row-major, real alpha, shared scale, soles on one baseline, empty margin:
+Run, eight frames: contact, recoil, passing, flight, then the other leg. The torso holds a forward lean. The arms stay bent and pump opposite the legs. On the flight key both feet leave the ground.
 
-- `grok-9/idle-sheet.png`, `grok-9/run-sheet.png`
-- `goblin/idle-sheet.png`, `goblin/run-sheet.png`
+## Sheets and previews
 
-Also per character: `parts-sheet.png`, `part-map.png`, `parts/*.png`, `raw/` (hard cuts), `cleaned/`, `compare-canon.png`, `ingame-preview.png`, `head-lock.json`.
+Per character, under `artifacts/rig-proof/grok-9/` and `goblin/`:
 
-Idle is one angle. Frame 0 is the canon stance. The other three lift the head a few pixels and sway the arms. The legs stay planted. Nothing spins.
+- `idle-sheet.png` — 2×2 breath
+- `walk-sheet.png` — 2×2 the current engine can play: contact, passing, contact, passing
+- `walk-8-strip.png`, `walk-8-grid.png` — the full eight keys (strip, and a 4×2 grid)
+- `run-sheet.png` — 2×2: contact, flight, contact, flight
+- `run-8-strip.png`, `run-8-grid.png`
+- `cleaned/walk-0.png` … `walk-7.png`, same for `run-` and `idle-`
+- `raw/` — the same poses before joint caps and the halo pass
+- `compare-canon.png`, `compare-run.png`
+- `ingame-preview-idle.png`, `ingame-preview-walk.png`, `ingame-preview-run.png`
+- `idle-ingame.gif`, `walk-ingame.gif`, `run-ingame.gif` and the matching `*-4x.gif`
 
-The run is four frames: stride, passing, opposite stride, passing. Torso and head stay at the canon angle so those pixels are not resampled. Only the limbs rotate.
+The GIFs are nearest-neighbor at about 86px of body height, and again at 4×, with the rig on the left and the current live sprite on the right. There is no live walk sheet, so the walk GIF is paired with the live run. The ground line is kept, so a dip or a flight frame stays visible. The engine’s own drawer would tight-crop each frame and pin every sole to the bottom of the slot, which erases that.
+
+## What the engine would need for eight frames
+
+`prepHeroSheet` and `drawSpriteSheet` in `src/game/engine.ts` hardcode `cols = 2` and `rows = 2`. The frame index wraps inside those four cells. An eight-frame sheet needs `cols = 4, rows = 2` (the grid files) or `cols = 8, rows = 1` (the strips), and the animator has to step `frame` through 0..7 instead of 0..3. Until that changes, the 2×2 sheets are the ones the game can play. Even then, the per-frame tight crop scales each cell to the 84×86 slot and bottom-aligns it, so flight and the walk dip will not read unless that crop is replaced with one shared scale and a shared ground line.
 
 ## Checks
 
-Head interior pixels versus the mirrored canon crop: **0 mismatches** on all 16 frames (idle and run, both characters). GROK-9 head is 48,942 pixels. Goblin head is 21,330.
+Head interior versus the mirrored canon crop: **0 mismatches** on every frame. That is 4 idle, 8 walk, and 8 run, for both characters. GROK-9’s head is 48,942 pixels. Goblin’s is 21,330.
 
-Rest pose against the profile, mean absolute RGB on the body: **0.47** for GROK-9, **0.87** for Goblin. That is the edge matte and joint overlap, not a redraw.
+The idle rest frame is no longer a near-exact copy of the profile. Stripping the pale rim changes the edge pixels, so the mean absolute RGB on the body is about 19 for GROK-9 and 22 for Goblin. The interior of the head is not part of that change.
 
-Every frame is height-limited in the 84×86 slot (`content width / height` stays under 84/86). The widest GROK-9 run frame is about 0.72. The engine scales by height, so the run does not shrink against the idle. Feet share a baseline inside each sheet. `imageSmoothingEnabled` is left false: the preview nearest-filters into the 84×86 slot, then nearest-scales that slot to 33×34 (~34px tall, the player height when a 960-wide view sits on a phone).
+## What improved
 
-## What worked
+- The walk is a contact → down → passing → up cycle, and the other foot leads on the next four frames. The run leans forward, pumps bent arms, and leaves the ground.
+- Feet are solved from planted points, so the support foot travels backward under the hip instead of skating.
+- The boot rolls a few degrees on the shin instead of twisting off it.
+- Joint caps are filled with the nearby limb color. Deep bends still show a seam, but the open white wedges are smaller.
+- The light rim is stripped: partial alpha is dropped, and a pale edge pixel is replaced with the color just inside it. The head interior is not part of that pass.
+- The far limbs are darker.
+- Goblin’s cuff is part of the sleeve, and the hand is tucked up into the hem so the swing is one arm instead of a separate rectangle.
+- Idle still breathes: the head lifts and the arm sways, feet planted, one angle.
 
-- Idle holds the lock. Side by side with the profile, GROK-9’s helmet, visor, and armor read as the same painting, and Goblin’s hair, ear, face, jacket, and shoes do too.
-- The idle does not turn through front and three-quarter views. The live GROK-9 idle still does.
-- A stride is readable at 84×86 and at the magnified 34px view. The visor and the goblin hair survive that downsample; fine panel lines alias, same as the current live sheets.
-- Facing is right on every frame.
+## What is still rough
 
-## Where it drifts
-
-- The mirror flips the painting. Goblin’s neon streak and GROK-9’s visor move to the other side of the head. That is the same flip the engine already applies with `scale(-1, 1)`. It is not a new face.
-- The far arm and far leg are copies. They keep the near-side highlights, so depth does not relight them. Opposite contacts look alike in a still, because both limbs are the same crop. Played in order they still alternate.
-- Big bends open wedges at the hip, knee, and ankle. Joint discs grown from each part’s own pixels shrink them and do not close them. GROK-9’s forward boot can sit a little off the shin. Goblin’s knee shows a small gray notch.
-- Goblin’s forearm on the profile is only a short cuff. Bending it turned into a rectangle, so the sleeve and hand swing as one piece. The swinging sleeve still looks cut, especially the ribbed hem.
-- The hidden thigh under the hand is a fill, not a second photo of that thigh. It is covered at rest and peeks out on a stride.
-- Highlights are painted on the limb and rotate with it. There is no relight.
-- The idle breath is real on the sheet and mostly cancelled in game. The engine tight-crops every frame and scales it to the slot, so a few pixels of head lift do not survive.
-
-## What the other actions would take
-
-Same cutter, once a profile exists. Do not free-generate the head.
-
-**Jump.** Four poses from these parts: crouch, rise, apex, fall. Keep the head as a translation. Air time will not show in the current engine, because the tight crop pins every frame’s lowest pixel to the bottom of the slot and rescales the body. A jump needs the engine to stop per-frame tight-crop, or the sheet has to keep a constant opaque height (which erases the hop).
-
-**Attack.** GROK-9’s never-list forbids a new weapon, cape, or prop. An attack is an arm pose from this same arm crop (a punch), not a new object. Wide poses can push the frame toward the slot’s width limit and shrink the body. Keep the opaque box tall.
-
-**Hurt.** A recoil can be a short translation. Rotating the torso resamples the chest and is the first place identity slips. The head should stay untilted.
-
-**Birds and bosses.** There is no profile lock for them in `canon/`. The same hard rule applies: do not invent the head. A Don Corvone or bird pass starts by locking a profile (or a three-quarter view, and deriving any missing limb from the nearest locked view). After that, the script’s shape applies: cut, duplicate the occluded limb instead of drawing a new one, paste the head in whole pixels, bake 2×2, and reject any frame whose head interior no longer matches the crop.
-
-A production pass on these two heroes would still want hand-placed joint caps, a true far-side limb if a opposite profile is ever locked, and an engine change so jump air and idle bob are not cropped away.
+- A hard bend still shows a seam at the knee and sometimes the ankle. The cap covers the hole; it does not redraw a smooth joint.
+- The head stays untilted while the torso leans, so the collar can step a few pixels on the down pose. Rotating the head would close it and would also break the crop lock.
+- Hip counter-rotation is only a small torso rock. There is one hip pivot, so the two sides of the pelvis cannot twist against each other.
+- Both legs are the same painting. The far one is only darker, not a true far-side view.
+- Goblin’s sleeve is still a profile cut. It swings as a unit, and the hem is rounder, but it is not a bending elbow.
+- The idle breath is a translation of the head. In the current engine it mostly disappears, because each frame is tight-cropped to the slot.
