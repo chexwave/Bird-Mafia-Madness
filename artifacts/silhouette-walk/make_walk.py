@@ -3,7 +3,12 @@
 
 Eight whole-figure poses, not a cut-out puppet. Proportions are measured
 from the canon profile (top, chin, hip, knee, ground guides on
-canon/grok-9/grok-9-turnaround-v02.png). One flat color. Facing right.
+canon/grok-9/grok-9-turnaround-v02.png). Facing right.
+
+Leg A and arm A are the near side, drawn last in near-black. Leg B and arm
+B are the far side, drawn first in mid grey, so a tucked far foot stays
+visible behind the near calf. Frames 4-7 are frames 0-3 with the legs and
+arms swapped: the leg that was behind now leads.
 
 The planted foot's ground contact moves backward relative to the hip at a
 constant rate, which is a foot stuck to the floor while the body travels.
@@ -14,7 +19,6 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path(__file__).resolve().parent
@@ -34,7 +38,9 @@ SHOULDER_DROP = 0.19  # below top of head-top... measured from figure top
 # Shoulder sits a little below the chin/neck.
 TORSO = HIP_FROM_TOP - 0.20
 
-INK = (22, 24, 28, 255)
+NEAR = (22, 24, 28, 255)  # leg A, arm A, torso, head
+FAR = (152, 154, 160, 255)  # leg B, arm B, behind the near side
+INK = NEAR
 PAPER = (244, 241, 234, 255)
 GROUND = (40, 40, 40, 255)
 
@@ -83,20 +89,30 @@ KEYS = ("CONTACT", "DOWN", "PASSING", "UP")
 # Frame 5 is the toe just leaving, still behind. 6 passes. 7 reaches.
 PHASES = [
     (0.18, -18, 0.000),  # contact, heel down, toe up
-    (0.08, 0, 0.000),    # down, foot flat under a bent knee
+    (0.08, 0, 0.000),    # down, foot flat, knee softens
     (-0.02, 2, 0.000),   # passing support, under the body
-    (-0.12, 38, 0.000),  # up, on the toe
+    (-0.12, 52, 0.000),  # up, higher on the toe than the passing pose
     (-0.22, 42, 0.000),  # back toe of the next contact
-    (-0.30, 20, 0.018),  # just lifted, still trailing, leg stays long
-    (0.09, 14, 0.062),   # passing: foot has crossed, knee is in front of it
+    (-0.28, 22, 0.040),  # trailing leg stays long and just leaves the ground
+    (-0.03, 2, 0.130),   # passing: knee leads, foot behind the calf
     (0.14, -16, 0.048),  # reaching, heel leading, still off the floor
 ]
 # Fraction of a straight leg for the leg that is holding this key.
-# A few percent short of straight still reads as a bent knee, so contact,
-# passing and up stay locked. Down is the only deep bend.
-HOLD = (0.998, 0.80, 0.998, 0.999)
-# Arm A, degrees. Positive swings backward. Arm B uses the opposite sign.
-ARM_SWING = (40, 28, 24, -14, -40, -28, -24, 14)
+# Down is a modest dip, not a lunge. Passing gives a little so the up
+# pose, locked and up on the toe, sits clearly higher.
+HOLD = (0.998, 0.86, 0.975, 0.999)
+# Arm A on frames 0-3. Positive swings backward. Frames 4-7 swap the arms.
+ARM_A_FIRST = (40, 28, 22, -12)
+
+
+def arm_swings(i: int) -> tuple[float, float]:
+    """Arm A, arm B. The second half is the first half with the arms swapped."""
+    i %= 8
+    if i >= 4:
+        a, b = arm_swings(i - 4)
+        return b, a
+    a = ARM_A_FIRST[i]
+    return a, -a
 
 
 def leg_phase(i: int) -> tuple[float, float, float]:
@@ -134,12 +150,12 @@ def frame_spec(i: int, h: float) -> dict:
     socket_a = (hip[0] + 0.016 * h * lead, hip[1])
     socket_b = (hip[0] - 0.016 * h * lead, hip[1])
 
-    lean = 6 + (3 if key == 1 else 0) - (2 if key == 3 else 0)
+    lean = 6 + (1 if key == 1 else 0) - (2 if key == 3 else 0)
     shoulder = (
         hip[0] - 0.030 * h * lead + math.sin(math.radians(lean)) * TORSO * h,
         hip[1] - math.cos(math.radians(lean)) * TORSO * h,
     )
-    neck = (shoulder[0] + 0.004 * h, shoulder[1] - 0.036 * h)
+    neck = (shoulder[0], shoulder[1] - 0.036 * h)
     head_c = (neck[0], neck[1] - HEAD_R * h * 0.55)
 
     def leg(which: int):
@@ -164,15 +180,17 @@ def frame_spec(i: int, h: float) -> dict:
         hand = (elbow_p[0] + fx, elbow_p[1] + fy)
         return shoulder, elbow_p, hand
 
-    arm_a = arm(ARM_SWING[i])
-    arm_b = arm(-ARM_SWING[i])
+    swing_a, swing_b = arm_swings(i)
+    arm_a = arm(swing_a)
+    arm_b = arm(swing_b)
     return {
         "hip": hip,
         "shoulder": shoulder,
         "neck": neck,
         "head": head_c,
         "legs": (la, lb),
-        "arms": (arm_b, arm_a) if lead >= 0 else (arm_a, arm_b),
+        "arms": (arm_a, arm_b),
+        "swings": (swing_a, swing_b),
         "ground": ground,
         "key": KEYS[key],
         "lead": lead,
@@ -228,36 +246,62 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
     def P(p):
         return (p[0] + ox, p[1] + oy)
 
-    def disc(p, r):
+    def disc(p, r, color):
         x, y = P(p)
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=INK)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=color)
 
-    def bone(a, b, ra, rb):
-        draw.polygon([P(p) for p in quad(a, b, ra, rb)], fill=INK)
-        disc(a, ra)
-        disc(b, rb)
+    def bone(a, b, ra, rb, color):
+        draw.polygon([P(p) for p in quad(a, b, ra, rb)], fill=color)
+        disc(a, ra, color)
+        disc(b, rb, color)
 
-    # Legs first so the torso covers the hip. Same ink, so this only matters
-    # where a limb should disappear behind the body. With one color the union
-    # is what you see, which is the test.
-    for sock, knee, ankle, deg in spec["legs"]:
-        bone(sock, knee, 0.052 * h, 0.038 * h)
-        bone(knee, ankle, 0.036 * h, 0.028 * h)
+    def thigh(spec_leg, color):
+        sock, knee, ankle, deg = spec_leg
+        bone(sock, knee, 0.052 * h, 0.038 * h, color)
+
+    def shin(spec_leg, color):
+        sock, knee, ankle, deg = spec_leg
+        bone(knee, ankle, 0.036 * h, 0.028 * h, color)
         pts = [rot(x, y, deg) for x, y in boot_local(h)]
-        draw.polygon([(ankle[0] + x + ox, ankle[1] + y + oy) for x, y in pts], fill=INK)
+        draw.polygon([(ankle[0] + x + ox, ankle[1] + y + oy) for x, y in pts], fill=color)
 
-    # Torso: shoulder mass, chest, waist, pelvis.
+    def arm(spec_arm, color):
+        a, b, c = spec_arm
+        bone(a, b, 0.034 * h, 0.026 * h, color)
+        bone(b, c, 0.026 * h, 0.020 * h, color)
+        ang = math.atan2(c[1] - b[1], c[0] - b[0])
+        mitten = []
+        for px, py in ((0.00, 0.018), (0.055, 0.016), (0.062, 0.0), (0.050, -0.018), (0.0, -0.016)):
+            rx, ry = rot(px * h, py * h, math.degrees(ang))
+            mitten.append((c[0] + rx, c[1] + ry))
+        draw.polygon([P(p) for p in mitten], fill=color)
+
+    # Far arm first. Thighs next, far then near, so the near thigh overlaps.
+    # Shins go back-foot first, so a passing foot tucks behind the support calf
+    # and the lighter far foot still shows around it.
+    arm(spec["arms"][1], FAR)
+    thigh(spec["legs"][1], FAR)
+    thigh(spec["legs"][0], NEAR)
+
+    def foot_x(spec_leg):
+        ankle, deg = spec_leg[2], spec_leg[3]
+        low = boot_contact(h, deg)
+        return ankle[0] + low[0]
+
+    for index in sorted((1, 0), key=lambda n: foot_x(spec["legs"][n])):
+        shin(spec["legs"][index], FAR if index == 1 else NEAR)
+
+    # Torso and head. Near-black. No face.
     sh, hp = spec["shoulder"], spec["hip"]
-    chest = ((sh[0] + hp[0]) * 0.45, (sh[1] + hp[1]) * 0.35 + sh[1] * 0.0)
-    # Build a tapered body by hand in the torso frame.
     dx, dy = hp[0] - sh[0], hp[1] - sh[1]
     length = math.hypot(dx, dy) or 1
     nx, ny = -dy / length, dx / length
+
     def side(p, w):
         return (p[0] + nx * w, p[1] + ny * w), (p[0] - nx * w, p[1] - ny * w)
+
     waist = (sh[0] * 0.38 + hp[0] * 0.62, sh[1] * 0.38 + hp[1] * 0.62)
     chest_p = (sh[0] * 0.78 + hp[0] * 0.22, sh[1] * 0.78 + hp[1] * 0.22)
-    # Sloped shoulders into a chest, not a flat shelf.
     outline = [
         side(sh, 0.040 * h)[0],
         side(chest_p, 0.078 * h)[0],
@@ -268,26 +312,19 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
         side(chest_p, 0.078 * h)[1],
         side(sh, 0.040 * h)[1],
     ]
-    draw.polygon([P(p) for p in outline], fill=INK)
-    disc(sh, 0.042 * h)
-    disc(hp, 0.058 * h)
-
-    # Neck and head. Head is a plain oval. No face.
+    draw.polygon([P(p) for p in outline], fill=NEAR)
+    disc(sh, 0.042 * h, NEAR)
+    disc(hp, 0.058 * h, NEAR)
     neck, head = spec["neck"], spec["head"]
-    bone(neck, (head[0], head[1] + HEAD_R * h * 0.35), 0.034 * h, 0.040 * h)
+    bone(neck, (head[0], head[1] + HEAD_R * h * 0.35), 0.034 * h, 0.040 * h, NEAR)
     hx, hy = P(head)
-    draw.ellipse((hx - HEAD_R * h, hy - HEAD_R * h * 1.05, hx + HEAD_R * h * 0.98, hy + HEAD_R * h * 0.95), fill=INK)
+    draw.ellipse(
+        (hx - HEAD_R * h, hy - HEAD_R * h, hx + HEAD_R * h, hy + HEAD_R * h),
+        fill=NEAR,
+    )
 
-    for a, b, c in spec["arms"]:
-        bone(a, b, 0.034 * h, 0.026 * h)
-        bone(b, c, 0.026 * h, 0.020 * h)
-        # Mitten, so the hand reads at small size.
-        ang = math.atan2(c[1] - b[1], c[0] - b[0])
-        mitten = []
-        for px, py in ((0.00, 0.018), (0.055, 0.016), (0.062, 0.0), (0.050, -0.018), (0.0, -0.016)):
-            rx, ry = rot(px * h, py * h, math.degrees(ang))
-            mitten.append((c[0] + rx, c[1] + ry))
-        draw.polygon([P(p) for p in mitten], fill=INK)
+    # Near arm last, in front of the torso. The near thigh is already in front of the far one.
+    arm(spec["arms"][0], NEAR)
 
 
 def render_frame(i: int, w: int, h: int, fig: float) -> tuple[Image.Image, dict]:
@@ -309,12 +346,12 @@ def strip() -> None:
     cell_w, cell_h = 430, 760
     sheet = Image.new("RGBA", (cell_w * 8, cell_h + 64), PAPER)
     d = ImageDraw.Draw(sheet)
-    d.text((16, 14), "GROK-9 silhouette walk    contact  ·  down  ·  passing  ·  up  ·  then the other leg", fill=INK, font=FONT)
+    d.text((16, 14), "GROK-9 walk    near leg black, far leg grey    contact · down · passing · up · then the other leg", fill=INK, font=FONT)
     for i in range(8):
         fr, _ = render_frame(i, cell_w, cell_h - 8, fig)
         sheet.paste(fr, (i * cell_w, 56))
         label = f"{i + 1}  {KEYS[i % 4]}"
-        d.text((i * cell_w + 16, 64), label, fill=(250, 248, 242, 255), font=FONT_SM)
+        d.text((i * cell_w + 16, 64), label, fill=INK, font=FONT_SM)
     sheet.convert("RGB").save(OUT / "grok9-walk-strip.png", quality=95)
 
 
@@ -325,7 +362,7 @@ def ink_span(fr: Image.Image) -> int:
     for y in range(fr.height):
         for x in range(fr.width):
             r, g, b, a = px[x, y]
-            if a > 200 and r < 80:
+            if a > 200 and r < 200:
                 top = min(top, y)
                 bot = max(bot, y)
                 break
@@ -379,7 +416,7 @@ def onion(frames: list[Image.Image], specs: list[dict], fig: float) -> None:
     # Light ghosts. The source frame is opaque paper, so the mask is the ink only.
     for i, fr in enumerate(frames):
         ghost = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ink = fr.convert("L").point(lambda v: 48 if v < 90 else 0)
+        ink = fr.convert("L").point(lambda v: 48 if v < 210 else 0)
         color = Image.new("RGBA", fr.size, (30, 32, 36, 255))
         color.putalpha(ink)
         ghost.alpha_composite(color, (int(i * step), 36))
@@ -409,6 +446,35 @@ def onion(frames: list[Image.Image], specs: list[dict], fig: float) -> None:
     img.convert("RGB").save(OUT / "grok9-walk-paths.png", quality=95)
 
 
+def half_overlay() -> None:
+    """Frames 1-4 with 5-8 laid on top, shifted, in the two tones.
+
+    The second half sits 48px to the right. Where the first half leads with
+    the black leg, the second half leads with the grey leg.
+    """
+    fig = 520.0
+    cell_w, cell_h = 460, 720
+    shift = 48
+    sheet = Image.new("RGBA", (cell_w * 4, cell_h + 56), PAPER)
+    d = ImageDraw.Draw(sheet)
+    d.text(
+        (16, 14),
+        "frames 1–4, with 5–8 shifted right on top    black near leg    grey far leg",
+        fill=INK,
+        font=FONT_SM,
+    )
+    for i in range(4):
+        base, _ = render_frame(i, cell_w, cell_h, fig)
+        other, _ = render_frame(i + 4, cell_w, cell_h, fig)
+        cell = base.copy()
+        layer = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
+        layer.paste(other, (shift, 0))
+        cell.alpha_composite(layer)
+        sheet.paste(cell, (i * cell_w, 48))
+        d.text((i * cell_w + 16, 56), f"{i + 1} under  {i + 5}", fill=INK, font=FONT_SM)
+    sheet.convert("RGB").save(OUT / "grok9-walk-half-overlay.png", quality=95)
+
+
 def report() -> None:
     h = 520.0
     full = (THIGH + SHIN) * h
@@ -430,6 +496,7 @@ def main() -> None:
     report()
     strip()
     gifs()
+    half_overlay()
     print("wrote", OUT)
 
 
