@@ -150,7 +150,6 @@ export function GameApp() {
   const [loading, setLoading] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
   const [showCliff, setShowCliff] = useState(false);
-  const [canvasBox, setCanvasBox] = useState({ w: 960, h: 720, lw: 960, lh: 720 });
   const [briefOpen, setBriefOpen] = useState(false);
   const [briefWipe, setBriefWipe] = useState(false);
   const [pauseWeapon, setPauseWeapon] = useState<WeaponId | null>(null);
@@ -170,30 +169,17 @@ export function GameApp() {
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const fit = () => {
-      const rw = el.clientWidth;
-      const rh = el.clientHeight;
-      if (rw < 32 || rh < 32) return;
-      // Fill the leftover column between HUD and thumb deck.
-      // Keep world units at 960-wide; height follows the real stage aspect
-      // so tall phones show more canyon instead of purple letterbox.
-      const lw = 960;
-      const lh = Math.max(640, Math.min(1400, Math.round(lw * (rh / Math.max(rw, 1)))));
-      setCanvasBox({ w: Math.floor(rw), h: Math.floor(rh), lw, lh });
-      const c = canvasRef.current;
-      if (c) {
-        if (c.width !== lw) c.width = lw;
-        if (c.height !== lh) c.height = lh;
-        engineRef.current?.syncView();
-      }
-    };
-    fit();
+    const fit = () => engineRef.current?.syncView();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
+    window.addEventListener("resize", fit);
     window.addEventListener("orientationchange", fit);
+    window.visualViewport?.addEventListener("resize", fit);
     return () => {
       ro.disconnect();
+      window.removeEventListener("resize", fit);
       window.removeEventListener("orientationchange", fit);
+      window.visualViewport?.removeEventListener("resize", fit);
     };
   }, [screen]);
 
@@ -309,7 +295,7 @@ export function GameApp() {
   const showTouch = screen === "playing" || screen === "paused";
 
   return (
-    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-bg text-fg">
+    <div className="game-root relative flex h-dvh w-full max-w-[100vw] flex-col overflow-hidden bg-bg text-fg">
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -325,22 +311,15 @@ export function GameApp() {
         />
       )}
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <div className="play-column relative z-10 flex min-h-0 flex-1 flex-col">
         <div ref={stageRef} className="relative min-h-0 flex-1">
-          <div className="absolute inset-0 flex items-center justify-center p-0 sm:p-1">
-            <div
-              className="stage-glow relative overflow-hidden rounded-lg border border-accent/40 bg-black shadow-[0_0_40px_#00f0ff33,0_0_70px_#ff2bd622]"
-              style={{ width: canvasBox.w, height: canvasBox.h }}
-            >
-              <canvas
-                ref={canvasRef}
-                className="block h-full w-full touch-none"
-                style={{ imageRendering: "pixelated" }}
-                width={canvasBox.lw}
-                height={canvasBox.lh}
-              />
-              <RadioPill radio={inPlay ? hud.radio : ""} />
-            </div>
+          <div className="stage-glow absolute inset-0 overflow-hidden rounded-lg border border-accent/40 bg-black shadow-[0_0_40px_#00f0ff33,0_0_70px_#ff2bd622]">
+            <canvas
+              ref={canvasRef}
+              className="absolute inset-0 block h-full w-full touch-none"
+              style={{ imageRendering: "pixelated" }}
+            />
+            <RadioPill radio={inPlay ? hud.radio : ""} />
           </div>
         </div>
 
@@ -370,7 +349,7 @@ export function GameApp() {
         </FullOverlay>
       )}
       {screen === "intro" && (
-        <FullOverlay>
+        <FullOverlay fill>
           <IntroCutscene
             onSkip={() => {
               gameAudio.play("confirm");
@@ -384,7 +363,7 @@ export function GameApp() {
         </FullOverlay>
       )}
       {screen === "character" && (
-        <FullOverlay>
+        <FullOverlay fill>
           <CharacterSelect
             selected={character}
             onSelect={(c) => {
@@ -400,7 +379,7 @@ export function GameApp() {
         </FullOverlay>
       )}
       {screen === "levels" && (
-        <FullOverlay>
+        <FullOverlay fill>
           <LevelSelect
             selected={levelIdx}
             opTab={opTab}
@@ -561,6 +540,7 @@ function FullOverlay({
   bare,
   veil,
   wipe,
+  fill,
 }: {
   children: React.ReactNode;
   dim?: boolean;
@@ -568,6 +548,7 @@ function FullOverlay({
   bare?: boolean;
   veil?: boolean;
   wipe?: boolean;
+  fill?: boolean;
 }) {
   const bg = bare || veil
     ? "bg-transparent"
@@ -576,12 +557,15 @@ function FullOverlay({
       : flush
         ? "bg-bg"
         : "bg-bg/95";
+  const layout = wipe
+    ? "brief-wipe"
+    : fill
+      ? "overlay-fill"
+      : flush || bare
+        ? "overlay-flush"
+        : "overlay-safe";
   return (
-    <div
-      className={`absolute inset-0 z-40 ${wipe ? "brief-wipe" : "overflow-y-auto"} ${
-        flush || bare ? "p-0" : "flex items-center justify-center px-3 py-4"
-      } ${bg}`}
-    >
+    <div className={`absolute inset-0 z-40 ${layout} ${bg}`}>
       {children}
     </div>
   );
@@ -596,7 +580,7 @@ function HudBar({
 }) {
   const chaosColor = CHAOS_META[hud.chaosHere]?.color ?? "#ff2b4a";
   return (
-    <div className="hud-bar z-30 shrink-0 border-b border-border bg-surface/95 px-2 py-1.5 backdrop-blur-md sm:px-3">
+    <div className="hud-bar safe-x z-30 shrink-0 border-b border-border bg-surface/95 px-2 py-1.5 pt-[max(0.35rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-3">
       <div className="mx-auto flex max-w-[1400px] items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="hud-meta mb-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] uppercase tracking-wide text-muted sm:text-[11px]">
@@ -807,49 +791,49 @@ function IntroCutscene({
   const isLast = beat >= INTRO_BEATS.length - 1;
 
   return (
-    <div className="flex w-full max-w-lg flex-col items-center px-2 text-center">
-      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
-        Season 1 · Mission Brief
-      </p>
-      <img
-        src={current.img}
-        alt={current.title}
-        className="mb-3 max-h-[42vh] w-auto max-w-[min(92vw,420px)] rounded-xl border border-border object-cover shadow-[0_0_28px_#ff2bd655]"
-      />
-      <h2 className="mb-1 text-xl font-black text-accent sm:text-2xl">{current.title}</h2>
-      <p className="mb-5 max-w-md text-sm leading-relaxed text-muted">{current.line}</p>
-      <div className="mb-4 flex gap-1.5">
-        {INTRO_BEATS.map((_, i) => (
-          <span
-            key={i}
-            className={`h-1.5 w-6 rounded-full ${i === beat ? "bg-primary" : "bg-border"}`}
-          />
-        ))}
+    <div className="intro-screen">
+      <div className="intro-layout">
+        <div className="intro-art-frame">
+          <img src={current.img} alt={current.title} className="intro-art" />
+        </div>
+        <div className="intro-copy">
+          <p className="intro-kicker">Season 1 · Mission Brief</p>
+          <h2 className="intro-title">{current.title}</h2>
+          <p className="intro-line">{current.line}</p>
+          <div className="intro-dots">
+            {INTRO_BEATS.map((_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 w-6 rounded-full ${i === beat ? "bg-primary" : "bg-border"}`}
+              />
+            ))}
+          </div>
+          <div className="intro-actions">
+            <button
+              type="button"
+              onClick={onSkip}
+              className="min-h-12 flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted"
+            >
+              Skip
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (isLast) onDone();
+                else setBeat((b) => b + 1);
+              }}
+              className="min-h-12 flex-1 rounded-xl border border-primary bg-primary/30 px-4 py-3 text-sm font-bold"
+            >
+              {isLast ? "Choose Runner" : "Next"}
+            </button>
+          </div>
+          {isLast && (
+            <p className="intro-foot">
+              Mission: 10 Operations. Nine Hex Seeds each. Neon Chaos Seed on the handler if all nine are taken. {CORE_QUESTION}
+            </p>
+          )}
+        </div>
       </div>
-      <div className="flex w-full max-w-sm gap-3">
-        <button
-          type="button"
-          onClick={onSkip}
-          className="min-h-12 flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted"
-        >
-          Skip
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (isLast) onDone();
-            else setBeat((b) => b + 1);
-          }}
-          className="min-h-12 flex-1 rounded-xl border border-primary bg-primary/30 px-4 py-3 text-sm font-bold"
-        >
-          {isLast ? "Choose Runner" : "Next"}
-        </button>
-      </div>
-      {isLast && (
-        <p className="mt-4 max-w-sm text-xs text-accent">
-          Mission: 10 Operations. Nine Hex Seeds each. Neon Chaos Seed on the handler if all nine are taken. {CORE_QUESTION}
-        </p>
-      )}
     </div>
   );
 }
@@ -930,7 +914,7 @@ function CharacterSelect({
   onNext: () => void;
 }) {
   return (
-    <div className="flex w-full max-w-xl flex-col items-center px-2">
+    <div className="runner-screen">
       <h2 className="mb-4 text-2xl font-bold sm:text-3xl">Choose Runner</h2>
       <div className="mb-6 grid w-full grid-cols-2 gap-3">
         <CharCard
@@ -1079,7 +1063,7 @@ function LevelSelect({
   const seeds = CHAOS_IDS.filter((id) => (save.chaos[id] ?? 0) > 0);
 
   return (
-    <div className="flex w-full max-w-lg flex-col items-center px-2">
+    <div className="level-screen">
       <h2 className="mb-1 text-2xl font-bold">Operations</h2>
       <p className="mb-3 text-center text-sm text-muted">
         Running as <span className="text-accent">{character === "grok" ? "Grok" : "Goblin"}</span>
@@ -1131,7 +1115,7 @@ function LevelSelect({
           ))}
         </div>
       )}
-      <div className="mb-4 flex max-h-[38vh] w-full flex-col gap-1.5 overflow-y-auto pr-1">
+      <div className="level-list mb-4 flex w-full flex-col gap-1.5 pr-1">
         {levels.map((L, i) => {
           const idx = start + i;
           const bossSlot = (L.id - 1) % 10 === 9;
@@ -1355,6 +1339,7 @@ function MissionBrief({
       {plate && <img className="brief-still" src={plate} alt="" />}
       <div className="brief-dock">
         <div className="deploy-card">
+      <div className="deploy-body">
       <div className="deploy-radio">
         <div className="deploy-radio-top">
           <span className="deploy-radio-mark" aria-hidden>
@@ -1391,6 +1376,7 @@ function MissionBrief({
           </span>
         </div>
       </div>
+      </div>
       <button type="button" onClick={onGo} className="deploy-go">
         <DeployWaves />
         <span>DEPLOY</span>
@@ -1417,17 +1403,17 @@ function OverlayCard({
   children?: ReactNode;
 }) {
   return (
-    <div className="result-card w-full max-w-sm rounded-2xl border border-border bg-surface/95 p-5 text-center shadow-[0_0_40px_#00f0ff33]">
+    <div className="result-card w-full rounded-2xl border border-border bg-surface/95 p-5 text-center shadow-[0_0_40px_#00f0ff33]">
       <h3 className="mb-2 text-2xl font-black">{title}</h3>
       <p className="mb-3 text-sm text-muted">{body}</p>
       {children}
-      <div className="flex flex-col gap-2">
+      <div className="result-actions flex flex-col">
         {actions.map((a) => (
           <button
             key={a.label}
             type="button"
             onClick={a.onClick}
-            className={`min-h-12 rounded-xl border px-4 py-3 text-sm font-semibold ${
+            className={`result-btn rounded-xl border px-4 text-sm font-semibold ${
               a.primary
                 ? "border-accent bg-accent/30 text-fg"
                 : "border-border bg-surface-2 text-muted"
@@ -1474,7 +1460,7 @@ function PauseKit({
   onWeapon: (id: WeaponId) => void;
 }) {
   return (
-    <div className="mb-4 text-left">
+    <div className="pause-kit mb-4 text-left">
       <p className="mb-2 text-center text-sm font-semibold text-warn">
         ★ {hud.score.toLocaleString()} · {hud.coins} coins · {hud.lives} lives
       </p>
@@ -1562,7 +1548,7 @@ function MobileControls({
   const shieldPct = Math.max(0, Math.min(100, (shield / maxShield) * 100));
 
   return (
-    <div className="z-30 shrink-0 border-t border-border/60 bg-surface/95 px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md sm:px-3">
+    <div className="touch-deck z-30 shrink-0 border-t border-border/60 bg-surface/95 px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md sm:px-3">
       <div className="mx-auto flex max-w-[720px] flex-col gap-1.5">
         <div className="weapon-carousel flex items-stretch gap-1">
           {(() => {
