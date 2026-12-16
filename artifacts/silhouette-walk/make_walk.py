@@ -44,9 +44,12 @@ INK = NEAR
 PAPER = (244, 241, 234, 255)
 GROUND = (40, 40, 40, 255)
 
-# Half a step. Contact feet sit at +F and -F from the hip.
-# Hip travel per frame is F/2, so a planted contact stays on one world x.
-F = 0.20
+# One step, heel to heel, about two-thirds of the leg. The body moves this
+# far between contacts. Divided by 4 frames, that is how fast a planted
+# foot steps backward relative to the hip.
+LEG_LEN = THIGH + SHIN
+STEP = 0.66 * LEG_LEN
+TRAVEL = STEP / 4
 
 
 def rot(x: float, y: float, deg: float) -> tuple[float, float]:
@@ -84,25 +87,26 @@ KEYS = ("CONTACT", "DOWN", "PASSING", "UP")
 # One leg through the cycle. x is the ground-contact point, forward of the hip,
 # in fractions of height. Positive foot angle drops the toe.
 # Lift is extra clearance of the sole above the ground.
-# Frames 0-4 are one plant: the contact point steps back by 0.10 each frame,
-# which is the body traveling forward over a foot that does not slide.
-# Frame 5 is the toe just leaving, still behind. 6 passes. 7 reaches.
+# Frames 0-4 are one plant. The contact point steps back by TRAVEL each
+# frame, so the foot stays stuck while the body moves. Frame 5 has already
+# lifted and come in, so the down pose is not a split. 6 passes. 7 reaches.
+# Heel is this far ahead of the hip at contact. The back toe is one step behind.
+_FRONT = 0.125
 PHASES = [
-    (0.18, -18, 0.000),  # contact, heel down, toe up
-    (0.08, 0, 0.000),    # down, foot flat, knee softens
-    (-0.02, 2, 0.000),   # passing support, under the body
-    (-0.12, 52, 0.000),  # up, higher on the toe than the passing pose
-    (-0.22, 42, 0.000),  # back toe of the next contact
-    (-0.28, 22, 0.040),  # trailing leg stays long and just leaves the ground
-    (-0.03, 2, 0.130),   # passing: knee leads, foot behind the calf
-    (0.14, -16, 0.048),  # reaching, heel leading, still off the floor
+    (_FRONT - 0 * TRAVEL, -16, 0.000),
+    (_FRONT - 1 * TRAVEL, 0, 0.000),
+    (_FRONT - 2 * TRAVEL, 4, 0.000),
+    (_FRONT - 3 * TRAVEL, 46, 0.000),
+    (_FRONT - 4 * TRAVEL, 34, 0.000),
+    (-0.10, 12, 0.055),  # just lifted and already coming in
+    (-0.02, 4, 0.110),   # passing: knee leads, foot behind the calf
+    (0.08, -12, 0.042),  # reaching, heel leading, still off the floor
 ]
 # Fraction of a straight leg for the leg that is holding this key.
-# Down is a modest dip, not a lunge. Passing gives a little so the up
-# pose, locked and up on the toe, sits clearly higher.
-HOLD = (0.998, 0.86, 0.975, 0.999)
+# Down dips. Passing stays a little soft so the toe-off sits higher.
+HOLD = (0.998, 0.90, 0.972, 0.999)
 # Arm A on frames 0-3. Positive swings backward. Frames 4-7 swap the arms.
-ARM_A_FIRST = (40, 28, 22, -12)
+ARM_A_FIRST = (34, 24, 16, -10)
 
 
 def arm_swings(i: int) -> tuple[float, float]:
@@ -146,17 +150,23 @@ def frame_spec(i: int, h: float) -> dict:
     hip_above = above + vert
     hip_y = ground - hip_above
     hip = (0.0, hip_y)
-    # Pelvis turns toward the leading leg. Shoulders turn the other way.
-    socket_a = (hip[0] + 0.016 * h * lead, hip[1])
-    socket_b = (hip[0] - 0.016 * h * lead, hip[1])
+    # Hips turn toward the leading leg. Shoulders turn the other way.
+    # At 86px this offset is a few pixels, enough to see which shoulder leads.
+    twist = 0.086 * h
+    socket_a = (hip[0] + twist * 0.62 * lead, hip[1])  # near hip
+    socket_b = (hip[0] - twist * 0.62 * lead, hip[1])  # far hip
 
-    lean = 6 + (1 if key == 1 else 0) - (2 if key == 3 else 0)
-    shoulder = (
-        hip[0] - 0.030 * h * lead + math.sin(math.radians(lean)) * TORSO * h,
+    lean = 5 + (1 if key == 1 else 0) - (1 if key == 3 else 0)
+    chest = (
+        hip[0] + math.sin(math.radians(lean)) * TORSO * h,
         hip[1] - math.cos(math.radians(lean)) * TORSO * h,
     )
-    neck = (shoulder[0], shoulder[1] - 0.036 * h)
-    head_c = (neck[0], neck[1] - HEAD_R * h * 0.55)
+    # Near shoulder goes back when the near leg is forward.
+    shoulder_a = (chest[0] - twist * lead, chest[1])
+    shoulder_b = (chest[0] + twist * lead, chest[1])
+    shoulder = ((shoulder_a[0] + shoulder_b[0]) * 0.5, chest[1])
+    neck = (chest[0] - twist * 0.22 * lead, chest[1] - 0.036 * h)
+    head_c = (neck[0], neck[1] - HEAD_R * h * 0.40)
 
     def leg(which: int):
         phase = i if which == 0 else (i + 4) % 8
@@ -169,23 +179,28 @@ def frame_spec(i: int, h: float) -> dict:
     la = leg(0)
     lb = leg(1)
 
-    def arm(swing: float):
-        # Positive swing is backward (clockwise, y down). The forearm follows
-        # at a smaller angle so the elbow reads, and the hand still clears
-        # the torso instead of folding into the stomach.
-        upper, fore = 0.185 * h, 0.160 * h
+    def arm(swing: float, origin: tuple[float, float]):
+        # Positive swing is backward. The back swing bends the elbow so the
+        # forearm drops; the forward arm stays straighter.
+        upper, fore = 0.180 * h, 0.155 * h
         ux, uy = rot(0, upper, swing)
-        elbow_p = (shoulder[0] + ux, shoulder[1] + uy)
-        fx, fy = rot(0, fore, swing * 0.62)
+        elbow_p = (origin[0] + ux, origin[1] + uy)
+        fore_ang = swing * 0.38 if swing > 0 else swing * 0.78
+        fx, fy = rot(0, fore, fore_ang)
         hand = (elbow_p[0] + fx, elbow_p[1] + fy)
-        return shoulder, elbow_p, hand
+        return origin, elbow_p, hand
 
     swing_a, swing_b = arm_swings(i)
-    arm_a = arm(swing_a)
-    arm_b = arm(swing_b)
+    arm_a = arm(swing_a, shoulder_a)
+    arm_b = arm(swing_b, shoulder_b)
     return {
         "hip": hip,
+        "hip_near": socket_a,
+        "hip_far": socket_b,
         "shoulder": shoulder,
+        "shoulder_near": shoulder_a,
+        "shoulder_far": shoulder_b,
+        "chest": chest,
         "neck": neck,
         "head": head_c,
         "legs": (la, lb),
@@ -276,10 +291,13 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
             mitten.append((c[0] + rx, c[1] + ry))
         draw.polygon([P(p) for p in mitten], fill=color)
 
-    # Far arm first. Thighs next, far then near, so the near thigh overlaps.
-    # Shins go back-foot first, so a passing foot tucks behind the support calf
-    # and the lighter far foot still shows around it.
+    # Far shoulder and arm first, so the grey shoulder can peek out of the chest.
+    disc(spec["shoulder_far"], 0.046 * h, FAR)
+    bone(spec["chest"], spec["shoulder_far"], 0.030 * h, 0.046 * h, FAR)
+    disc(spec["hip_far"], 0.040 * h, FAR)
     arm(spec["arms"][1], FAR)
+    # Thighs: far then near. Shins: back foot first, so a passing foot tucks
+    # behind the support calf and still shows in the other tone.
     thigh(spec["legs"][1], FAR)
     thigh(spec["legs"][0], NEAR)
 
@@ -291,11 +309,16 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
     for index in sorted((1, 0), key=lambda n: foot_x(spec["legs"][n])):
         shin(spec["legs"][index], FAR if index == 1 else NEAR)
 
-    # Torso and head. Near-black. No face.
-    sh, hp = spec["shoulder"], spec["hip"]
+    # Ribcage stays on the chest center. Shoulders sit ahead of and behind it.
+    sh, hp = spec["chest"], spec["hip"]
+    lead = spec["lead"]
     dx, dy = hp[0] - sh[0], hp[1] - sh[1]
     length = math.hypot(dx, dy) or 1
     nx, ny = -dy / length, dx / length
+    # Twisted shoulders spread the silhouette. A square passing pose is narrower.
+    chest_w = (0.070 + 0.012 * abs(lead)) * h
+    waist_w = (0.050 + 0.006 * abs(lead)) * h
+    hip_w = (0.058 + 0.016 * abs(lead)) * h
 
     def side(p, w):
         return (p[0] + nx * w, p[1] + ny * w), (p[0] - nx * w, p[1] - ny * w)
@@ -303,20 +326,20 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
     waist = (sh[0] * 0.38 + hp[0] * 0.62, sh[1] * 0.38 + hp[1] * 0.62)
     chest_p = (sh[0] * 0.78 + hp[0] * 0.22, sh[1] * 0.78 + hp[1] * 0.22)
     outline = [
-        side(sh, 0.040 * h)[0],
-        side(chest_p, 0.078 * h)[0],
-        side(waist, 0.052 * h)[0],
-        side(hp, 0.066 * h)[0],
-        side(hp, 0.066 * h)[1],
-        side(waist, 0.052 * h)[1],
-        side(chest_p, 0.078 * h)[1],
-        side(sh, 0.040 * h)[1],
+        side(sh, 0.034 * h)[0],
+        side(chest_p, chest_w)[0],
+        side(waist, waist_w)[0],
+        side(hp, hip_w)[0],
+        side(hp, hip_w)[1],
+        side(waist, waist_w)[1],
+        side(chest_p, chest_w)[1],
+        side(sh, 0.034 * h)[1],
     ]
     draw.polygon([P(p) for p in outline], fill=NEAR)
-    disc(sh, 0.042 * h, NEAR)
-    disc(hp, 0.058 * h, NEAR)
+    disc(spec["shoulder_near"], 0.044 * h, NEAR)
+    disc(spec["hip_near"], 0.046 * h, NEAR)
     neck, head = spec["neck"], spec["head"]
-    bone(neck, (head[0], head[1] + HEAD_R * h * 0.35), 0.034 * h, 0.040 * h, NEAR)
+    bone(neck, (head[0], head[1] + HEAD_R * h * 0.62), 0.042 * h, 0.050 * h, NEAR)
     hx, hy = P(head)
     draw.ellipse(
         (hx - HEAD_R * h, hy - HEAD_R * h, hx + HEAD_R * h, hy + HEAD_R * h),
@@ -406,7 +429,7 @@ def onion(frames: list[Image.Image], specs: list[dict], fig: float) -> None:
 
     A planted foot stays on one vertical line. The hip rises and falls as it moves.
     """
-    step = 0.10 * fig
+    step = TRAVEL * fig
     src_w, src_h = frames[0].size
     margin = 40
     w = int(src_w + step * 7 + margin)
@@ -478,10 +501,12 @@ def half_overlay() -> None:
 def report() -> None:
     h = 520.0
     full = (THIGH + SHIN) * h
-    print(f"{'fr':>3} {'key':<8} {'hip':>5}  leg  {'ext':>5} {'kneeX':>6} {'footX':>6} {'deg':>4}")
+    print(f"step/leg {STEP / LEG_LEN:.2f}  travel/frame {TRAVEL:.3f}")
+    print(f"{'fr':>3} {'key':<8} {'hip':>5} {'sh':>6}  leg  {'ext':>5} {'kneeX':>6} {'footX':>6} {'deg':>4}")
     for i in range(8):
         spec = frame_spec(i, h)
-        print(f"{i:3} {spec['key']:<8} {spec['hip_above']:5.3f}", end="")
+        sh = (spec["shoulder_near"][0] - spec["shoulder_far"][0]) / h
+        print(f"{i:3} {spec['key']:<8} {spec['hip_above']:5.3f} {sh:+6.3f}", end="")
         for n, (sock, knee, ankle, deg) in enumerate(spec["legs"]):
             dist = math.hypot(ankle[0] - sock[0], ankle[1] - sock[1])
             low = boot_contact(h, deg)
@@ -492,11 +517,47 @@ def report() -> None:
         print()
 
 
+def compare() -> None:
+    """Old long-stride cycle on the left, this one on the right."""
+    old_path = OUT / "grok9-walk-4x-v2.gif"
+    new_path = OUT / "grok9-walk-4x.gif"
+    if not old_path.exists():
+        return
+    old = Image.open(old_path)
+    new = Image.open(new_path)
+    n = min(old.n_frames, new.n_frames)
+    frames = []
+    gap = 16
+    for i in range(n):
+        old.seek(i)
+        new.seek(i)
+        a = old.convert("RGB")
+        b = new.convert("RGB")
+        width = a.width + gap + b.width
+        height = max(a.height, b.height) + 32
+        canvas = Image.new("RGB", (width, height), PAPER[:3])
+        draw = ImageDraw.Draw(canvas)
+        draw.text((8, 6), "previous", fill=INK[:3], font=FONT_SM)
+        draw.text((a.width + gap + 8, 6), "shorter stride", fill=INK[:3], font=FONT_SM)
+        canvas.paste(a, (0, height - a.height))
+        canvas.paste(b, (a.width + gap, height - b.height))
+        frames.append(canvas)
+    frames[0].save(
+        OUT / "grok9-walk-4x-compare.gif",
+        save_all=True,
+        append_images=frames[1:],
+        duration=130,
+        loop=0,
+        disposal=2,
+    )
+
+
 def main() -> None:
     report()
     strip()
     gifs()
     half_overlay()
+    compare()
     print("wrote", OUT)
 
 
