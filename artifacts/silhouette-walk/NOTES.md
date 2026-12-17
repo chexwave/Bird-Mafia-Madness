@@ -1,7 +1,7 @@
-The stride, the leg swap, and the two-tone split are unchanged from v3. The step is still about two-thirds of the leg. Down is still a dip, up is still the high pose, and a planted foot still stays put.
+The stride, the leg swap, the neck, and the two-tone split are the same as v4.
 
-v4 is the posture. The head sits on a solid neck, above the shoulders, and it bobs with the body instead of sinking into the chest. The ribcage is upright and broad, with a waist that stays connected to a rounded pelvis. The thighs come out of that hip curve. The shoulder roots sit in the upper chest. The far shoulder is only a small shift of the chest edge, not a knob beside the head. When the near leg leads, that far edge sits a little forward. The next step swaps it.
+v5 smooths the torso. The traps slope from the neck into the shoulders, the chest eases into the waist, and the pelvis narrows into the thighs. The hip ring and the square shoulder caps are gone. The body leans forward about four degrees, and the head still sits on the neck.
 
-The arms are looser. The forward arm bends at the elbow. The back arm opens up. The forearm lags the upper arm by about a frame, so the hand follows through.
+The forward arm reaches past the chest on both sides. On the first contact and down, the grey arm is out in front. On the next contact and down, the black arm is. The elbow stays bent, and the forearm still lags the upper arm by about a frame. The back arm stays more open.
 
-Still a silhouette. The hip curve is simple, and the chest is a plain mass, not armor.
+The chest is still a plain silhouette, not armor.

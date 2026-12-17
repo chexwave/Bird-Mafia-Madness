@@ -105,8 +105,14 @@ PHASES = [
 # Fraction of a straight leg for the leg that is holding this key.
 # Down dips. Passing stays a little soft so the toe-off sits higher.
 HOLD = (0.998, 0.90, 0.972, 0.999)
-# Arm A on frames 0-3. Positive swings backward. Frames 4-7 swap the arms.
-ARM_A_FIRST = (34, 24, 16, -10)
+# Arm A, arm B on frames 0-3. Positive swings backward. The forward arm
+# reaches farther than the back arm. Frames 4-7 swap the pair.
+ARM_PAIRS = (
+    (30, -52),  # contact
+    (20, -44),  # down
+    (10, -14),  # passing
+    (-28, 16),  # up
+)
 
 
 def arm_swings(i: int) -> tuple[float, float]:
@@ -115,8 +121,7 @@ def arm_swings(i: int) -> tuple[float, float]:
     if i >= 4:
         a, b = arm_swings(i - 4)
         return b, a
-    a = ARM_A_FIRST[i]
-    return a, -a
+    return ARM_PAIRS[i]
 
 
 def leg_phase(i: int) -> tuple[float, float, float]:
@@ -156,7 +161,7 @@ def frame_spec(i: int, h: float) -> dict:
     socket_a = (hip[0] + hip_twist, hip[1] + 0.012 * h)
     socket_b = (hip[0] - hip_twist, hip[1] + 0.012 * h)
 
-    lean = 2.0
+    lean = 4.0
     chest = (
         hip[0] + math.sin(math.radians(lean)) * TORSO * h,
         hip[1] - math.cos(math.radians(lean)) * TORSO * h,
@@ -191,8 +196,9 @@ def frame_spec(i: int, h: float) -> dict:
         ux, uy = rot(0, upper, swing)
         elbow_p = (origin[0] + ux, origin[1] + uy)
         lagged = prev * 0.7 + swing * 0.3
-        # Forward swing bends more. The back swing stays opener, only a little soft.
-        fore_ang = lagged * (0.18 if swing < 0 else 0.88)
+        # Forward swing stays bent, but the hand still reaches ahead of the chest.
+        # The back swing opens up and only softens a little.
+        fore_ang = lagged * (0.62 if swing < 0 else 0.86)
         fx, fy = rot(0, fore, fore_ang)
         hand = (elbow_p[0] + fx, elbow_p[1] + fy)
         return origin, elbow_p, hand
@@ -302,8 +308,7 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
             mitten.append((c[0] + rx, c[1] + ry))
         draw.polygon([P(p) for p in mitten], fill=color)
 
-    # Far arm from a root inside the chest. A small cap marks the joint.
-    disc(spec["shoulder_far"], 0.036 * h, FAR)
+    # Far arm first. The root is covered by the chest, so no shoulder knob.
     arm(spec["arms"][1], FAR)
     # Thighs: far then near. Shins: back foot first, so a passing foot tucks
     # behind the support calf and still shows in the other tone.
@@ -318,47 +323,37 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
     for index in sorted((1, 0), key=lambda n: foot_x(spec["legs"][n])):
         shin(spec["legs"][index], FAR if index == 1 else NEAR)
 
-    # One torso: ribcage down into a round pelvis. The waist is narrower,
-    # but it stays connected. The ellipse rounds the hip so the thighs
-    # come out of a curve instead of a shelf.
+    # One smooth side profile. Traps slope out of the neck, the chest
+    # eases into the waist, and the pelvis narrows into the thighs.
+    # No hip ring and no square shoulder caps.
     sh, hp = spec["chest"], spec["hip"]
     dx, dy = hp[0] - sh[0], hp[1] - sh[1]
     length = math.hypot(dx, dy) or 1
     nx, ny = -dy / length, dx / length
     sign = 1 if spec["lead"] >= 0 else -1
-    lead = abs(spec["lead"])
-
-    def side(p, w):
-        a = (p[0] + nx * w, p[1] + ny * w)
-        b = (p[0] - nx * w, p[1] - ny * w)
-        if a[0] <= b[0]:
-            return a, b
-        return b, a
-
-    def bias(p, amount):
-        return (p[0] + amount, p[1])
-
-    top_back, top_front = side(sh, 0.076 * h)
-    top_back = bias(top_back, -0.016 * h * sign)
-    top_front = bias(top_front, 0.016 * h * sign)
-    chest_p = (sh[0] * 0.78 + hp[0] * 0.22, sh[1] * 0.78 + hp[1] * 0.22)
-    ch_back, ch_front = side(chest_p, (0.088 + 0.004 * lead) * h)
-    waist = (sh[0] * 0.50 + hp[0] * 0.50, sh[1] * 0.50 + hp[1] * 0.50)
-    w_back, w_front = side(waist, 0.064 * h)
-    flare = (sh[0] * 0.16 + hp[0] * 0.84, sh[1] * 0.16 + hp[1] * 0.84)
-    f_back, f_front = side(flare, 0.080 * h)
-    hip_back, hip_front = side(hp, 0.062 * h)
-    outline = [
-        top_back, ch_back, w_back, f_back, hip_back,
-        hip_front, f_front, w_front, ch_front, top_front,
-    ]
-    draw.polygon([P(p) for p in outline], fill=NEAR)
-    hx, hy = P(hp)
-    prx = (0.084 + 0.006 * lead) * h
-    # Bottom cap only, so the hip is a curve under the flare, not a separate ball.
-    draw.ellipse((hx - prx, hy - 0.022 * h, hx + prx, hy + 0.052 * h), fill=NEAR)
-    disc(sh, 0.050 * h, NEAR)
-    disc(spec["shoulder_near"], 0.034 * h, NEAR)
+    samples = (
+        (0.00, 0.034),
+        (0.07, 0.050),
+        (0.16, 0.066),
+        (0.30, 0.074),
+        (0.46, 0.068),
+        (0.62, 0.060),
+        (0.78, 0.064),
+        (0.90, 0.056),
+        (1.00, 0.048),
+    )
+    back, front = [], []
+    for t, w in samples:
+        p = (sh[0] * (1 - t) + hp[0] * t, sh[1] * (1 - t) + hp[1] * t)
+        left = (p[0] + nx * w * h, p[1] + ny * w * h)
+        right = (p[0] - nx * w * h, p[1] - ny * w * h)
+        if left[0] > right[0]:
+            left, right = right, left
+        # A small counter-twist, strongest through the chest, gone at the hip.
+        shift = 0.012 * h * sign * math.sin(math.pi * (1 - t))
+        back.append((left[0] - shift, left[1]))
+        front.append((right[0] + shift, right[1]))
+    draw.polygon([P(p) for p in back + front[::-1]], fill=NEAR)
 
     neck, neck_top, head = spec["neck"], spec["neck_top"], spec["head"]
     bone(neck, neck_top, 0.046 * h, 0.038 * h, NEAR)
@@ -539,8 +534,8 @@ def report() -> None:
 
 
 def compare() -> None:
-    """v3 on the left, this posture pass on the right."""
-    old_path = OUT / "grok9-walk-4x-v3.gif"
+    """v4 on the left, this torso-and-arm pass on the right."""
+    old_path = OUT / "grok9-walk-4x-v4.gif"
     new_path = OUT / "grok9-walk-4x.gif"
     if not old_path.exists():
         return
@@ -558,8 +553,8 @@ def compare() -> None:
         height = max(a.height, b.height) + 32
         canvas = Image.new("RGB", (width, height), PAPER[:3])
         draw = ImageDraw.Draw(canvas)
-        draw.text((8, 6), "v3", fill=INK[:3], font=FONT_SM)
-        draw.text((a.width + gap + 8, 6), "v4", fill=INK[:3], font=FONT_SM)
+        draw.text((8, 6), "v4", fill=INK[:3], font=FONT_SM)
+        draw.text((a.width + gap + 8, 6), "v5", fill=INK[:3], font=FONT_SM)
         canvas.paste(a, (0, height - a.height))
         canvas.paste(b, (a.width + gap, height - b.height))
         frames.append(canvas)
