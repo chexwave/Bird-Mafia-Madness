@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; background: transparent; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/modules/three/build/three.module.js",
+    "three/addons/": "/modules/three/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const W = 480;
+const H = 640;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: false,
+  alpha: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setSize(W, H, false);
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
+
+const key = new THREE.DirectionalLight(0xffffff, 2.6);
+key.position.set(3.2, 4.0, 2.2);
+scene.add(key);
+scene.add(new THREE.AmbientLight(0xb7c4d6, 0.28));
+
+const gradient = (() => {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 1;
+  const g = c.getContext('2d');
+  const img = g.createImageData(4, 1);
+  const stops = [
+    [15, 18, 24],
+    [36, 46, 58],
+    [210, 214, 222],
+    [255, 255, 255],
+  ];
+  for (let i = 0; i < 4; i++) {
+    img.data[i * 4] = stops[i][0];
+    img.data[i * 4 + 1] = stops[i][1];
+    img.data[i * 4 + 2] = stops[i][2];
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+})();
+
+function armorMaterial() {
+  const mat = new THREE.MeshToonMaterial({
+    color: 0xf0f0f4,
+    gradientMap: gradient,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vBind;'
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvBind = position;'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vBind;'
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float thigh = smoothstep(0.70, 0.78, vBind.y) * (1.0 - smoothstep(1.02, 1.10, vBind.y));
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.780, 0.439, 0.839), thigh * 0.9);
+         float joint = smoothstep(0.42, 0.48, vBind.y) * (1.0 - smoothstep(0.52, 0.58, vBind.y));
+         joint += smoothstep(0.95, 1.00, vBind.y) * (1.0 - smoothstep(1.08, 1.14, vBind.y));
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.141, 0.180, 0.227), joint * 0.85);`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `float rim = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.4);
+         outgoingLight = mix(outgoingLight, vec3(0.322, 0.878, 0.973), rim * 0.5);
+         #include <opaque_fragment>`
+      );
+  };
+  return mat;
+}
+
+function outlineMaterial() {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x0f1114,
+    side: THREE.BackSide,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vBindY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBindY = position.y;')
+      .replace(
+        '#include <skinning_vertex>',
+        '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.015;'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBindY;')
+      .replace('#include <color_fragment>', '#include <color_fragment>');
+  };
+  return mat;
+}
+
+let model = null;
+let mixer = null;
+let action = null;
+let hips = null;
+let neck = null;
+let head = null;
+let hipsRest = null;
+let ready = false;
+let fittedFor = null;
+
+const loader = new GLTFLoader();
+loader.load('/source/Xbot.glb', (gltf) => {
+  model = gltf.scene;
+  scene.add(model);
+  const meshes = [];
+  model.traverse((obj) => {
+    if (obj.isMesh) meshes.push(obj);
+  });
+  for (const obj of meshes) {
+    if (obj.name.toLowerCase().includes('visor')) {
+      obj.visible = false;
+      continue;
+    }
+    obj.material = armorMaterial();
+    obj.frustumCulled = false;
+    obj.geometry.computeBoundingBox();
+    const bb = obj.geometry.boundingBox;
+    console.log('mesh', obj.name, 'y', bb.min.y.toFixed(3), bb.max.y.toFixed(3), 'x', bb.min.x.toFixed(3), bb.max.x.toFixed(3));
+    const shell = obj.clone();
+    shell.material = outlineMaterial();
+    shell.frustumCulled = false;
+    obj.parent.add(shell);
+  }
+  hips = model.getObjectByName('mixamorigHips');
+  neck = model.getObjectByName('mixamorigNeck');
+  head = model.getObjectByName('mixamorigHead');
+  if (head) head.scale.setScalar(0.001);
+  hipsRest = hips.position.clone();
+  mixer = new THREE.AnimationMixer(model);
+  window.__clips = gltf.animations.map((a) => a.name);
+  window.__gltf = gltf;
+  ready = true;
+});
+
+function project(obj) {
+  const v = new THREE.Vector3();
+  obj.getWorldPosition(v);
+  v.project(camera);
+  return {
+    x: (v.x * 0.5 + 0.5) * W,
+    y: (-v.y * 0.5 + 0.5) * H,
+  };
+}
+
+function fitCamera() {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const yaw = THREE.MathUtils.degToRad(8);
+  const dist = 6;
+  // Opposite side of the Mixamo forward axis, so the body faces screen-right.
+  camera.position.set(
+    center.x + Math.cos(yaw) * dist,
+    center.y,
+    center.z - Math.sin(yaw) * dist,
+  );
+  camera.up.set(0, 1, 0);
+  const halfH = Math.max(size.y, 1) * 0.78;
+  const halfW = halfH * (W / H);
+  center.y += size.y * 0.08;
+  camera.lookAt(center);
+  camera.left = -halfW;
+  camera.right = halfW;
+  camera.top = halfH;
+  camera.bottom = -halfH;
+  camera.updateProjectionMatrix();
+  window.__fit = { center: center.toArray(), size: size.toArray(), halfH, halfW };
+}
+
+window.renderClipFrame = (clipName, index, count) => {
+  if (!ready) return null;
+  if (!action || action.getClip().name !== clipName) {
+    mixer.stopAllAction();
+    const clip = window.__gltf.animations.find((a) => a.name === clipName);
+    action = mixer.clipAction(clip);
+    action.reset();
+    action.play();
+    fittedFor = null;
+  }
+  const duration = action.getClip().duration;
+  const time = (index / count) * duration;
+  mixer.setTime(time);
+  // Keep the in-place bob. Strip the traveling root. Collapse the stock head
+  // after the clip, because the clip can write bone scale.
+  hips.position.x = hipsRest.x;
+  hips.position.z = hipsRest.z;
+  if (head) head.scale.setScalar(0.001);
+  model.updateMatrixWorld(true);
+  if (fittedFor !== clipName) {
+    fitCamera();
+    fittedFor = clipName;
+  }
+  renderer.render(scene, camera);
+  const ground = new THREE.Vector3(0, 0, 0);
+  ground.project(camera);
+  return {
+    png: renderer.domElement.toDataURL('image/png'),
+    neck: project(neck),
+    head: project(head),
+    groundY: (-ground.y * 0.5 + 0.5) * H,
+    time,
+    duration,
+  };
+};
+
+window.__ready = () => ready;
+</script>
+</body>
+</html>
