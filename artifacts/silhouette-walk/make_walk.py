@@ -150,23 +150,28 @@ def frame_spec(i: int, h: float) -> dict:
     hip_above = above + vert
     hip_y = ground - hip_above
     hip = (0.0, hip_y)
-    # Hips turn toward the leading leg. Shoulders turn the other way.
-    # At 86px this offset is a few pixels, enough to see which shoulder leads.
-    twist = 0.086 * h
-    socket_a = (hip[0] + twist * 0.62 * lead, hip[1])  # near hip
-    socket_b = (hip[0] - twist * 0.62 * lead, hip[1])  # far hip
+    # A small counter-twist. The sockets stay inside the pelvis, and the
+    # shoulders stay inside the ribcage, so nothing floats beside the head.
+    hip_twist = 0.030 * h * lead
+    socket_a = (hip[0] + hip_twist, hip[1] + 0.012 * h)
+    socket_b = (hip[0] - hip_twist, hip[1] + 0.012 * h)
 
-    lean = 5 + (1 if key == 1 else 0) - (1 if key == 3 else 0)
+    lean = 2.0
     chest = (
         hip[0] + math.sin(math.radians(lean)) * TORSO * h,
         hip[1] - math.cos(math.radians(lean)) * TORSO * h,
     )
-    # Near shoulder goes back when the near leg is forward.
-    shoulder_a = (chest[0] - twist * lead, chest[1])
-    shoulder_b = (chest[0] + twist * lead, chest[1])
+    # Near shoulder moves back when the near leg is forward. The roots sit
+    # down in the upper chest, not out beside the neck.
+    sh_twist = 0.022 * h * lead
+    shoulder_a = (chest[0] - 0.046 * h - sh_twist, chest[1] + 0.018 * h)
+    shoulder_b = (chest[0] + 0.038 * h + sh_twist, chest[1] + 0.018 * h)
     shoulder = ((shoulder_a[0] + shoulder_b[0]) * 0.5, chest[1])
-    neck = (chest[0] - twist * 0.22 * lead, chest[1] - 0.036 * h)
-    head_c = (neck[0], neck[1] - HEAD_R * h * 0.40)
+    # Neck is a real column. The head center is a full head-radius above it,
+    # so the skull sits on the neck instead of in the collarbone.
+    neck = (chest[0] - sh_twist * 0.25, chest[1] - 0.006 * h)
+    neck_top = (neck[0], neck[1] - 0.062 * h)
+    head_c = (neck_top[0], neck_top[1] - HEAD_R * h * 0.82)
 
     def leg(which: int):
         phase = i if which == 0 else (i + 4) % 8
@@ -179,20 +184,23 @@ def frame_spec(i: int, h: float) -> dict:
     la = leg(0)
     lb = leg(1)
 
-    def arm(swing: float, origin: tuple[float, float]):
-        # Positive swing is backward. The back swing bends the elbow so the
-        # forearm drops; the forward arm stays straighter.
-        upper, fore = 0.180 * h, 0.155 * h
+    def arm(swing: float, prev: float, origin: tuple[float, float]):
+        # The upper arm leads. The forearm lags one frame, and the forward
+        # swing bends more than the back swing.
+        upper, fore = 0.172 * h, 0.148 * h
         ux, uy = rot(0, upper, swing)
         elbow_p = (origin[0] + ux, origin[1] + uy)
-        fore_ang = swing * 0.38 if swing > 0 else swing * 0.78
+        lagged = prev * 0.7 + swing * 0.3
+        # Forward swing bends more. The back swing stays opener, only a little soft.
+        fore_ang = lagged * (0.18 if swing < 0 else 0.88)
         fx, fy = rot(0, fore, fore_ang)
         hand = (elbow_p[0] + fx, elbow_p[1] + fy)
         return origin, elbow_p, hand
 
     swing_a, swing_b = arm_swings(i)
-    arm_a = arm(swing_a, shoulder_a)
-    arm_b = arm(swing_b, shoulder_b)
+    prev_a, prev_b = arm_swings((i - 1) % 8)
+    arm_a = arm(swing_a, prev_a, shoulder_a)
+    arm_b = arm(swing_b, prev_b, shoulder_b)
     return {
         "hip": hip,
         "hip_near": socket_a,
@@ -202,6 +210,7 @@ def frame_spec(i: int, h: float) -> dict:
         "shoulder_far": shoulder_b,
         "chest": chest,
         "neck": neck,
+        "neck_top": neck_top,
         "head": head_c,
         "legs": (la, lb),
         "arms": (arm_a, arm_b),
@@ -272,11 +281,13 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
 
     def thigh(spec_leg, color):
         sock, knee, ankle, deg = spec_leg
-        bone(sock, knee, 0.052 * h, 0.038 * h, color)
+        bone(sock, knee, 0.050 * h, 0.040 * h, color)
+        disc(knee, 0.042 * h, color)
 
     def shin(spec_leg, color):
         sock, knee, ankle, deg = spec_leg
-        bone(knee, ankle, 0.036 * h, 0.028 * h, color)
+        bone(knee, ankle, 0.038 * h, 0.030 * h, color)
+        disc(ankle, 0.032 * h, color)
         pts = [rot(x, y, deg) for x, y in boot_local(h)]
         draw.polygon([(ankle[0] + x + ox, ankle[1] + y + oy) for x, y in pts], fill=color)
 
@@ -291,10 +302,8 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
             mitten.append((c[0] + rx, c[1] + ry))
         draw.polygon([P(p) for p in mitten], fill=color)
 
-    # Far shoulder and arm first, so the grey shoulder can peek out of the chest.
-    disc(spec["shoulder_far"], 0.046 * h, FAR)
-    bone(spec["chest"], spec["shoulder_far"], 0.030 * h, 0.046 * h, FAR)
-    disc(spec["hip_far"], 0.040 * h, FAR)
+    # Far arm from a root inside the chest. A small cap marks the joint.
+    disc(spec["shoulder_far"], 0.036 * h, FAR)
     arm(spec["arms"][1], FAR)
     # Thighs: far then near. Shins: back foot first, so a passing foot tucks
     # behind the support calf and still shows in the other tone.
@@ -309,44 +318,56 @@ def paint(draw: ImageDraw.ImageDraw, spec: dict, ox: float, oy: float, h: float)
     for index in sorted((1, 0), key=lambda n: foot_x(spec["legs"][n])):
         shin(spec["legs"][index], FAR if index == 1 else NEAR)
 
-    # Ribcage stays on the chest center. Shoulders sit ahead of and behind it.
+    # One torso: ribcage down into a round pelvis. The waist is narrower,
+    # but it stays connected. The ellipse rounds the hip so the thighs
+    # come out of a curve instead of a shelf.
     sh, hp = spec["chest"], spec["hip"]
-    lead = spec["lead"]
     dx, dy = hp[0] - sh[0], hp[1] - sh[1]
     length = math.hypot(dx, dy) or 1
     nx, ny = -dy / length, dx / length
-    # Twisted shoulders spread the silhouette. A square passing pose is narrower.
-    chest_w = (0.070 + 0.012 * abs(lead)) * h
-    waist_w = (0.050 + 0.006 * abs(lead)) * h
-    hip_w = (0.058 + 0.016 * abs(lead)) * h
+    sign = 1 if spec["lead"] >= 0 else -1
+    lead = abs(spec["lead"])
 
     def side(p, w):
-        return (p[0] + nx * w, p[1] + ny * w), (p[0] - nx * w, p[1] - ny * w)
+        a = (p[0] + nx * w, p[1] + ny * w)
+        b = (p[0] - nx * w, p[1] - ny * w)
+        if a[0] <= b[0]:
+            return a, b
+        return b, a
 
-    waist = (sh[0] * 0.38 + hp[0] * 0.62, sh[1] * 0.38 + hp[1] * 0.62)
+    def bias(p, amount):
+        return (p[0] + amount, p[1])
+
+    top_back, top_front = side(sh, 0.076 * h)
+    top_back = bias(top_back, -0.016 * h * sign)
+    top_front = bias(top_front, 0.016 * h * sign)
     chest_p = (sh[0] * 0.78 + hp[0] * 0.22, sh[1] * 0.78 + hp[1] * 0.22)
+    ch_back, ch_front = side(chest_p, (0.088 + 0.004 * lead) * h)
+    waist = (sh[0] * 0.50 + hp[0] * 0.50, sh[1] * 0.50 + hp[1] * 0.50)
+    w_back, w_front = side(waist, 0.064 * h)
+    flare = (sh[0] * 0.16 + hp[0] * 0.84, sh[1] * 0.16 + hp[1] * 0.84)
+    f_back, f_front = side(flare, 0.080 * h)
+    hip_back, hip_front = side(hp, 0.062 * h)
     outline = [
-        side(sh, 0.034 * h)[0],
-        side(chest_p, chest_w)[0],
-        side(waist, waist_w)[0],
-        side(hp, hip_w)[0],
-        side(hp, hip_w)[1],
-        side(waist, waist_w)[1],
-        side(chest_p, chest_w)[1],
-        side(sh, 0.034 * h)[1],
+        top_back, ch_back, w_back, f_back, hip_back,
+        hip_front, f_front, w_front, ch_front, top_front,
     ]
     draw.polygon([P(p) for p in outline], fill=NEAR)
-    disc(spec["shoulder_near"], 0.044 * h, NEAR)
-    disc(spec["hip_near"], 0.046 * h, NEAR)
-    neck, head = spec["neck"], spec["head"]
-    bone(neck, (head[0], head[1] + HEAD_R * h * 0.62), 0.042 * h, 0.050 * h, NEAR)
+    hx, hy = P(hp)
+    prx = (0.084 + 0.006 * lead) * h
+    # Bottom cap only, so the hip is a curve under the flare, not a separate ball.
+    draw.ellipse((hx - prx, hy - 0.022 * h, hx + prx, hy + 0.052 * h), fill=NEAR)
+    disc(sh, 0.050 * h, NEAR)
+    disc(spec["shoulder_near"], 0.034 * h, NEAR)
+
+    neck, neck_top, head = spec["neck"], spec["neck_top"], spec["head"]
+    bone(neck, neck_top, 0.046 * h, 0.038 * h, NEAR)
     hx, hy = P(head)
     draw.ellipse(
-        (hx - HEAD_R * h, hy - HEAD_R * h, hx + HEAD_R * h, hy + HEAD_R * h),
+        (hx - HEAD_R * h, hy - HEAD_R * h * 1.02, hx + HEAD_R * h, hy + HEAD_R * h * 0.96),
         fill=NEAR,
     )
 
-    # Near arm last, in front of the torso. The near thigh is already in front of the far one.
     arm(spec["arms"][0], NEAR)
 
 
@@ -518,8 +539,8 @@ def report() -> None:
 
 
 def compare() -> None:
-    """Old long-stride cycle on the left, this one on the right."""
-    old_path = OUT / "grok9-walk-4x-v2.gif"
+    """v3 on the left, this posture pass on the right."""
+    old_path = OUT / "grok9-walk-4x-v3.gif"
     new_path = OUT / "grok9-walk-4x.gif"
     if not old_path.exists():
         return
@@ -537,8 +558,8 @@ def compare() -> None:
         height = max(a.height, b.height) + 32
         canvas = Image.new("RGB", (width, height), PAPER[:3])
         draw = ImageDraw.Draw(canvas)
-        draw.text((8, 6), "previous", fill=INK[:3], font=FONT_SM)
-        draw.text((a.width + gap + 8, 6), "shorter stride", fill=INK[:3], font=FONT_SM)
+        draw.text((8, 6), "v3", fill=INK[:3], font=FONT_SM)
+        draw.text((a.width + gap + 8, 6), "v4", fill=INK[:3], font=FONT_SM)
         canvas.paste(a, (0, height - a.height))
         canvas.paste(b, (a.width + gap, height - b.height))
         frames.append(canvas)
