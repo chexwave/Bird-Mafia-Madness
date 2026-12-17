@@ -37,10 +37,11 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
 
-const key = new THREE.DirectionalLight(0xffffff, 2.6);
-key.position.set(3.2, 4.0, 2.2);
+const key = new THREE.DirectionalLight(0xfff8f2, 3.1);
 scene.add(key);
-scene.add(new THREE.AmbientLight(0xb7c4d6, 0.28));
+const fill = new THREE.DirectionalLight(0x4d6888, 0.22);
+scene.add(fill);
+scene.add(new THREE.AmbientLight(0x8ea0b8, 0.16));
 
 const gradient = (() => {
   const c = document.createElement('canvas');
@@ -49,9 +50,9 @@ const gradient = (() => {
   const g = c.getContext('2d');
   const img = g.createImageData(4, 1);
   const stops = [
-    [15, 18, 24],
-    [36, 46, 58],
-    [210, 214, 222],
+    [8, 12, 22],
+    [28, 42, 62],
+    [176, 184, 198],
     [255, 255, 255],
   ];
   for (let i = 0; i < 4; i++) {
@@ -190,12 +191,16 @@ function fitCamera() {
   box.getCenter(center);
   const yaw = THREE.MathUtils.degToRad(8);
   const dist = 6;
-  // Opposite side of the Mixamo forward axis, so the body faces screen-right.
+  // 180 degrees from the previous side, still 8 degrees off pure profile,
+  // so the chest and the toes point screen-right with the canon helmet.
   camera.position.set(
-    center.x + Math.cos(yaw) * dist,
+    center.x - Math.cos(yaw) * dist,
     center.y,
-    center.z - Math.sin(yaw) * dist,
+    center.z + Math.sin(yaw) * dist,
   );
+  key.position.copy(camera.position);
+  key.position.y += 2.4;
+  fill.position.set(center.x + Math.cos(yaw) * dist, center.y + 0.4, center.z - Math.sin(yaw) * dist);
   camera.up.set(0, 1, 0);
   const halfH = Math.max(size.y, 1) * 0.78;
   const halfW = halfH * (W / H);

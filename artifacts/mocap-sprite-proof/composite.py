@@ -49,14 +49,15 @@ def stamp(clip: str, count: int, helmet: Image.Image) -> list[Image.Image]:
         body = Image.open(RAW / f"{clip}-{i}.png").convert("RGBA")
         # One helmet size for the whole clip, about a head tall on this render.
         if i == 0:
-            scale = 92 / helmet.height
+            scale = 108 / helmet.height
             helm = helmet.resize(
                 (max(1, int(round(helmet.width * scale))), max(1, int(round(helmet.height * scale)))),
                 Image.Resampling.LANCZOS,
             )
         neck = meta[i]["neck"]
         x = int(round(neck["x"] - helm.width * 0.50))
-        y = int(round(neck["y"] - helm.height * 0.80))
+        # Collar sits on the neck bone, with a little overlap so it does not float.
+        y = int(round(neck["y"] - helm.height * 0.56))
         body.alpha_composite(helm, (x, y))
         frames.append(body)
     return frames
