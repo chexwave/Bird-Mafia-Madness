@@ -71,6 +71,7 @@ async function capture(clip, count) {
       index: i,
       neck: frame.neck,
       head: frame.head,
+      helmet: frame.helmet,
       groundY: frame.groundY,
       time: frame.time,
       duration: frame.duration,

@@ -19,6 +19,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const W = 480;
 const H = 640;
@@ -69,63 +70,134 @@ const gradient = (() => {
   return tex;
 })();
 
-function armorMaterial() {
-  const mat = new THREE.MeshToonMaterial({
-    color: 0xf0f0f4,
+function paint(color, emissive = 0x000000, intensity = 0) {
+  return new THREE.MeshToonMaterial({
+    color,
+    emissive,
+    emissiveIntensity: intensity,
     gradientMap: gradient,
   });
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec3 vBind;'
-      )
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvBind = position;'
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec3 vBind;'
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-         float thigh = smoothstep(0.70, 0.78, vBind.y) * (1.0 - smoothstep(1.02, 1.10, vBind.y));
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.780, 0.439, 0.839), thigh * 0.9);
-         float joint = smoothstep(0.42, 0.48, vBind.y) * (1.0 - smoothstep(0.52, 0.58, vBind.y));
-         joint += smoothstep(0.95, 1.00, vBind.y) * (1.0 - smoothstep(1.08, 1.14, vBind.y));
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.141, 0.180, 0.227), joint * 0.85);`
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `float rim = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.4);
-         outgoingLight = mix(outgoingLight, vec3(0.322, 0.878, 0.973), rim * 0.5);
-         #include <opaque_fragment>`
-      );
-  };
-  return mat;
 }
 
-function outlineMaterial() {
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0x0f1114,
-    side: THREE.BackSide,
-  });
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vBindY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBindY = position.y;')
-      .replace(
-        '#include <skinning_vertex>',
-        '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.015;'
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vBindY;')
-      .replace('#include <color_fragment>', '#include <color_fragment>');
-  };
-  return mat;
+const MAT = {
+  white: paint(0xf0f0f4),
+  dark: paint(0x242e3a),
+  black: paint(0x0f1114),
+  cyan: paint(0x52e0f8, 0x145e6c, 0.75),
+  violet: paint(0xc770d6, 0x5a2864, 0.5),
+};
+
+const outlineMat = new THREE.MeshBasicMaterial({
+  color: 0x0f1114,
+  side: THREE.BackSide,
+});
+
+function hullGeo(geo) {
+  const g = geo.clone();
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const n = 1.15;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setXYZ(
+      i,
+      pos.getX(i) + nor.getX(i) * n,
+      pos.getY(i) + nor.getY(i) * n,
+      pos.getZ(i) + nor.getZ(i) * n,
+    );
+  }
+  return g;
+}
+
+function plate(w, h, d, radius = 1.5) {
+  const rad = Math.min(radius, w * 0.42, h * 0.42, d * 0.42);
+  return new RoundedBoxGeometry(w, h, d, 2, Math.max(0.4, rad));
+}
+
+function piece(bone, geo, material, x, y, z, rot) {
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.set(x, y, z);
+  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  bone.add(mesh);
+  const hull = new THREE.Mesh(hullGeo(geo), outlineMat);
+  hull.position.copy(mesh.position);
+  hull.rotation.copy(mesh.rotation);
+  hull.frustumCulled = false;
+  hull.renderOrder = 0;
+  bone.add(hull);
+}
+
+// Bone space is centimeters. +Y is up the spine, +X is the character's left,
+// +Z is forward. Arms run along ±X. Legs run along −Y.
+function buildArmor(root) {
+  const B = (name) => root.getObjectByName(name);
+  const chest = B('mixamorigSpine2');
+  const waist = B('mixamorigSpine1');
+  const spine = B('mixamorigSpine');
+  const hips = B('mixamorigHips');
+  const neck = B('mixamorigNeck');
+
+  // Each torso bone is only ~9–17 cm long. Plates run past the joint so a bend
+  // does not open a gap between chest, waist, and pelvis.
+  piece(chest, plate(40, 28, 20, 2.2), MAT.white, 0, 6, 1.6);
+  piece(chest, plate(16, 18, 8, 1.2), MAT.dark, 0, 7, 10);
+  piece(chest, plate(1.35, 16, 1.3, 0.4), MAT.cyan, -7.4, 7, 12.4);
+  piece(chest, plate(1.35, 16, 1.3, 0.4), MAT.cyan, 7.4, 7, 12.4);
+  piece(chest, plate(22, 1.3, 1.3, 0.4), MAT.cyan, 0, 14, -8.6);
+
+  piece(waist, plate(32, 18, 18, 1.8), MAT.dark, 0, 3, 0.6);
+  piece(spine, plate(30, 18, 17, 1.6), MAT.dark, 0, 3, 0.8);
+  piece(spine, plate(24, 2.4, 8, 0.6), MAT.white, 0, 1, 8.2);
+
+  piece(hips, plate(36, 22, 19, 2), MAT.dark, 0, 1, 0.4);
+  piece(hips, plate(28, 8, 7, 1.1), MAT.white, 0, 0, 9.2);
+  piece(hips, plate(16, 14, 16, 1.8), MAT.white, 11, -4, 1);
+  piece(hips, plate(16, 14, 16, 1.8), MAT.white, -11, -4, 1);
+
+  const collar = new THREE.CylinderGeometry(8.6, 12.4, 16, 18);
+  piece(neck, collar, MAT.black, 0, 1.2, 0.6);
+  piece(neck, new THREE.CylinderGeometry(10.2, 13.6, 4.2, 18), MAT.dark, 0, -4.4, 0.6);
+
+  const anchor = new THREE.Object3D();
+  anchor.name = 'helmetAnchor';
+  anchor.position.set(0, 7.4, 0.8);
+  neck.add(anchor);
+
+  for (const side of ['Left', 'Right']) {
+    const s = side === 'Left' ? 1 : -1;
+    const shoulder = B('mixamorig' + side + 'Shoulder');
+    const arm = B('mixamorig' + side + 'Arm');
+    const fore = B('mixamorig' + side + 'ForeArm');
+    const hand = B('mixamorig' + side + 'Hand');
+    const up = B('mixamorig' + side + 'UpLeg');
+    const shin = B('mixamorig' + side + 'Leg');
+    const foot = B('mixamorig' + side + 'Foot');
+
+    // Upper arm is ~28 cm, forearm ~28 cm, thigh and shin ~44 cm. Shells run
+    // the whole bone and overlap the next joint.
+    piece(shoulder, plate(20, 14, 16, 2.4), MAT.white, s * 4, 1.6, -0.2);
+    piece(shoulder, plate(10, 2.4, 11, 0.6), MAT.cyan, s * 8, 7.6, 0.4);
+
+    piece(arm, new THREE.SphereGeometry(8.2, 18, 14), MAT.dark, s * 2, 0, 0);
+    piece(arm, plate(26, 12, 12, 2), MAT.white, s * 15, 0, 0);
+    piece(fore, new THREE.SphereGeometry(6.6, 18, 14), MAT.dark, s * 1, 0, 0);
+    piece(fore, plate(28, 12.5, 12.5, 1.8), MAT.white, s * 16, 0, 0.5);
+    piece(fore, plate(20, 1.2, 1.2, 0.35), MAT.cyan, s * 16, 5.2, 5.6);
+    piece(fore, plate(20, 1.2, 1.2, 0.35), MAT.cyan, s * 16, -4.6, 5.6);
+    piece(hand, plate(12, 9.2, 9, 1.8), MAT.black, s * 7, -0.3, 0.8);
+
+    piece(up, plate(18, 18, 18, 2), MAT.white, 0, -2, 0.6);
+    piece(up, plate(16.5, 38, 16.5, 2), MAT.white, 0, -24, 0.4);
+    piece(up, plate(1.4, 26, 2.4, 0.35), MAT.violet, s * 8.8, -26, 1.4);
+    piece(shin, new THREE.SphereGeometry(9.2, 18, 14), MAT.dark, 0, 3, 1.4);
+    piece(shin, plate(14.5, 42, 15.5, 1.8), MAT.white, 0, -22, 0.8);
+    piece(shin, plate(1.35, 30, 1.35, 0.35), MAT.cyan, 0, -22, 8.6);
+    piece(shin, plate(9, 1.25, 1.25, 0.35), MAT.cyan, 0, -38, 8);
+    piece(foot, plate(14.5, 18, 24, 1.8), MAT.white, 0, -2, 7);
+    piece(foot, plate(13.2, 4, 22, 0.8), MAT.dark, 0, -10.5, 7);
+    piece(foot, plate(8, 1.3, 1.3, 0.35), MAT.cyan, 0, -1, 16.5);
+  }
 }
 
 let model = null;
@@ -134,6 +206,7 @@ let action = null;
 let hips = null;
 let neck = null;
 let head = null;
+let helmetAnchor = null;
 let hipsRest = null;
 let ready = false;
 let fittedFor = null;
@@ -142,29 +215,15 @@ const loader = new GLTFLoader();
 loader.load('/source/Xbot.glb', (gltf) => {
   model = gltf.scene;
   scene.add(model);
-  const meshes = [];
   model.traverse((obj) => {
-    if (obj.isMesh) meshes.push(obj);
+    if (obj.isMesh) obj.visible = false;
   });
-  for (const obj of meshes) {
-    if (obj.name.toLowerCase().includes('visor')) {
-      obj.visible = false;
-      continue;
-    }
-    obj.material = armorMaterial();
-    obj.frustumCulled = false;
-    obj.geometry.computeBoundingBox();
-    const bb = obj.geometry.boundingBox;
-    console.log('mesh', obj.name, 'y', bb.min.y.toFixed(3), bb.max.y.toFixed(3), 'x', bb.min.x.toFixed(3), bb.max.x.toFixed(3));
-    const shell = obj.clone();
-    shell.material = outlineMaterial();
-    shell.frustumCulled = false;
-    obj.parent.add(shell);
-  }
   hips = model.getObjectByName('mixamorigHips');
   neck = model.getObjectByName('mixamorigNeck');
   head = model.getObjectByName('mixamorigHead');
   if (head) head.scale.setScalar(0.001);
+  buildArmor(model);
+  helmetAnchor = model.getObjectByName('helmetAnchor');
   hipsRest = hips.position.clone();
   mixer = new THREE.AnimationMixer(model);
   window.__clips = gltf.animations.map((a) => a.name);
@@ -184,7 +243,12 @@ function project(obj) {
 
 function fitCamera() {
   model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model);
+  const box = new THREE.Box3();
+  hips.traverse((obj) => {
+    if (obj.isMesh && obj.visible) box.expandByObject(obj);
+  });
+  box.max.y += 0.30;
+  box.min.y -= 0.03;
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
@@ -244,6 +308,7 @@ window.renderClipFrame = (clipName, index, count) => {
     png: renderer.domElement.toDataURL('image/png'),
     neck: project(neck),
     head: project(head),
+    helmet: project(helmetAnchor || neck),
     groundY: (-ground.y * 0.5 + 0.5) * H,
     time,
     duration,

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 RAW = OUT / "raw"
 PROFILE = ROOT / "artifacts" / "rig-proof" / "grok-9" / "canon-profile-facing-right.png"
-ARMOR = ROOT / "artifacts" / "grok9-walk-armor" / "grok9-walk-armor-4x.gif"
+MANNEQUIN = OUT / "grok9-mocap-walk-mannequin-4x.gif"
 BACKDROP = (16, 18, 26, 255)
 GROUND = (190, 198, 210, 220)
 
@@ -47,17 +47,17 @@ def stamp(clip: str, count: int, helmet: Image.Image) -> list[Image.Image]:
     frames = []
     for i in range(count):
         body = Image.open(RAW / f"{clip}-{i}.png").convert("RGBA")
-        # One helmet size for the whole clip, about a head tall on this render.
+        # About 14% smaller than the mannequin pass, so the head matches the broader chest.
         if i == 0:
-            scale = 108 / helmet.height
+            scale = 93 / helmet.height
             helm = helmet.resize(
                 (max(1, int(round(helmet.width * scale))), max(1, int(round(helmet.height * scale)))),
                 Image.Resampling.LANCZOS,
             )
-        neck = meta[i]["neck"]
-        x = int(round(neck["x"] - helm.width * 0.50))
-        # Collar sits on the neck bone, with a little overlap so it does not float.
-        y = int(round(neck["y"] - helm.height * 0.56))
+        seat = meta[i].get("helmet") or meta[i]["neck"]
+        x = int(round(seat["x"] - helm.width * 0.50))
+        # The collar top is the anchor. Most of the crop sits above it, with the ribs overlapping the collar.
+        y = int(round(seat["y"] - helm.height * 0.50))
         body.alpha_composite(helm, (x, y))
         frames.append(body)
     return frames
@@ -70,8 +70,8 @@ def pack(frames: list[Image.Image], name: str) -> tuple[int, int]:
     top = max(0, box[1] - pad)
     right = min(frames[0].width, box[2] + pad)
     bottom = min(frames[0].height, box[3] + pad + 8)
-    # Lock the ground to the lowest foot pixel in the shared crop.
-    ground = bottom - 10
+    # Lock the ground to the lowest foot pixel, just under the sole.
+    ground = min(bottom - 4, box[3] + 3)
     cell_w = right - left
     cell_h = bottom - top
     strip = Image.new("RGBA", (cell_w * len(frames), cell_h), (0, 0, 0, 0))
@@ -110,9 +110,9 @@ def gif(frames: list[Image.Image], name: str, height: int) -> list[Image.Image]:
 
 
 def compare(armor_frames: list[Image.Image]) -> None:
-    if not ARMOR.exists():
+    if not MANNEQUIN.exists():
         return
-    old = Image.open(ARMOR)
+    old = Image.open(MANNEQUIN)
     n = min(old.n_frames, len(armor_frames))
     seq = []
     gap = 14
@@ -124,8 +124,8 @@ def compare(armor_frames: list[Image.Image]) -> None:
         height = max(left.height, right.height) + 26
         canvas = Image.new("RGB", (width, height), (236, 234, 228))
         draw = ImageDraw.Draw(canvas)
-        draw.text((6, 4), "hand-posed armor", fill=(20, 22, 28))
-        draw.text((left.width + gap + 6, 4), "mocap", fill=(20, 22, 28))
+        draw.text((6, 4), "mannequin", fill=(20, 22, 28))
+        draw.text((left.width + gap + 6, 4), "mech armor", fill=(20, 22, 28))
         canvas.paste(left, (0, height - left.height))
         canvas.paste(right, (left.width + gap, height - right.height))
         seq.append(canvas)
