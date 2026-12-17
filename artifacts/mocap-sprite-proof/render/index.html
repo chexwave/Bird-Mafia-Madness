@@ -19,7 +19,6 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const W = 480;
 const H = 640;
@@ -70,226 +69,130 @@ const gradient = (() => {
   return tex;
 })();
 
-function paint(color, emissive = 0x000000, intensity = 0) {
-  return new THREE.MeshToonMaterial({
-    color,
-    emissive,
-    emissiveIntensity: intensity,
+// Bind-space paint for the Xbot skin. Regions are meters in the rest pose.
+// Left-limb bone indices are the skin joints on this file (9–32 arm, 57–61 leg).
+const BIND_VARY = `
+varying vec3 vBind;
+varying float vFar;
+float boneFar(float id) {
+  if (id >= 8.5 && id <= 32.5) return 1.0;
+  if (id >= 56.5 && id <= 61.5) return 1.0;
+  return 0.0;
+}
+`;
+
+const RESHAPE = `
+vec3 bp = transformed;
+float ax = abs(bp.x);
+float bust = smoothstep(1.18, 1.26, bp.y) * (1.0 - smoothstep(1.44, 1.52, bp.y));
+bust *= smoothstep(0.26, 0.12, ax);
+if (bp.z > 0.03) bp.z = mix(bp.z, 0.055, bust);
+float hip = smoothstep(0.76, 0.88, bp.y) * (1.0 - smoothstep(1.12, 1.22, bp.y));
+hip *= smoothstep(0.30, 0.16, ax);
+bp.x *= mix(1.0, 0.72, hip * smoothstep(0.05, 0.12, ax));
+bp.z *= mix(1.0, 0.62, hip);
+float shoulder = smoothstep(1.38, 1.46, bp.y) * (1.0 - smoothstep(1.56, 1.64, bp.y));
+shoulder *= smoothstep(0.10, 0.18, ax) * (1.0 - smoothstep(0.38, 0.50, ax));
+bp.x *= mix(1.0, 1.10, shoulder);
+transformed = bp;
+vBind = bp;
+`;
+
+function skinMaterial() {
+  const mat = new THREE.MeshToonMaterial({
+    color: 0xffffff,
     gradientMap: gradient,
   });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BIND_VARY}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RESHAPE}`)
+      .replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+         vFar = boneFar(skinIndex.x) * skinWeight.x
+              + boneFar(skinIndex.y) * skinWeight.y
+              + boneFar(skinIndex.z) * skinWeight.z
+              + boneFar(skinIndex.w) * skinWeight.w;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${BIND_VARY}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         {
+           vec3 p = vBind;
+           float ax = abs(p.x);
+           float arm = smoothstep(0.20, 0.30, ax);
+           vec3 suit = vec3(0.106, 0.125, 0.157);
+           vec3 plate = vec3(0.941, 0.941, 0.957);
+           vec3 cyan = vec3(0.322, 0.878, 0.973);
+           vec3 violet = vec3(0.780, 0.439, 0.839);
+           vec3 col = suit;
+           float body = 1.0 - arm;
+           float thigh = body * smoothstep(0.54, 0.62, p.y) * (1.0 - smoothstep(0.96, 1.05, p.y));
+           float knee = body * smoothstep(0.42, 0.48, p.y) * (1.0 - smoothstep(0.56, 0.63, p.y));
+           float shin = body * smoothstep(0.12, 0.18, p.y) * (1.0 - smoothstep(0.44, 0.52, p.y));
+           float boot = body * (1.0 - smoothstep(0.11, 0.17, p.y));
+           col = mix(col, plate, thigh);
+           float stripe = thigh * smoothstep(0.085, 0.11, ax) * (1.0 - smoothstep(0.008, 0.022, abs(p.z)));
+           col = mix(col, violet, stripe);
+           col = mix(col, suit, knee);
+           col = mix(col, plate, shin * smoothstep(-0.015, 0.02, p.z));
+           col = mix(col, suit, shin * (1.0 - smoothstep(-0.02, 0.015, p.z)));
+           float ankle = shin * smoothstep(0.125, 0.145, p.y) * (1.0 - smoothstep(0.165, 0.185, p.y));
+           col = mix(col, cyan, ankle * smoothstep(-0.01, 0.02, p.z));
+           col = mix(col, plate, boot * smoothstep(0.045, 0.07, p.y));
+           col = mix(col, suit, boot * (1.0 - smoothstep(0.04, 0.065, p.y)));
+           float chest = body * smoothstep(1.28, 1.36, p.y) * (1.0 - smoothstep(1.50, 1.56, p.y));
+           chest *= smoothstep(0.22, 0.14, ax);
+           col = mix(col, plate, chest);
+           float yoke = body * smoothstep(1.48, 1.54, p.y) * (1.0 - smoothstep(1.62, 1.68, p.y));
+           yoke *= smoothstep(0.18, 0.10, ax);
+           col = mix(col, suit, yoke);
+           float neck = body * smoothstep(1.60, 1.66, p.y);
+           neck *= smoothstep(0.12, 0.06, ax);
+           col = mix(col, suit, neck);
+           float neckEdge = neck * smoothstep(0.035, 0.07, ax);
+           col = mix(col, vec3(0.239, 0.306, 0.388), neckEdge);
+           float upper = arm * (1.0 - smoothstep(0.54, 0.62, ax));
+           float elbow = arm * smoothstep(0.54, 0.60, ax) * (1.0 - smoothstep(0.66, 0.72, ax));
+           float fore = arm * smoothstep(0.64, 0.70, ax) * (1.0 - smoothstep(0.78, 0.82, ax));
+           float hand = arm * smoothstep(0.76, 0.80, ax);
+           float cuff = arm * smoothstep(0.70, 0.712, ax) * (1.0 - smoothstep(0.728, 0.742, ax));
+           float bar = arm * smoothstep(0.30, 0.312, ax) * (1.0 - smoothstep(0.328, 0.342, ax));
+           col = mix(col, plate, upper * smoothstep(1.30, 1.36, p.y));
+           col = mix(col, suit, elbow);
+           col = mix(col, plate, fore * smoothstep(-0.02, 0.015, p.z));
+           col = mix(col, suit, fore * (1.0 - smoothstep(-0.015, 0.02, p.z)));
+           col = mix(col, cyan, cuff);
+           col = mix(col, cyan, bar);
+           col = mix(col, suit, hand);
+           col = mix(col, col * vec3(0.50, 0.58, 0.70), clamp(vFar, 0.0, 1.0));
+           diffuseColor.rgb = col;
+         }`,
+      );
+  };
+  return mat;
 }
 
-const NEAR = {
-  white: paint(0xf0f0f4),
-  dark: paint(0x242e3a),
-  black: paint(0x0f1114),
-  cyan: paint(0x52e0f8, 0x145e6c, 0.75),
-  violet: paint(0xc770d6, 0x5a2864, 0.55),
-  neck: paint(0x161b22),
-  neckEdge: paint(0x2b3847, 0x1a2836, 0.35),
-  neckRim: paint(0x3d4e63, 0x243848, 0.55),
-};
-// Camera sits on the character's right, so the left limbs are the far side.
-const FAR = {
-  white: paint(0x6e7e92),
-  dark: paint(0x121820),
-  black: paint(0x080b0e),
-  cyan: paint(0x2a7384, 0x082838, 0.25),
-  violet: paint(0x6e3c7c, 0x2a1434, 0.2),
-  neck: NEAR.neck,
-  neckEdge: NEAR.neckEdge,
-};
-
-const outlineMat = new THREE.MeshBasicMaterial({
-  color: 0x0f1114,
-  side: THREE.BackSide,
-});
-
-function hullGeo(geo) {
-  const g = geo.clone();
-  const pos = g.attributes.position;
-  const nor = g.attributes.normal;
-  const n = 1.15;
-  for (let i = 0; i < pos.count; i++) {
-    pos.setXYZ(
-      i,
-      pos.getX(i) + nor.getX(i) * n,
-      pos.getY(i) + nor.getY(i) * n,
-      pos.getZ(i) + nor.getZ(i) * n,
-    );
-  }
-  return g;
-}
-
-function plate(w, h, d, radius = 1.5) {
-  const rad = Math.min(radius, w * 0.42, h * 0.42, d * 0.42);
-  return new RoundedBoxGeometry(w, h, d, 2, Math.max(0.4, rad));
-}
-
-function piece(bone, geo, material, x, y, z, rot, scale) {
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.position.set(x, y, z);
-  if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-  if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
-  bone.add(mesh);
-  const hull = new THREE.Mesh(hullGeo(geo), outlineMat);
-  hull.position.copy(mesh.position);
-  hull.rotation.copy(mesh.rotation);
-  hull.scale.copy(mesh.scale);
-  hull.frustumCulled = false;
-  hull.renderOrder = 0;
-  bone.add(hull);
-}
-
-// Smooth spindle along +Y, from radius r0 at y=0 to r1 at y=length.
-function spindle(r0, r1, length, bulge = 0.14) {
-  const pts = [];
-  const n = 12;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const r = r0 + (r1 - r0) * t;
-    const belly = Math.sin(t * Math.PI) * ((r0 + r1) * 0.5) * bulge;
-    const cap = i === 0 || i === n ? 0.62 : 0.9 + 0.1 * Math.sin(t * Math.PI);
-    pts.push(new THREE.Vector2(Math.max(0.45, (r + belly) * cap), t * length));
-  }
-  return new THREE.LatheGeometry(pts, 16);
-}
-
-function lathe(samples, segments = 20) {
-  return new THREE.LatheGeometry(samples.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-}
-
-function bootGeo() {
-  const shape = new THREE.Shape();
-  shape.moveTo(-1.2, 0);
-  shape.lineTo(14, 0);
-  shape.quadraticCurveTo(20.5, 0.4, 19.2, 4.2);
-  shape.lineTo(12.5, 5.6);
-  shape.quadraticCurveTo(6.5, 7.2, 3.2, 10);
-  shape.lineTo(-1.4, 11);
-  shape.lineTo(-4, 6.5);
-  shape.quadraticCurveTo(-4.4, 2.2, -1.2, 0);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 11,
-    bevelEnabled: true,
-    bevelThickness: 0.85,
-    bevelSize: 0.75,
-    bevelSegments: 2,
-    curveSegments: 8,
+function outlineMaterial() {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x0f1114,
+    side: THREE.BackSide,
   });
-  geo.translate(0, -10, -5.5);
-  geo.rotateY(-Math.PI / 2);
-  return geo;
-}
-
-function aim(dir) {
-  const q = new THREE.Quaternion().setFromUnitVectors(
-    new THREE.Vector3(0, 1, 0),
-    dir.clone().normalize(),
-  );
-  return new THREE.Euler().setFromQuaternion(q);
-}
-
-// Bone space is centimeters. +Y is up the spine, +X is the character's left,
-// +Z is forward. Arms run along ±X. Legs run along −Y.
-function buildArmor(root) {
-  const B = (name) => root.getObjectByName(name);
-  const chest = B('mixamorigSpine2');
-  const waist = B('mixamorigSpine1');
-  const spine = B('mixamorigSpine');
-  const hips = B('mixamorigHips');
-  const neck = B('mixamorigNeck');
-
-  // White chest ends low. The neck column above it has to stay readable.
-  piece(chest, lathe([
-    [9.2, -6],
-    [12.6, -1],
-    [14.6, 2.5],
-    [12.2, 5.5],
-  ]), NEAR.white, 0, 0, 1.4, null, [1.43, 1, 0.96]);
-  piece(chest, lathe([
-    [3.6, 0],
-    [4.6, 2.4],
-    [3.8, 4.6],
-  ], 12), NEAR.dark, 0, 0, 9.8, null, [1.22, 1, 0.78]);
-  piece(chest, plate(1.1, 5.5, 1.1, 0.3), NEAR.cyan, -7.2, 2.2, 12.4);
-  piece(chest, plate(1.1, 5.5, 1.1, 0.3), NEAR.cyan, 7.2, 2.2, 12.4);
-
-  piece(waist, lathe([
-    [9.4, -2],
-    [11.2, 2],
-    [10.2, 7],
-    [8.6, 10],
-  ]), NEAR.dark, 0, 0, 0.4, null, [1.32, 1, 0.98]);
-  piece(spine, lathe([
-    [10.4, -2],
-    [12.2, 3],
-    [10.6, 8],
-  ]), NEAR.dark, 0, 0, 0.6, null, [1.29, 1, 1.0]);
-
-  piece(hips, lathe([
-    [11, -8],
-    [14.5, -3],
-    [13.2, 2],
-    [10.4, 6],
-  ]), NEAR.dark, 0, 0, 0.2, null, [1.18, 1, 0.86]);
-  piece(hips, plate(18, 3.2, 4, 0.8), NEAR.white, 0, -1, 8.4);
-
-  // About 28% thicker than the slim pass. Height and the helmet anchor stay put.
-  piece(neck, new THREE.CylinderGeometry(6.15, 7.15, 18, 18), NEAR.neck, 0, 2.2, 0.5);
-  piece(neck, new THREE.TorusGeometry(7.05, 0.55, 8, 18), NEAR.neckRim, 0, 10.2, 0.5, [Math.PI / 2, 0, 0]);
-  piece(neck, new THREE.CylinderGeometry(7.35, 7.7, 1.7, 18), NEAR.neckEdge, 0, 7.6, 0.5);
-
-  const anchor = new THREE.Object3D();
-  anchor.name = 'helmetAnchor';
-  anchor.position.set(0, 11.4, 0.8);
-  neck.add(anchor);
-
-  for (const side of ['Left', 'Right']) {
-    const s = side === 'Left' ? 1 : -1;
-    const mats = side === 'Right' ? NEAR : FAR;
-    const shoulder = B('mixamorig' + side + 'Shoulder');
-    const arm = B('mixamorig' + side + 'Arm');
-    const fore = B('mixamorig' + side + 'ForeArm');
-    const hand = B('mixamorig' + side + 'Hand');
-    const up = B('mixamorig' + side + 'UpLeg');
-    const shin = B('mixamorig' + side + 'Leg');
-    const foot = B('mixamorig' + side + 'Foot');
-
-    const trap = aim(new THREE.Vector3(s * 14, -9, 0.2));
-    piece(chest, spindle(5.4, 8.6, 16, 0.05), mats.white, s * 1.2, 8.2, 0.3, [trap.x, trap.y, trap.z]);
-
-    piece(
-      shoulder,
-      new THREE.SphereGeometry(8.4, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      mats.white,
-      s * 8,
-      -3.4,
-      0.2,
-      [0.35, 0, s * -0.85],
-      [1.4, 0.48, 1.22],
-    );
-
-    const armAim = aim(new THREE.Vector3(s, 0, 0));
-    piece(arm, new THREE.SphereGeometry(6.2, 16, 12), mats.dark, s * 1.4, 0, 0);
-    piece(arm, spindle(5.6, 4.3, 24, 0.18), mats.white, s * 2.2, 0, 0, [armAim.x, armAim.y, armAim.z]);
-    piece(fore, new THREE.SphereGeometry(5.1, 16, 12), mats.dark, s * 0.6, 0, 0);
-    piece(fore, spindle(4.6, 5.4, 22, 0.1), mats.white, s * 2, 0, 0.3, [armAim.x, armAim.y, armAim.z]);
-    piece(fore, new THREE.TorusGeometry(5.5, 0.38, 8, 16), mats.cyan, s * 16, 0, 0.3, [0, 0, Math.PI / 2]);
-    piece(hand, new THREE.SphereGeometry(4.6, 14, 12), mats.black, s * 6.5, -0.2, 0.6, null, [1.15, 0.82, 0.9]);
-
-    const down = [Math.PI, 0, 0];
-    piece(up, spindle(8.4, 5.8, 40, 0.16), mats.white, 0, -1.5, 0.3, down);
-    piece(up, plate(1.15, 24, 1.7, 0.3), mats.violet, s * 7.6, -22, 1.2);
-    piece(shin, new THREE.SphereGeometry(6.6, 16, 12), mats.dark, 0, 2.6, 1);
-    piece(shin, spindle(6.0, 4.4, 40, 0.1), mats.white, 0, -1.2, 0.6, down);
-    piece(shin, plate(1.05, 26, 1.05, 0.3), mats.cyan, 0, -20, 6.4);
-    piece(foot, bootGeo(), mats.white, 0, 3.5, 1.5);
-    piece(foot, plate(10, 1.6, 16, 0.4), mats.dark, 0, -8.2, 8);
-    piece(foot, new THREE.TorusGeometry(3.3, 0.36, 6, 14), mats.cyan, 0, 1.2, 12, [Math.PI / 2, 0, 0]);
-  }
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BIND_VARY}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RESHAPE}`)
+      .replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+         transformed += normalize(objectNormal) * 0.009;
+         vFar = 0.0;`,
+      );
+  };
+  return mat;
 }
 
 let model = null;
@@ -307,15 +210,32 @@ const loader = new GLTFLoader();
 loader.load('/source/Xbot.glb', (gltf) => {
   model = gltf.scene;
   scene.add(model);
+  const surface = [];
   model.traverse((obj) => {
-    if (obj.isMesh) obj.visible = false;
+    if (!obj.isMesh) return;
+    if (obj.name.toLowerCase().includes('joint')) {
+      obj.visible = false;
+      return;
+    }
+    surface.push(obj);
   });
+  for (const obj of surface) {
+    obj.material = skinMaterial();
+    obj.frustumCulled = false;
+    obj.renderOrder = 1;
+    const shell = new THREE.SkinnedMesh(obj.geometry, outlineMaterial());
+    shell.bind(obj.skeleton, obj.bindMatrix);
+    shell.frustumCulled = false;
+    shell.renderOrder = 0;
+    obj.parent.add(shell);
+  }
   hips = model.getObjectByName('mixamorigHips');
   neck = model.getObjectByName('mixamorigNeck');
   head = model.getObjectByName('mixamorigHead');
   if (head) head.scale.setScalar(0.001);
-  buildArmor(model);
-  helmetAnchor = model.getObjectByName('helmetAnchor');
+  helmetAnchor = new THREE.Object3D();
+  helmetAnchor.position.set(0, 6.2, 0.4);
+  neck.add(helmetAnchor);
   hipsRest = hips.position.clone();
   mixer = new THREE.AnimationMixer(model);
   window.__clips = gltf.animations.map((a) => a.name);
@@ -336,19 +256,23 @@ function project(obj) {
 function fitCamera() {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3();
-  hips.traverse((obj) => {
-    if (obj.isMesh && obj.visible) box.expandByObject(obj);
+  const v = new THREE.Vector3();
+  model.traverse((obj) => {
+    if (!obj.isBone) return;
+    const n = obj.name;
+    if (n.includes('Head') || n.includes('Eye')) return;
+    obj.getWorldPosition(v);
+    box.expandByPoint(v);
   });
-  box.max.y += 0.40;
-  box.min.y -= 0.03;
+  box.expandByScalar(0.11);
+  box.max.y += 0.22;
+  box.min.y -= 0.04;
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
   box.getCenter(center);
   const yaw = THREE.MathUtils.degToRad(8);
   const dist = 6;
-  // 180 degrees from the previous side, still 8 degrees off pure profile,
-  // so the chest and the toes point screen-right with the canon helmet.
   camera.position.set(
     center.x - Math.cos(yaw) * dist,
     center.y,
@@ -358,9 +282,8 @@ function fitCamera() {
   key.position.y += 2.4;
   fill.position.set(center.x + Math.cos(yaw) * dist, center.y + 0.4, center.z - Math.sin(yaw) * dist);
   camera.up.set(0, 1, 0);
-  const halfH = Math.max(size.y, 1) * 0.78;
+  const halfH = Math.max(size.y, 1) * 0.62;
   const halfW = halfH * (W / H);
-  center.y += size.y * 0.08;
   camera.lookAt(center);
   camera.left = -halfW;
   camera.right = halfW;
@@ -383,11 +306,14 @@ window.renderClipFrame = (clipName, index, count) => {
   const duration = action.getClip().duration;
   const time = (index / count) * duration;
   mixer.setTime(time);
-  // Keep the in-place bob. Strip the traveling root. Collapse the stock head
-  // after the clip, because the clip can write bone scale.
   hips.position.x = hipsRest.x;
   hips.position.z = hipsRest.z;
   if (head) head.scale.setScalar(0.001);
+  model.traverse((obj) => {
+    if (obj.isBone && /Hand(Thumb|Index|Middle|Ring|Pinky)/.test(obj.name)) {
+      obj.scale.setScalar(0.04);
+    }
+  });
   model.updateMatrixWorld(true);
   if (fittedFor !== clipName) {
     fitCamera();

@@ -12,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 RAW = OUT / "raw"
 PROFILE = ROOT / "artifacts" / "rig-proof" / "grok-9" / "canon-profile-facing-right.png"
-SLIM = OUT / "grok9-mocap-walk-slim-4x.gif"
+BALLOON = OUT / "grok9-mocap-walk-balloon-4x.gif"
+# Profile on the turnaround: helmet top (y 182) to chin (y 400) is 218 px.
+# Standing figure on that view is 1549 px. 218 / 1549 = 0.141.
+TARGET_HEAD = 0.145
+CHIN_FRAC = 0.90
 BACKDROP = (16, 18, 26, 255)
 GROUND = (190, 198, 210, 220)
 
@@ -42,24 +46,53 @@ def content_box(frames: list[Image.Image]) -> tuple[int, int, int, int]:
     )
 
 
+def feet_y(body: Image.Image) -> int:
+    bbox = body.split()[-1].point(lambda a: 255 if a > 20 else 0).getbbox()
+    return bbox[3] if bbox else body.height - 1
+
+
+def solve_helmet_px(anchor_y: float, feet: float) -> float:
+    """Top-to-chin is TARGET_HEAD of feet-to-helmet-top. The jaw overlaps the neck."""
+    lo, hi = 28.0, 200.0
+    for _ in range(18):
+        height = (lo + hi) * 0.5
+        head = CHIN_FRAC * height
+        chin_y = anchor_y + 0.26 * height
+        top = chin_y - head
+        total = max(1.0, feet - top)
+        if head / total > TARGET_HEAD:
+            hi = height
+        else:
+            lo = height
+    return (lo + hi) * 0.5
+
+
 def stamp(clip: str, count: int, helmet: Image.Image) -> list[Image.Image]:
     meta = json.loads((RAW / f"{clip}-meta.json").read_text())
     frames = []
+    helm = None
     for i in range(count):
         body = Image.open(RAW / f"{clip}-{i}.png").convert("RGBA")
-        # About 14% smaller than the mannequin pass, so the head matches the broader chest.
         if i == 0:
-            scale = 93 / helmet.height
+            seat0 = meta[0].get("helmet") or meta[0]["neck"]
+            height = solve_helmet_px(seat0["y"], feet_y(body))
+            scale = height / helmet.height
             helm = helmet.resize(
-                (max(1, int(round(helmet.width * scale))), max(1, int(round(helmet.height * scale)))),
+                (max(1, int(round(helmet.width * scale))), max(1, int(round(height)))),
                 Image.Resampling.LANCZOS,
             )
         seat = meta[i].get("helmet") or meta[i]["neck"]
         x = int(round(seat["x"] - helm.width * 0.50))
-        # Anchor is the top of the neck column. Only the jaw overlaps it, so the column stays visible.
-        y = int(round(seat["y"] - helm.height * 0.94))
+        # Chin sits just below the neck anchor so the neck enters the helmet base.
+        y = int(round(seat["y"] - CHIN_FRAC * helm.height + 0.26 * helm.height))
         body.alpha_composite(helm, (x, y))
         frames.append(body)
+    if clip == "walk" and helm is not None:
+        bbox = frames[0].split()[-1].point(lambda a: 255 if a > 20 else 0).getbbox()
+        total = bbox[3] - bbox[1]
+        head = CHIN_FRAC * helm.height
+        ratio = head / total
+        print(f"HEAD_RATIO walk0 head_px={head:.1f} total_px={total} ratio={ratio:.3f} helm={helm.size}")
     return frames
 
 
@@ -110,9 +143,9 @@ def gif(frames: list[Image.Image], name: str, height: int) -> list[Image.Image]:
 
 
 def compare(armor_frames: list[Image.Image]) -> None:
-    if not SLIM.exists():
+    if not BALLOON.exists():
         return
-    old = Image.open(SLIM)
+    old = Image.open(BALLOON)
     n = min(old.n_frames, len(armor_frames))
     seq = []
     gap = 14
@@ -124,8 +157,8 @@ def compare(armor_frames: list[Image.Image]) -> None:
         height = max(left.height, right.height) + 26
         canvas = Image.new("RGB", (width, height), (236, 234, 228))
         draw = ImageDraw.Draw(canvas)
-        draw.text((6, 4), "slim", fill=(20, 22, 28))
-        draw.text((left.width + gap + 6, 4), "beefed", fill=(20, 22, 28))
+        draw.text((6, 4), "balloon", fill=(20, 22, 28))
+        draw.text((left.width + gap + 6, 4), "skinned", fill=(20, 22, 28))
         canvas.paste(left, (0, height - left.height))
         canvas.paste(right, (left.width + gap, height - right.height))
         seq.append(canvas)
