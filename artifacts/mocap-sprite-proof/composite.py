@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 RAW = OUT / "raw"
 PROFILE = ROOT / "artifacts" / "rig-proof" / "grok-9" / "canon-profile-facing-right.png"
-BLOCKY = OUT / "grok9-mocap-walk-blocky-4x.gif"
+SLIM = OUT / "grok9-mocap-walk-slim-4x.gif"
 BACKDROP = (16, 18, 26, 255)
 GROUND = (190, 198, 210, 220)
 
@@ -110,9 +110,9 @@ def gif(frames: list[Image.Image], name: str, height: int) -> list[Image.Image]:
 
 
 def compare(armor_frames: list[Image.Image]) -> None:
-    if not BLOCKY.exists():
+    if not SLIM.exists():
         return
-    old = Image.open(BLOCKY)
+    old = Image.open(SLIM)
     n = min(old.n_frames, len(armor_frames))
     seq = []
     gap = 14
@@ -124,8 +124,8 @@ def compare(armor_frames: list[Image.Image]) -> None:
         height = max(left.height, right.height) + 26
         canvas = Image.new("RGB", (width, height), (236, 234, 228))
         draw = ImageDraw.Draw(canvas)
-        draw.text((6, 4), "blocky", fill=(20, 22, 28))
-        draw.text((left.width + gap + 6, 4), "sleek neck", fill=(20, 22, 28))
+        draw.text((6, 4), "slim", fill=(20, 22, 28))
+        draw.text((left.width + gap + 6, 4), "beefed", fill=(20, 22, 28))
         canvas.paste(left, (0, height - left.height))
         canvas.paste(right, (left.width + gap, height - right.height))
         seq.append(canvas)

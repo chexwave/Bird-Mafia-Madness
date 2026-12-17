@@ -86,7 +86,8 @@ const NEAR = {
   cyan: paint(0x52e0f8, 0x145e6c, 0.75),
   violet: paint(0xc770d6, 0x5a2864, 0.55),
   neck: paint(0x161b22),
-  neckEdge: paint(0x242e3a),
+  neckEdge: paint(0x2b3847, 0x1a2836, 0.35),
+  neckRim: paint(0x3d4e63, 0x243848, 0.55),
 };
 // Camera sits on the character's right, so the left limbs are the far side.
 const FAR = {
@@ -207,26 +208,26 @@ function buildArmor(root) {
     [12.6, -1],
     [14.6, 2.5],
     [12.2, 5.5],
-  ]), NEAR.white, 0, 0, 1.4, null, [1.24, 1, 0.8]);
+  ]), NEAR.white, 0, 0, 1.4, null, [1.43, 1, 0.96]);
   piece(chest, lathe([
     [3.6, 0],
     [4.6, 2.4],
     [3.8, 4.6],
-  ], 12), NEAR.dark, 0, 0, 8.6, null, [1.05, 1, 0.65]);
-  piece(chest, plate(1.1, 5.5, 1.1, 0.3), NEAR.cyan, -6.4, 2.2, 10.8);
-  piece(chest, plate(1.1, 5.5, 1.1, 0.3), NEAR.cyan, 6.4, 2.2, 10.8);
+  ], 12), NEAR.dark, 0, 0, 9.8, null, [1.22, 1, 0.78]);
+  piece(chest, plate(1.1, 5.5, 1.1, 0.3), NEAR.cyan, -7.2, 2.2, 12.4);
+  piece(chest, plate(1.1, 5.5, 1.1, 0.3), NEAR.cyan, 7.2, 2.2, 12.4);
 
   piece(waist, lathe([
     [9.4, -2],
     [11.2, 2],
     [10.2, 7],
     [8.6, 10],
-  ]), NEAR.dark, 0, 0, 0.4, null, [1.15, 1, 0.82]);
+  ]), NEAR.dark, 0, 0, 0.4, null, [1.32, 1, 0.98]);
   piece(spine, lathe([
     [10.4, -2],
     [12.2, 3],
     [10.6, 8],
-  ]), NEAR.dark, 0, 0, 0.6, null, [1.12, 1, 0.84]);
+  ]), NEAR.dark, 0, 0, 0.6, null, [1.29, 1, 1.0]);
 
   piece(hips, lathe([
     [11, -8],
@@ -236,10 +237,10 @@ function buildArmor(root) {
   ]), NEAR.dark, 0, 0, 0.2, null, [1.18, 1, 0.86]);
   piece(hips, plate(18, 3.2, 4, 0.8), NEAR.white, 0, -1, 8.4);
 
-  // Narrow column from the shoulder line up to the jaw. A thin ring marks the edge.
-  piece(neck, new THREE.CylinderGeometry(4.8, 5.6, 18, 18), NEAR.neck, 0, 2.2, 0.5);
-  piece(neck, new THREE.TorusGeometry(5.5, 0.42, 8, 18), NEAR.neckEdge, 0, 10.2, 0.5, [Math.PI / 2, 0, 0]);
-  piece(neck, new THREE.TorusGeometry(5.15, 0.28, 6, 16), NEAR.cyan, 0, 4.5, 0.5, [Math.PI / 2, 0, 0]);
+  // About 28% thicker than the slim pass. Height and the helmet anchor stay put.
+  piece(neck, new THREE.CylinderGeometry(6.15, 7.15, 18, 18), NEAR.neck, 0, 2.2, 0.5);
+  piece(neck, new THREE.TorusGeometry(7.05, 0.55, 8, 18), NEAR.neckRim, 0, 10.2, 0.5, [Math.PI / 2, 0, 0]);
+  piece(neck, new THREE.CylinderGeometry(7.35, 7.7, 1.7, 18), NEAR.neckEdge, 0, 7.6, 0.5);
 
   const anchor = new THREE.Object3D();
   anchor.name = 'helmetAnchor';
@@ -258,17 +259,17 @@ function buildArmor(root) {
     const foot = B('mixamorig' + side + 'Foot');
 
     const trap = aim(new THREE.Vector3(s * 14, -9, 0.2));
-    piece(chest, spindle(4.6, 7.4, 16, 0.05), mats.white, s * 1.2, 8.2, 0.3, [trap.x, trap.y, trap.z]);
+    piece(chest, spindle(5.4, 8.6, 16, 0.05), mats.white, s * 1.2, 8.2, 0.3, [trap.x, trap.y, trap.z]);
 
     piece(
       shoulder,
-      new THREE.SphereGeometry(7.2, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.SphereGeometry(8.4, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
       mats.white,
       s * 8,
       -3.4,
       0.2,
       [0.35, 0, s * -0.85],
-      [1.25, 0.42, 1.05],
+      [1.4, 0.48, 1.22],
     );
 
     const armAim = aim(new THREE.Vector3(s, 0, 0));
