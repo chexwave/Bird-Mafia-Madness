@@ -1,0 +1,321 @@
+{
+  "name": "goblin",
+  "notes": [
+    "Both profiles on the right of the 360 sheet face left. Delivery frames are a horizontal mirror.",
+    "Hair, ear, and face are the canon profile crop. The hood stays on the jacket.",
+    "One sleeve and one pant leg are visible. The far pair reuses that crop.",
+    "The profile cuff is too short to bend on its own, so the sleeve and hand swing as one piece."
+  ],
+  "actions": {
+    "idle": {
+      "cell": [
+        254,
+        835
+      ],
+      "baseline": 807,
+      "hip_x": 111,
+      "margin": 28,
+      "head_lock": [
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        }
+      ],
+      "engine_aspect": [
+        {
+          "content": [
+            172,
+            745
+          ],
+          "aspect": 0.23087248322147652,
+          "height_limited": true
+        },
+        {
+          "content": [
+            181,
+            769
+          ],
+          "aspect": 0.235370611183355,
+          "height_limited": true
+        },
+        {
+          "content": [
+            198,
+            779
+          ],
+          "aspect": 0.25417201540436457,
+          "height_limited": true
+        },
+        {
+          "content": [
+            172,
+            759
+          ],
+          "aspect": 0.22661396574440051,
+          "height_limited": true
+        }
+      ]
+    },
+    "walk": {
+      "cell": [
+        460,
+        798
+      ],
+      "baseline": 770,
+      "hip_x": 271,
+      "margin": 28,
+      "head_lock": [
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        }
+      ],
+      "engine_aspect": [
+        {
+          "content": [
+            404,
+            713
+          ],
+          "aspect": 0.5666199158485273,
+          "height_limited": true
+        },
+        {
+          "content": [
+            303,
+            713
+          ],
+          "aspect": 0.42496493688639553,
+          "height_limited": true
+        },
+        {
+          "content": [
+            252,
+            731
+          ],
+          "aspect": 0.3447332421340629,
+          "height_limited": true
+        },
+        {
+          "content": [
+            296,
+            708
+          ],
+          "aspect": 0.4180790960451977,
+          "height_limited": true
+        },
+        {
+          "content": [
+            404,
+            710
+          ],
+          "aspect": 0.5690140845070423,
+          "height_limited": true
+        },
+        {
+          "content": [
+            303,
+            711
+          ],
+          "aspect": 0.42616033755274263,
+          "height_limited": true
+        },
+        {
+          "content": [
+            252,
+            731
+          ],
+          "aspect": 0.3447332421340629,
+          "height_limited": true
+        },
+        {
+          "content": [
+            296,
+            710
+          ],
+          "aspect": 0.4169014084507042,
+          "height_limited": true
+        }
+      ]
+    },
+    "run": {
+      "cell": [
+        501,
+        784
+      ],
+      "baseline": 756,
+      "hip_x": 279,
+      "margin": 28,
+      "head_lock": [
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        },
+        {
+          "mismatched_interior_pixels": 0,
+          "interior_pixels": 20349,
+          "exact": true
+        }
+      ],
+      "engine_aspect": [
+        {
+          "content": [
+            445,
+            703
+          ],
+          "aspect": 0.6330014224751067,
+          "height_limited": true
+        },
+        {
+          "content": [
+            312,
+            692
+          ],
+          "aspect": 0.4508670520231214,
+          "height_limited": true
+        },
+        {
+          "content": [
+            305,
+            698
+          ],
+          "aspect": 0.4369627507163324,
+          "height_limited": true
+        },
+        {
+          "content": [
+            342,
+            703
+          ],
+          "aspect": 0.4864864864864865,
+          "height_limited": true
+        },
+        {
+          "content": [
+            445,
+            703
+          ],
+          "aspect": 0.6330014224751067,
+          "height_limited": true
+        },
+        {
+          "content": [
+            312,
+            692
+          ],
+          "aspect": 0.4508670520231214,
+          "height_limited": true
+        },
+        {
+          "content": [
+            305,
+            698
+          ],
+          "aspect": 0.4369627507163324,
+          "height_limited": true
+        },
+        {
+          "content": [
+            342,
+            703
+          ],
+          "aspect": 0.4864864864864865,
+          "height_limited": true
+        }
+      ]
+    }
+  },
+  "counts": {
+    "hand": 5591,
+    "fore": 0,
+    "upper": 9625,
+    "head": 21330,
+    "foot": 11591,
+    "shin": 4435,
+    "thigh": 3515,
+    "torso": 13367
+  },
+  "rest_mean_abs": 22.483592224521317
+}
