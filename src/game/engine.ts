@@ -1417,7 +1417,8 @@ export class GameEngine {
     const forceHoming = this.homingBurst > 0 || this.weapon === "homing";
     const pierce = Math.random() < this.passives.pierce;
     if (this.attackT <= 0) this.shootAnim = 0;
-    this.attackT = 0.3;
+    // Hold the fire pose through the weapon cooldown so tap/hold FIRE stays planted.
+    this.attackT = Math.max(0.3, this.fireCd);
     gameAudio.play("shoot", {
       volume: 0.55,
       rate: this.weapon === "beam" ? 0.8 : this.weapon === "nova" ? 0.65 : 1.1,
