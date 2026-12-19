@@ -363,10 +363,12 @@ export class GameEngine {
   private cbs: EngineCallbacks;
 
   /**
-   * Raster scale over the 960-wide world. Kept ≤ 1 so shadowBlur and
-   * full-screen fills stay in world pixels; CSS upscales the bitmap.
+   * Raster scale from world units to the canvas bitmap. Landscape stays
+   * near 1 so fills stay cheap; portrait phones rasterize at CSS × DPR.
    */
   private viewScale = 1;
+  /** Stage is taller than wide — camera zooms by height instead of width. */
+  private portraitCam = false;
   private framedW = 0;
   private framedH = 0;
   private appliedFilter = "";
@@ -385,26 +387,35 @@ export class GameEngine {
   }
 
   /**
-   * World stays 960 units wide so level layout does not change.
-   * Height follows the stage. The bitmap stays at most 1.5× the CSS
-   * box and never wider than the 960-unit world, so a ~3.3 DPR phone
-   * does not rasterize a multi-megapixel frame. The element still
-   * fills the stage; the browser upscales.
+   * Landscape / desktop keep a 960-wide world so level layout framing
+   * stays put. Portrait phones zoom by height (VIEW_H ≈ 640) so the
+   * hero fills the tall stage instead of shrinking into a 960-wide
+   * squeeze. Bitmap DPR caps at 2; portrait width is CSS × DPR so the
+   * narrower world is not crushed below the phone's pixel grid.
    */
   syncView() {
     const cssW = this.canvas.clientWidth;
     const cssH = this.canvas.clientHeight;
     if (cssW < 32 || cssH < 32) return;
-    const dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     if (cssW === this.rasterW && cssH === this.rasterH && dpr === this.rasterDpr) return;
     this.rasterW = cssW;
     this.rasterH = cssH;
     this.rasterDpr = dpr;
-    VIEW_W = 960;
-    VIEW_H = Math.max(1, (VIEW_W * cssH) / cssW);
-    // min(css × 1.5, world width): a little sharper than CSS pixels,
-    // never past the 960-wide world where blur and fills blow up.
-    const bw = Math.max(1, Math.round(Math.min(cssW * dpr, VIEW_W)));
+    const portrait = cssH > cssW;
+    this.portraitCam = portrait;
+    if (portrait) {
+      VIEW_H = 640;
+      VIEW_W = Math.max(1, VIEW_H * (cssW / cssH));
+    } else {
+      VIEW_W = 960;
+      VIEW_H = Math.max(1, (VIEW_W * cssH) / cssW);
+    }
+    // Portrait: full CSS × DPR. Landscape: min(css × dpr, 960-wide world)
+    // so a desktop / landscape phone does not rasterize a huge frame.
+    const bw = portrait
+      ? Math.max(1, Math.round(cssW * dpr))
+      : Math.max(1, Math.round(Math.min(cssW * dpr, VIEW_W)));
     const scale = bw / VIEW_W;
     const bh = Math.max(1, Math.round(VIEW_H * scale));
     if (this.canvas.width !== bw || this.canvas.height !== bh) {
@@ -417,14 +428,30 @@ export class GameEngine {
     this.holdPlayerInView();
   }
 
+  private camAnchorX() {
+    return this.portraitCam ? 0.32 : 0.38;
+  }
+
+  private camAnchorY() {
+    return this.portraitCam ? 0.56 : 0.55;
+  }
+
+  private followTargetX() {
+    return this.px + 20 - VIEW_W * this.camAnchorX() + this.lookX;
+  }
+
+  private followTargetY() {
+    return this.py + 30 - VIEW_H * this.camAnchorY() + this.lookY;
+  }
+
   /** Keep the runner in frame when the stage aspect changes (rotate, HUD, pause). */
   private holdPlayerInView() {
     if (!this.level) return;
     if (Math.abs(VIEW_W - this.framedW) < 1 && Math.abs(VIEW_H - this.framedH) < 1) return;
     this.framedW = VIEW_W;
     this.framedH = VIEW_H;
-    const targetX = this.px + 20 - VIEW_W * 0.38 + this.lookX;
-    const targetY = this.py + 30 - VIEW_H * 0.55 + this.lookY;
+    const targetX = this.followTargetX();
+    const targetY = this.followTargetY();
     const maxCamX = Math.max(0, this.level.width - VIEW_W);
     const maxCamY = this.level.height - VIEW_H;
     const minCamY = Math.min(0, maxCamY);
@@ -674,11 +701,11 @@ export class GameEngine {
     this.invuln = 1.0;
     this.anim = 0;
     this.frame = 0;
-    this.camX = Math.max(0, this.px - VIEW_W * 0.3);
+    this.camX = Math.max(0, this.px - VIEW_W * (this.portraitCam ? 0.28 : 0.3));
     {
       const maxCamY = this.level.height - VIEW_H;
       const minCamY = Math.min(0, maxCamY);
-      const targetY = this.py - VIEW_H * 0.55;
+      const targetY = this.py - VIEW_H * this.camAnchorY();
       this.camY = Math.max(minCamY, Math.min(maxCamY, targetY));
     }
     this.shake = 0;
@@ -1050,14 +1077,16 @@ export class GameEngine {
       }
     }
 
-    const lookTx = this.facing * 36 + this.pvx * 0.16;
+    const lookReach = this.portraitCam ? 72 : 36;
+    const lookVel = this.portraitCam ? 0.22 : 0.16;
+    const lookTx = this.facing * lookReach + this.pvx * lookVel;
     const lookTy = Math.max(-18, Math.min(48, this.pvy * 0.07));
     this.lookX += (lookTx - this.lookX) * Math.min(1, 5 * dt);
     this.lookY += (lookTy - this.lookY) * Math.min(1, 4 * dt);
-    const targetX = this.px + 20 - VIEW_W * 0.38 + this.lookX;
-    const targetY = this.py + 30 - VIEW_H * 0.55 + this.lookY;
+    const targetX = this.followTargetX();
+    const targetY = this.followTargetY();
     this.camX += (targetX - this.camX) * Math.min(1, 8 * dt);
-    this.camY += (targetY - this.camY) * Math.min(1, 6 * dt);
+    this.camY += (targetY - this.camY) * Math.min(1, (this.portraitCam ? 7 : 6) * dt);
     // Short levels: allow negative camY so the ground pins to the bottom of the tall view
     const maxCamX = Math.max(0, this.level.width - VIEW_W);
     const maxCamY = this.level.height - VIEW_H; // may be negative

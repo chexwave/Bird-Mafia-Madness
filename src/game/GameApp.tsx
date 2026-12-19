@@ -659,7 +659,7 @@ function HudBar({
           <button
             type="button"
             onClick={onPause}
-            className="rounded-lg border border-primary/50 bg-primary/25 px-2.5 py-2 text-[11px] font-semibold sm:px-3"
+            className="hud-pause rounded-lg border border-primary/50 bg-primary/25 px-2.5 py-2 text-[11px] font-semibold sm:px-3"
           >
             Pause
           </button>
@@ -1614,7 +1614,7 @@ function MobileControls({
         <div className="flex items-stretch gap-2">
           <button
             type="button"
-            className={`relative min-h-[2.85rem] flex-1 overflow-hidden rounded-2xl border text-sm font-bold active:scale-[0.99] ${
+            className={`shield-btn relative min-h-[2.85rem] flex-1 overflow-hidden rounded-2xl border text-sm font-bold active:scale-[0.99] ${
               shielding
                 ? "border-accent bg-accent/25 text-fg shadow-[0_0_16px_#00f0ff55]"
                 : "border-border bg-surface-2 text-fg"
