@@ -493,8 +493,8 @@ export class GameEngine {
       HERO_ACTIONS.map((action) => loadHero(HERO_SHEET_SRC[ch][action])),
     );
     const [
-      grokIdle, grokWalk, grokRun, grokJump, grokShoot,
-      goblinIdle, goblinWalk, goblinRun, goblinJump, goblinShoot,
+      grokIdle, grokWalk, grokRun, grokJump, grokShoot, grokStandShoot,
+      goblinIdle, goblinWalk, goblinRun, goblinJump, goblinShoot, goblinStandShoot,
       grokHurt, goblinHurt,
       grokIdleOld, grokRunOld, grokJumpOld, grokAttackOld,
       goblinIdleOld, goblinRunOld, goblinJumpOld, goblinAttackOld,
@@ -520,11 +520,13 @@ export class GameEngine {
     this.adoptHeroActionSheet("grokRun", grokRun);
     this.adoptHeroActionSheet("grokJump", grokJump);
     this.adoptHeroActionSheet("grokShoot", grokShoot);
+    this.adoptHeroActionSheet("grokStandShoot", grokStandShoot);
     this.adoptHeroActionSheet("goblinIdle", goblinIdle);
     this.adoptHeroActionSheet("goblinWalk", goblinWalk);
     this.adoptHeroActionSheet("goblinRun", goblinRun);
     this.adoptHeroActionSheet("goblinJump", goblinJump);
     this.adoptHeroActionSheet("goblinShoot", goblinShoot);
+    this.adoptHeroActionSheet("goblinStandShoot", goblinStandShoot);
     if (!this.imgs.grokIdle) this.adoptHeroSheet("grokIdle", grokIdleOld);
     if (!this.imgs.grokRun) this.adoptHeroSheet("grokRun", grokRunOld);
     if (!this.imgs.grokJump) this.adoptHeroSheet("grokJump", grokJumpOld);
@@ -1444,7 +1446,8 @@ export class GameEngine {
     const forceHoming = this.homingBurst > 0 || this.weapon === "homing";
     const pierce = Math.random() < this.passives.pierce;
     if (this.attackT <= 0) this.shootAnim = 0;
-    this.attackT = 0.3;
+    // Hold the fire pose through the weapon cooldown so tap/hold FIRE stays planted.
+    this.attackT = Math.max(0.3, this.fireCd);
     gameAudio.play("shoot", {
       volume: 0.55,
       rate: this.weapon === "beam" ? 0.8 : this.weapon === "nova" ? 0.65 : 1.1,
@@ -4992,7 +4995,10 @@ export class GameEngine {
   }
 
   private currentHeroAction(): HeroAction {
-    if (this.attackT > 0) return "shoot";
+    if (this.attackT > 0) {
+      if (this.grounded && Math.abs(this.pvx) <= 22) return "standShoot";
+      return "shoot";
+    }
     if (!this.grounded) return "jump";
     if (this.landPoseT > 0) return "jump";
     const spd = Math.abs(this.pvx);
@@ -5012,6 +5018,9 @@ export class GameEngine {
     const sheet = this.imgs[key];
     if (sheet) return sheet;
     if (action === "walk") return this.imgs[heroImgKey(ch, "run")] ?? this.imgs[heroImgKey(ch, "idle")];
+    if (action === "standShoot") {
+      return this.imgs[heroImgKey(ch, "shoot")] ?? this.imgs[ch === "grok" ? "grokAttack" : "goblinAttack"];
+    }
     if (action === "shoot") {
       return this.imgs[ch === "grok" ? "grokAttack" : "goblinAttack"] ?? this.imgs[heroImgKey(ch, "run")];
     }
@@ -5043,15 +5052,22 @@ export class GameEngine {
 
     if (this.attackT > 0) {
       this.shootAnim += dt;
-      this.frame = Math.floor(this.shootAnim * 18) % 8;
+      // Recoil cycle: stand-shoot stays planted; run-shoot keeps the stride sheet.
+      const fps = this.currentHeroAction() === "standShoot" ? 16 : 18;
+      this.frame = Math.floor(this.shootAnim * fps) % 8;
       return;
     }
 
     if (!this.grounded) {
+      // Jump v2: frames 2–3 are the compact tucked heroic pose used on rise and jetpack hover.
+      if (this.jetpacking) {
+        this.frame = 2 + (Math.floor(this.anim * 5) % 2);
+        return;
+      }
       const vyTh = 90;
       if (this.pvy < -vyTh) this.frame = this.pvy < -280 ? 2 : 3;
       else if (this.pvy > vyTh) this.frame = 5;
-      else this.frame = 4;
+      else this.frame = 3;
       return;
     }
 
@@ -5073,10 +5089,14 @@ export class GameEngine {
   }
 
   private heroMuzzlePoint(): { x: number; y: number } {
-    const sheet = this.imgs[heroImgKey(this.character, "shoot")];
+    const action = this.currentHeroAction();
+    const muzzleAction: HeroAction = action === "standShoot" ? "standShoot" : "shoot";
+    const sheet =
+      this.imgs[heroImgKey(this.character, muzzleAction)] ??
+      this.imgs[heroImgKey(this.character, "shoot")];
     if (sheet && this.heroActionSheets.has(sheet)) {
       const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash);
-      return heroMuzzleWorld(this.character, this.facing, pose);
+      return heroMuzzleWorld(this.character, this.facing, pose, muzzleAction);
     }
     return {
       x: this.px + (this.facing > 0 ? PLAYER_W - 10 : 4),
@@ -5316,6 +5336,9 @@ export class GameEngine {
       getJet: () => this.jetpacking,
       getFacing: () => this.facing,
       getGrounded: () => this.grounded,
+      getAction: () => this.currentHeroAction(),
+      getFrame: () => this.frame,
+      getCharacter: () => this.character,
       getWeapon: () => this.weapon,
       getCheckpoint: () => this.checkpointId,
       die: () => this.killPlayer(),
@@ -5374,6 +5397,9 @@ declare global {
       getJet: () => boolean;
       getFacing: () => number;
       getGrounded: () => boolean;
+      getAction: () => HeroAction;
+      getFrame: () => number;
+      getCharacter: () => CharacterId;
       getWeapon: () => string;
       getCheckpoint: () => string | null;
       die: () => void;

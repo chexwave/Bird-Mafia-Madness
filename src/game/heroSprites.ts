@@ -1,4 +1,4 @@
-/** Locked-canon 5-action runner sheets: 8× 256² frames, feet at y=242. */
+/** Locked-canon 6-action runner sheets: 8× 256² frames, feet at y=242. */
 
 export const HERO_FRAME_SIZE = 256;
 export const HERO_FRAME_COUNT = 8;
@@ -6,24 +6,26 @@ export const HERO_FOOT_Y = 242;
 /** World-space size of one 256² cell. Idle bodies read ~98px tall. */
 export const HERO_CELL_DRAW = 124;
 
-export type HeroAction = "idle" | "walk" | "run" | "jump" | "shoot";
+export type HeroAction = "idle" | "walk" | "run" | "jump" | "shoot" | "standShoot";
 
-export const HERO_ACTIONS: HeroAction[] = ["idle", "walk", "run", "jump", "shoot"];
+export const HERO_ACTIONS: HeroAction[] = ["idle", "walk", "run", "jump", "shoot", "standShoot"];
 
 export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string>> = {
   grok: {
     idle: "/sprites/characters/grok9-idle-sheet.png?v=canon1",
     walk: "/sprites/characters/grok9-walk-sheet.png?v=canon1",
     run: "/sprites/characters/grok9-run-sheet.png?v=canon1",
-    jump: "/sprites/characters/grok9-jump-sheet.png?v=canon1",
+    jump: "/sprites/characters/grok9-jump-sheet.png?v=jumpv2",
     shoot: "/sprites/characters/grok9-shoot-sheet.png?v=canon1",
+    standShoot: "/sprites/characters/grok9-stand-shoot-sheet.png?v=standshoot2",
   },
   goblin: {
     idle: "/sprites/characters/goblin-idle-sheet.png?v=canon1",
     walk: "/sprites/characters/goblin-walk-sheet.png?v=canon1",
     run: "/sprites/characters/goblin-run-sheet.png?v=canon1",
-    jump: "/sprites/characters/goblin-jump-sheet.png?v=canon1",
+    jump: "/sprites/characters/goblin-jump-sheet.png?v=jumpv2",
     shoot: "/sprites/characters/goblin-shoot-sheet.png?v=canon1",
+    standShoot: "/sprites/characters/goblin-stand-shoot-sheet.png?v=standshoot2",
   },
 };
 
@@ -31,6 +33,12 @@ export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string
 export const HERO_MUZZLE: Record<"grok" | "goblin", { x: number; y: number }> = {
   grok: { x: 205, y: 105 },
   goblin: { x: 192, y: 121 },
+};
+
+/** Gun-barrel pixel in the 256² stand-shoot cell, facing right. */
+export const HERO_STAND_MUZZLE: Record<"grok" | "goblin", { x: number; y: number }> = {
+  grok: { x: 200, y: 92 },
+  goblin: { x: 188, y: 108 },
 };
 
 export function heroImgKey(character: "grok" | "goblin", action: HeroAction): string {
@@ -67,8 +75,9 @@ export function heroMuzzleWorld(
   character: "grok" | "goblin",
   facing: number,
   pose: HeroDrawPose,
+  action: HeroAction = "shoot",
 ): { x: number; y: number } {
-  const m = HERO_MUZZLE[character];
+  const m = action === "standShoot" ? HERO_STAND_MUZZLE[character] : HERO_MUZZLE[character];
   const localX = facing < 0 ? HERO_FRAME_SIZE - m.x : m.x;
   return {
     x: pose.cellLeft + localX * pose.scale,
