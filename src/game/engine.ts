@@ -1,5 +1,14 @@
 import { asset } from "./asset";
 import { gameAudio } from "./audio";
+import {
+  HERO_ACTIONS,
+  HERO_SHEET_SRC,
+  drawHeroActionFrame,
+  heroDrawPose,
+  heroImgKey,
+  heroMuzzleWorld,
+  type HeroAction,
+} from "./heroSprites";
 import { CAMPAIGN } from "./campaign";
 import { input } from "./input";
 import {
@@ -327,6 +336,7 @@ export class GameEngine {
     max: number;
     air: boolean;
     running: boolean;
+    action: HeroAction;
   }[] = [];
   private ghostAcc = 0;
   private landSquash = 0;
@@ -337,6 +347,10 @@ export class GameEngine {
   private lookY = 0;
   private attackT = 0;
   private hurtPoseT = 0;
+  private landPoseT = 0;
+  private stride = 0;
+  private shootAnim = 0;
+  private heroActionSheets = new WeakSet<CanvasImageSource>();
   private boss: BossState | null = null;
   private lastBossPhase: 1 | 2 | 3 = 1;
   private bossGoalOpen = true;
@@ -429,6 +443,13 @@ export class GameEngine {
     }
   }
 
+  /** Keep locked-canon sheets as raw RGBA — chroma/crop would break the y=242 feet. */
+  private adoptHeroActionSheet(key: string, img: HTMLImageElement | null) {
+    if (!img) return;
+    this.imgs[key] = img;
+    this.heroActionSheets.add(img);
+  }
+
   async load() {
     const loadHero = (src: string) =>
       fetch(asset(src), { cache: "no-store" })
@@ -441,38 +462,55 @@ export class GameEngine {
           return loadImage(url).finally(() => URL.revokeObjectURL(url));
         })
         .catch(() => loadImage(asset(src)).catch(() => null));
+    const actionLoads = (["grok", "goblin"] as const).flatMap((ch) =>
+      HERO_ACTIONS.map((action) => loadHero(HERO_SHEET_SRC[ch][action])),
+    );
     const [
-      grokIdle, grokRun, grokJump, grokAttack, grokHurt,
-      goblinIdle, goblinRun, goblinJump, goblinAttack, goblinHurt,
+      grokIdle, grokWalk, grokRun, grokJump, grokShoot,
+      goblinIdle, goblinWalk, goblinRun, goblinJump, goblinShoot,
+      grokHurt, goblinHurt,
+      grokIdleOld, grokRunOld, grokJumpOld, grokAttackOld,
+      goblinIdleOld, goblinRunOld, goblinJumpOld, goblinAttackOld,
       bird, boss, props
     ] = await Promise.all([
+      ...actionLoads,
+      loadHero("/sprites/characters/grok-hurt.png?v=hero6"),
+      loadHero("/sprites/characters/goblin-hurt.png?v=hero6"),
       loadHero("/sprites/characters/grok-idle.png?v=hero13"),
       loadHero("/sprites/characters/grok-run.png?v=hero11"),
       loadHero("/sprites/characters/grok-jump.png?v=jump3"),
       loadHero("/sprites/characters/grok-attack.png?v=hero6"),
-      loadHero("/sprites/characters/grok-hurt.png?v=hero6"),
       loadHero("/sprites/characters/goblin-idle.png?v=hero6"),
       loadHero("/sprites/characters/goblin-run.png?v=hero6"),
       loadHero("/sprites/characters/goblin-jump.png?v=hero6"),
       loadHero("/sprites/characters/goblin-attack.png?v=hero6"),
-      loadHero("/sprites/characters/goblin-hurt.png?v=hero6"),
       loadHero("/sprites/bird.png?v=bird2"),
       loadImage("/sprites/don-corvone.png?v=don1"),
       loadImage("/sprites/props.png"),
     ]);
-    this.adoptHeroSheet("grokIdle", grokIdle);
-    this.adoptHeroSheet("grokRun", grokRun);
-    this.adoptHeroSheet("grokJump", grokJump);
-    this.adoptHeroSheet("grokAttack", grokAttack);
+    this.adoptHeroActionSheet("grokIdle", grokIdle);
+    this.adoptHeroActionSheet("grokWalk", grokWalk);
+    this.adoptHeroActionSheet("grokRun", grokRun);
+    this.adoptHeroActionSheet("grokJump", grokJump);
+    this.adoptHeroActionSheet("grokShoot", grokShoot);
+    this.adoptHeroActionSheet("goblinIdle", goblinIdle);
+    this.adoptHeroActionSheet("goblinWalk", goblinWalk);
+    this.adoptHeroActionSheet("goblinRun", goblinRun);
+    this.adoptHeroActionSheet("goblinJump", goblinJump);
+    this.adoptHeroActionSheet("goblinShoot", goblinShoot);
+    if (!this.imgs.grokIdle) this.adoptHeroSheet("grokIdle", grokIdleOld);
+    if (!this.imgs.grokRun) this.adoptHeroSheet("grokRun", grokRunOld);
+    if (!this.imgs.grokJump) this.adoptHeroSheet("grokJump", grokJumpOld);
+    if (!this.imgs.grokShoot) this.adoptHeroSheet("grokAttack", grokAttackOld);
+    if (!this.imgs.goblinIdle) this.adoptHeroSheet("goblinIdle", goblinIdleOld);
+    if (!this.imgs.goblinRun) this.adoptHeroSheet("goblinRun", goblinRunOld);
+    if (!this.imgs.goblinJump) this.adoptHeroSheet("goblinJump", goblinJumpOld);
+    if (!this.imgs.goblinShoot) this.adoptHeroSheet("goblinAttack", goblinAttackOld);
     this.adoptHeroSheet("grokHurt", grokHurt);
-    this.adoptHeroSheet("goblinIdle", goblinIdle);
-    this.adoptHeroSheet("goblinRun", goblinRun);
-    this.adoptHeroSheet("goblinJump", goblinJump);
-    this.adoptHeroSheet("goblinAttack", goblinAttack);
     this.adoptHeroSheet("goblinHurt", goblinHurt);
     this.adoptHeroSheet("bird", bird);
-    this.imgs.boss = boss;
-    this.imgs.props = props;
+    if (boss) this.imgs.boss = boss;
+    if (props) this.imgs.props = props;
     // Op 1 visual kit plates — optional; procedural mesas remain the fallback
     try {
       this.imgs.bgFar = await loadImage("/sprites/bg/op1-far.jpg");
@@ -617,6 +655,9 @@ export class GameEngine {
     this.lookY = 0;
     this.attackT = 0;
     this.hurtPoseT = 0;
+    this.landPoseT = 0;
+    this.stride = 0;
+    this.shootAnim = 0;
     this.hazard = null;
     this.lightningBolts = [];
     this.hazardTimer = L.disasterInterval * 0.55;
@@ -974,22 +1015,8 @@ export class GameEngine {
     if (this.spawnProtect > 0) this.spawnProtect = Math.max(0, this.spawnProtect - dt);
     if (this.hurtPoseT > 0) this.hurtPoseT = Math.max(0, this.hurtPoseT - dt);
     if (this.attackT > 0) this.attackT = Math.max(0, this.attackT - dt);
-    if (this.hurtPoseT > 0) {
-      this.frame = Math.min(3, Math.floor((1 - this.hurtPoseT / 0.38) * 4));
-    } else if (this.attackT > 0) {
-      this.frame = Math.min(3, Math.floor((1 - this.attackT / 0.22) * 4));
-    } else if (!this.grounded) {
-      // Jump sheet: 0 crouch, 1 rise (upright), 2 apex tuck, 3 fall (feet-down).
-      // Never hold the old nosedive on the way down.
-      if (this.pvy < 0) this.frame = 1;
-      else this.frame = 3;
-    } else if (Math.abs(this.pvx) > 20) {
-      // Run sheet 4 frames
-      this.frame = Math.floor(this.anim * 12) % 4;
-    } else {
-      // Idle sheet 4 frames breathe
-      this.frame = Math.floor(this.anim * 4) % 4;
-    }
+    if (this.landPoseT > 0) this.landPoseT = Math.max(0, this.landPoseT - dt);
+    this.updateHeroAnim(dt);
 
     // Charge weapon accumulates while fire held
     if (this.weapon === "charge") {
@@ -1207,6 +1234,7 @@ export class GameEngine {
             this.fx.land(this.px + PLAYER_W * 0.5, p.y, fallSpeed);
             this.landSquash = Math.min(0.38, 0.08 + fallSpeed / 1400);
             this.landRing = Math.min(1, fallSpeed / 520);
+            this.landPoseT = 0.16;
             if (fallSpeed > 420) this.shake = Math.max(this.shake, 3 + fallSpeed / 280);
           }
 
@@ -1386,14 +1414,16 @@ export class GameEngine {
     const dmgMul = this.passives.dmgMul * (this.overloadT > 0 ? 2 : 1);
     const forceHoming = this.homingBurst > 0 || this.weapon === "homing";
     const pierce = Math.random() < this.passives.pierce;
-    this.attackT = this.weapon === "nova" || this.weapon === "charge" ? 0.28 : 0.2;
+    if (this.attackT <= 0) this.shootAnim = 0;
+    this.attackT = 0.3;
     gameAudio.play("shoot", {
       volume: 0.55,
       rate: this.weapon === "beam" ? 0.8 : this.weapon === "nova" ? 0.65 : 1.1,
     });
 
-    const ox = this.px + (this.facing > 0 ? PLAYER_W - 10 : 4);
-    const oy = this.py + PLAYER_H * 0.42;
+    const muzzle = this.heroMuzzlePoint();
+    const ox = muzzle.x;
+    const oy = muzzle.y;
     const dir = this.facing;
     const aim = this.aimShot(w.speed * this.passives.bulletMul);
 
@@ -4932,19 +4962,117 @@ export class GameEngine {
     ctx.restore();
   }
 
+  private currentHeroAction(): HeroAction {
+    if (this.attackT > 0) return "shoot";
+    if (!this.grounded) return "jump";
+    if (this.landPoseT > 0) return "jump";
+    const spd = Math.abs(this.pvx);
+    if (spd > 148) return "run";
+    if (spd > 22) return "walk";
+    return "idle";
+  }
+
   private currentHeroSheet(): HTMLImageElement | HTMLCanvasElement | undefined {
-    if (this.character === "grok") {
-      if (this.hurtPoseT > 0 && this.imgs.grokHurt) return this.imgs.grokHurt;
-      if (this.attackT > 0 && this.imgs.grokAttack) return this.imgs.grokAttack;
-      if (!this.grounded) return this.imgs.grokJump;
-      if (Math.abs(this.pvx) > 20) return this.imgs.grokRun;
-      return this.imgs.grokIdle;
+    const ch = this.character;
+    if (this.hurtPoseT > 0) {
+      const hurt = ch === "grok" ? this.imgs.grokHurt : this.imgs.goblinHurt;
+      if (hurt) return hurt;
     }
-    if (this.hurtPoseT > 0 && this.imgs.goblinHurt) return this.imgs.goblinHurt;
-    if (this.attackT > 0 && this.imgs.goblinAttack) return this.imgs.goblinAttack;
-    if (!this.grounded) return this.imgs.goblinJump;
-    if (Math.abs(this.pvx) > 20) return this.imgs.goblinRun;
-    return this.imgs.goblinIdle;
+    const action = this.currentHeroAction();
+    const key = heroImgKey(ch, action);
+    const sheet = this.imgs[key];
+    if (sheet) return sheet;
+    if (action === "walk") return this.imgs[heroImgKey(ch, "run")] ?? this.imgs[heroImgKey(ch, "idle")];
+    if (action === "shoot") {
+      return this.imgs[ch === "grok" ? "grokAttack" : "goblinAttack"] ?? this.imgs[heroImgKey(ch, "run")];
+    }
+    return this.imgs[heroImgKey(ch, "idle")] ?? this.imgs[heroImgKey(ch, "run")];
+  }
+
+  private updateHeroAnim(dt: number) {
+    const sheetNow = this.currentHeroSheet();
+    const usingCanon = !!sheetNow && this.heroActionSheets.has(sheetNow);
+    if (!usingCanon) {
+      if (this.hurtPoseT > 0) {
+        this.frame = Math.min(3, Math.floor((1 - this.hurtPoseT / 0.38) * 4));
+      } else if (this.attackT > 0) {
+        this.frame = Math.min(3, Math.floor((1 - this.attackT / 0.22) * 4));
+      } else if (!this.grounded) {
+        this.frame = this.pvy < 0 ? 1 : 3;
+      } else if (Math.abs(this.pvx) > 20) {
+        this.frame = Math.floor(this.anim * 12) % 4;
+      } else {
+        this.frame = Math.floor(this.anim * 4) % 4;
+      }
+      return;
+    }
+
+    if (this.hurtPoseT > 0) {
+      this.frame = Math.min(3, Math.floor((1 - this.hurtPoseT / 0.38) * 4));
+      return;
+    }
+
+    if (this.attackT > 0) {
+      this.shootAnim += dt;
+      this.frame = Math.floor(this.shootAnim * 18) % 8;
+      return;
+    }
+
+    if (!this.grounded) {
+      const vyTh = 90;
+      if (this.pvy < -vyTh) this.frame = this.pvy < -280 ? 2 : 3;
+      else if (this.pvy > vyTh) this.frame = 5;
+      else this.frame = 4;
+      return;
+    }
+
+    if (this.landPoseT > 0) {
+      this.frame = this.landPoseT > 0.08 ? 6 : 7;
+      return;
+    }
+
+    const spd = Math.abs(this.pvx);
+    if (spd > 22) {
+      this.stride += spd * dt;
+      const stridePx = spd > 148 ? 18 : 13;
+      this.frame = Math.floor(this.stride / stridePx) % 8;
+      return;
+    }
+
+    this.stride = 0;
+    this.frame = Math.floor(this.anim * 6) % 8;
+  }
+
+  private heroMuzzlePoint(): { x: number; y: number } {
+    const sheet = this.imgs[heroImgKey(this.character, "shoot")];
+    if (sheet && this.heroActionSheets.has(sheet)) {
+      const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash);
+      return heroMuzzleWorld(this.character, this.facing, pose);
+    }
+    return {
+      x: this.px + (this.facing > 0 ? PLAYER_W - 10 : 4),
+      y: this.py + PLAYER_H * 0.42,
+    };
+  }
+
+  private drawHeroSprite(
+    ctx: CanvasRenderingContext2D,
+    sheet: HTMLImageElement | HTMLCanvasElement | undefined,
+    frame: number,
+    x: number,
+    y: number,
+    dw: number,
+    dh: number,
+    flip: boolean,
+    squash = 0,
+  ) {
+    if (sheet && this.heroActionSheets.has(sheet)) {
+      const ready = sheet instanceof HTMLImageElement ? sheet.complete && sheet.naturalWidth > 0 : true;
+      if (!ready) return;
+      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x, y, dw, dh, squash), flip);
+      return;
+    }
+    this.drawSpriteSheet(ctx, sheet, frame, x, y, dw, dh, flip);
   }
 
   private updateCinematicFx(dt: number) {
@@ -4967,6 +5095,7 @@ export class GameEngine {
         max: this.jetpacking ? 0.26 : 0.2,
         air: !this.grounded,
         running: Math.abs(this.pvx) > 20,
+        action: this.currentHeroAction(),
       });
       if (this.ghosts.length > 12) this.ghosts.shift();
     }
@@ -5034,16 +5163,17 @@ export class GameEngine {
     // Motion ghosts
     for (const g of this.ghosts) {
       const a = Math.max(0, g.life / g.max);
-      let sheet: HTMLImageElement | HTMLCanvasElement | undefined;
-      if (this.character === "grok") {
-        sheet = g.air ? this.imgs.grokJump : g.running ? this.imgs.grokRun : this.imgs.grokIdle;
-      } else {
-        sheet = g.air ? this.imgs.goblinJump : g.running ? this.imgs.goblinRun : this.imgs.goblinIdle;
-      }
+      const sheet =
+        this.imgs[heroImgKey(this.character, g.action)] ??
+        (g.air
+          ? this.imgs[heroImgKey(this.character, "jump")]
+          : g.running
+            ? this.imgs[heroImgKey(this.character, "run")]
+            : this.imgs[heroImgKey(this.character, "idle")]);
       ctx.save();
       ctx.globalAlpha = a * 0.38;
       ctx.globalCompositeOperation = "lighter";
-      this.drawSpriteSheet(ctx, sheet, g.frame, g.x, g.y, PLAYER_W, PLAYER_H, g.facing < 0);
+      this.drawHeroSprite(ctx, sheet, g.frame, g.x, g.y, PLAYER_W, PLAYER_H, g.facing < 0);
       ctx.restore();
     }
 
@@ -5061,13 +5191,23 @@ export class GameEngine {
     ctx.restore();
 
     if (this.hurtFlash <= 0 || Math.floor(this.time * 20) % 2 === 0) {
-      this.drawSpriteSheet(ctx, this.currentHeroSheet(), this.frame, dx, dy, dw, dh, this.facing < 0);
+      this.drawHeroSprite(
+        ctx,
+        this.currentHeroSheet(),
+        this.frame,
+        dx,
+        dy,
+        dw,
+        dh,
+        this.facing < 0,
+      );
     }
 
     // Muzzle flash cone
     if (this.muzzleFlash > 0.04) {
-      const mx = this.px + (this.facing > 0 ? PLAYER_W - 10 : 10);
-      const my = this.py + 34;
+      const muzzle = this.heroMuzzlePoint();
+      const mx = muzzle.x;
+      const my = muzzle.y;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = Math.min(1, this.muzzleFlash);
