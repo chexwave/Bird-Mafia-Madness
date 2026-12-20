@@ -4313,7 +4313,10 @@ export class GameEngine {
       pal,
       floorY: this.canyonFloorTop(),
       camX: this.camX,
+      camY: this.camY,
       viewW: VIEW_W,
+      viewH: VIEW_H,
+      solids: this.platforms,
     });
   }
 

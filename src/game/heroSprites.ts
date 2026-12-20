@@ -12,20 +12,20 @@ export const HERO_ACTIONS: HeroAction[] = ["idle", "walk", "run", "jump", "shoot
 
 export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string>> = {
   grok: {
-    idle: "/sprites/characters/grok9-idle-sheet.png?v=canon1",
+    idle: "/sprites/characters/grok9-idle-sheet.png?v=cel1",
     walk: "/sprites/characters/grok9-walk-sheet.png?v=canon1",
-    run: "/sprites/characters/grok9-run-sheet.png?v=canon1",
-    jump: "/sprites/characters/grok9-jump-sheet.png?v=jumpv2",
-    shoot: "/sprites/characters/grok9-shoot-sheet.png?v=canon1",
-    standShoot: "/sprites/characters/grok9-stand-shoot-sheet.png?v=standshoot2",
+    run: "/sprites/characters/grok9-run-sheet.png?v=cel1",
+    jump: "/sprites/characters/grok9-jump-sheet.png?v=cel1",
+    shoot: "/sprites/characters/grok9-shoot-sheet.png?v=cel1",
+    standShoot: "/sprites/characters/grok9-stand-shoot-sheet.png?v=cel1",
   },
   goblin: {
-    idle: "/sprites/characters/goblin-idle-sheet.png?v=canon1",
+    idle: "/sprites/characters/goblin-idle-sheet.png?v=cel1",
     walk: "/sprites/characters/goblin-walk-sheet.png?v=canon1",
-    run: "/sprites/characters/goblin-run-sheet.png?v=canon1",
-    jump: "/sprites/characters/goblin-jump-sheet.png?v=jumpv2",
-    shoot: "/sprites/characters/goblin-shoot-sheet.png?v=canon1",
-    standShoot: "/sprites/characters/goblin-stand-shoot-sheet.png?v=standshoot2",
+    run: "/sprites/characters/goblin-run-sheet.png?v=cel1",
+    jump: "/sprites/characters/goblin-jump-sheet.png?v=cel1",
+    shoot: "/sprites/characters/goblin-shoot-sheet.png?v=cel1",
+    standShoot: "/sprites/characters/goblin-stand-shoot-sheet.png?v=cel1",
   },
 };
 

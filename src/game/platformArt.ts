@@ -598,6 +598,7 @@ function drawSteelPylon(
   top: number,
   bottom: number,
   pal: RockPalette,
+  anchored: boolean,
 ) {
   const pw = 32;
   const x = cx - pw * 0.5;
@@ -629,15 +630,32 @@ function drawSteelPylon(
     ctx.lineTo(x + pw - 3, yy);
     ctx.stroke();
   }
-  // Anchor foot
-  ctx.fillStyle = pal.steel1;
-  ctx.fillRect(x - 8, bottom - 10, pw + 16, 10);
-  ctx.fillStyle = pal.steel0;
-  ctx.fillRect(x - 6, bottom - 10, pw + 12, 4);
-  ctx.fillStyle = pal.underglow;
-  ctx.globalAlpha = 0.55;
-  ctx.fillRect(x - 4, bottom - 4, pw + 8, 2);
-  ctx.globalAlpha = 1;
+  // Anchor foot only when the pylon actually lands on solid ground.
+  if (anchored) {
+    ctx.fillStyle = pal.steel1;
+    ctx.fillRect(x - 8, bottom - 10, pw + 16, 10);
+    ctx.fillStyle = pal.steel0;
+    ctx.fillRect(x - 6, bottom - 10, pw + 12, 4);
+    ctx.fillStyle = pal.underglow;
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(x - 4, bottom - 4, pw + 8, 2);
+    ctx.globalAlpha = 1;
+  }
+}
+
+type SolidRect = { x: number; y: number; w: number; h: number; kind: string; gone?: boolean };
+
+/** Nearest solid top directly under a pylon, or null over an open pit. */
+function solidTopUnder(px: number, deckBot: number, solids: SolidRect[]): number | null {
+  let best: number | null = null;
+  for (const p of solids) {
+    if (p.gone) continue;
+    if (p.kind !== "solid") continue;
+    if (px < p.x || px > p.x + p.w) continue;
+    if (p.y < deckBot + 2) continue;
+    if (best == null || p.y < best) best = p.y;
+  }
+  return best;
 }
 
 function drawBrace(
@@ -697,7 +715,10 @@ export type GantryDrawOpts = {
   pal: RockPalette;
   floorY: number;
   camX: number;
+  camY: number;
   viewW: number;
+  viewH: number;
+  solids: SolidRect[];
 };
 
 /** Chunky 36px industrial one-way gantry with pylons, braces, hazard chevrons. */
@@ -708,15 +729,22 @@ export function drawOnewayGantry(
   w: number,
   opts: GantryDrawOpts,
 ) {
-  const { pal, floorY } = opts;
+  const { pal } = opts;
   const deckH = 36;
   const deckBot = y + deckH;
-  const pylonBot = Math.max(deckBot + 28, Math.min(floorY + 8, deckBot + 220));
   const pylons = w < 150 ? [x + w * 0.5] : [x + w * 0.28, x + w * 0.72];
+  const viewBottom = opts.camY + opts.viewH;
 
   ctx.save();
   for (const px of pylons) {
-    drawSteelPylon(ctx, px, deckBot - 2, pylonBot, pal);
+    const land = solidTopUnder(px, deckBot, opts.solids);
+    const anchored = land != null;
+    // Pit pylons run past the bottom of the visible playfield. Grounded pylons
+    // stop on the solid top and keep the anchor foot.
+    const pylonBot = anchored
+      ? Math.max(deckBot + 28, land + 8)
+      : Math.max(deckBot + 28, viewBottom + 64);
+    drawSteelPylon(ctx, px, deckBot - 2, pylonBot, pal, anchored);
     drawBrace(ctx, px - 10, deckBot + 28, x + 10, deckBot, pal);
     drawBrace(ctx, px + 10, deckBot + 28, x + w - 10, deckBot, pal);
   }
