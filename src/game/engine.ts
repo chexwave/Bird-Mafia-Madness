@@ -480,7 +480,7 @@ export class GameEngine {
     }
   }
 
-  /** Keep locked-canon sheets as raw RGBA — chroma/crop would break the y=242 feet. */
+  /** Keep locked-canon sheets as raw RGBA — chroma/crop would break the sole baseline. */
   private adoptHeroActionSheet(key: string, img: HTMLImageElement | null) {
     if (!img) return;
     this.imgs[key] = img;
@@ -4637,7 +4637,7 @@ export class GameEngine {
       this.imgs[heroImgKey(this.character, muzzleAction)] ??
       this.imgs[heroImgKey(this.character, "shoot")];
     if (sheet && this.heroActionSheets.has(sheet)) {
-      const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash);
+      const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet);
       return heroMuzzleWorld(this.character, this.facing, pose, muzzleAction);
     }
     return {
@@ -4660,7 +4660,9 @@ export class GameEngine {
     if (sheet && this.heroActionSheets.has(sheet)) {
       const ready = sheet instanceof HTMLImageElement ? sheet.complete && sheet.naturalWidth > 0 : true;
       if (!ready) return;
-      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x, y, dw, dh, squash), flip);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x, y, dw, dh, squash, sheet), flip);
       return;
     }
     this.drawSpriteSheet(ctx, sheet, frame, x, y, dw, dh, flip);
