@@ -33,6 +33,16 @@ import {
 import { cageCheer, cagePartBeat, chaosBeat, collectBeat, formatRadio, neonBeat } from "./narrative";
 import { HEX_CARD } from "./deployCards";
 import { ParticleSystem } from "./particles";
+import {
+  drawConveyorDeck,
+  drawCrumbleMesa,
+  drawMovingGantry,
+  drawOnewayGantry,
+  drawVerticalMesa,
+  mesaVisualHeight,
+  resolveRockTheme,
+  rockPalette,
+} from "./platformArt";
 import { SEED_SIZE } from "./types";
 import type {
   Bird,
@@ -2218,7 +2228,10 @@ export class GameEngine {
 
     this.drawCanyonDecor(ctx);
 
-    for (const p of this.platforms) this.drawPlatform(ctx, p);
+    for (const p of this.platforms) {
+      if (p.x + p.w < cx - 80 || p.x > cx + VIEW_W + 80) continue;
+      this.drawPlatform(ctx, p);
+    }
 
     // Setpiece ambient FX — altars, skybridge cables, spike-pit warnings, spring auras
     this.drawSetpieceFX(ctx);
@@ -2468,17 +2481,6 @@ export class GameEngine {
         const sag = 18 + Math.sin(t * 1.5 + i) * 4;
         ctx.quadraticCurveTo(midX, Math.max(ay, by) + sag, b.x + b.w * 0.5, by);
         ctx.stroke();
-      }
-      // Tower stubs under outermost high oneways
-      for (const p of [sorted[0], sorted[sorted.length - 1]]) {
-        if (!p) continue;
-        const tx = p.x + p.w * 0.5 - 8;
-        const top = p.y + p.h;
-        const groundY = this.level.height - 40;
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(tx, top, 16, Math.min(120, groundY - top));
-        ctx.fillStyle = pal.neon + "44";
-        ctx.fillRect(tx, top, 16, 4);
       }
       ctx.restore();
     }
@@ -3994,38 +3996,22 @@ export class GameEngine {
     ctx.restore();
   }
 
+  private rockThemeKey() {
+    return resolveRockTheme(this.level?.theme, this.level?.operation, this.level?.id);
+  }
+
+  private canyonFloorTop(): number {
+    let top = this.level.height - 56;
+    for (const p of this.platforms) {
+      if (p.kind === "solid" && p.h >= 180) top = Math.min(top, p.y);
+    }
+    return top;
+  }
+
   private drawCrumble(ctx: CanvasRenderingContext2D, p: Platform) {
     const k = Math.min(1, (p.timer ?? 0) / (p.crumble ?? 0.5));
-    const drop = k * k * 36;
-    ctx.save();
-    ctx.translate(0, drop);
-    ctx.globalAlpha = 1 - k * 0.35;
-    const chunks = 3;
-    for (let i = 0; i < chunks; i++) {
-      const cw = p.w / chunks;
-      const tilt = (i - 1) * k * 0.35;
-      ctx.save();
-      ctx.translate(p.x + cw * (i + 0.5), p.y);
-      ctx.rotate(tilt);
-      ctx.fillStyle = "#6a3a28";
-      ctx.fillRect(-cw * 0.5, 0, cw - 2, p.h);
-      ctx.fillStyle = "#c47a45";
-      ctx.fillRect(-cw * 0.5, 0, cw - 2, 6);
-      ctx.restore();
-    }
-    ctx.restore();
-    if (k > 0.05) {
-      ctx.save();
-      ctx.fillStyle = `rgba(180,120,70,${0.35 * (1 - k)})`;
-      for (let i = 0; i < 4; i++) {
-        const px = p.x + p.w * (0.2 + i * 0.2);
-        const py = p.y - 8 - k * (12 + i * 6);
-        ctx.beginPath();
-        ctx.ellipse(px, py, 8 + k * 10, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
+    const pal = rockPalette(this.rockThemeKey());
+    drawCrumbleMesa(ctx, p.x, p.y, p.w, p.h, pal, k, p.x - 400, p.w + 800);
   }
 
   /** Near end of the drawbridge — the lip the runner approaches, not the span's middle. */
@@ -4044,26 +4030,31 @@ export class GameEngine {
     ctx.rotate(t * 0.42);
     ctx.translate(-(p.x + p.w), -(p.y + 16));
     ctx.translate(t * 70, t * t * 28);
+    const deckH = 34;
     ctx.fillStyle = go ? "#ff4466" : "#1a3a55";
-    ctx.fillRect(p.x, p.y, p.w, 16);
+    ctx.fillRect(p.x, p.y, p.w, deckH);
+    ctx.fillStyle = go ? "#ff8898" : "#7eb8e0";
+    ctx.fillRect(p.x, p.y, p.w, 5);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(p.x, p.y, p.w, 16);
+    ctx.rect(p.x, p.y, p.w, deckH);
     ctx.clip();
     ctx.strokeStyle = "rgba(180,230,255,0.35)";
     ctx.lineWidth = 1;
     for (let i = 0; i < p.w / 10; i++) {
       ctx.beginPath();
       ctx.moveTo(p.x + i * 10, p.y);
-      ctx.lineTo(p.x + i * 10 + 6, p.y + 16);
+      ctx.lineTo(p.x + i * 10 + 6, p.y + deckH);
       ctx.stroke();
     }
     ctx.restore();
+    ctx.fillStyle = "#00f0ff";
+    ctx.fillRect(p.x + 2, p.y + deckH - 4, p.w - 4, 3);
     ctx.strokeStyle = "#00f0ff";
     ctx.lineWidth = 2;
     ctx.shadowColor = "#00f0ff";
     ctx.shadowBlur = go ? 4 : 12;
-    ctx.strokeRect(p.x, p.y, p.w, 16);
+    ctx.strokeRect(p.x, p.y, p.w, deckH);
     ctx.beginPath();
     ctx.arc(hx, hy, 11, 0, Math.PI * 2);
     ctx.moveTo(hx - 18, hy);
@@ -4080,9 +4071,9 @@ export class GameEngine {
       ctx.globalAlpha = 1 - t;
       ctx.beginPath();
       ctx.moveTo(p.x + 12, p.y);
-      ctx.lineTo(p.x + p.w * 0.4, p.y + 16);
+      ctx.lineTo(p.x + p.w * 0.4, p.y + 34);
       ctx.moveTo(p.x + p.w * 0.6, p.y);
-      ctx.lineTo(p.x + p.w - 10, p.y + 16);
+      ctx.lineTo(p.x + p.w - 10, p.y + 34);
       ctx.stroke();
     }
     ctx.restore();
@@ -4292,502 +4283,53 @@ export class GameEngine {
   }
 
   private drawConveyorBelt(ctx: CanvasRenderingContext2D, p: Platform) {
-    const { x, y, w } = p;
     const dir = Math.sign(p.vx ?? 80) || 1;
     const speed = Math.abs(p.vx ?? 80);
     const scroll = (this.time * speed * 0.35 * dir) % 16;
-    const hh = 26;
-    ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.fillRect(x + 6, y + hh, w - 12, 5);
-    ctx.fillStyle = "#2a241c";
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, hh, 6);
-    ctx.fill();
-    ctx.fillStyle = "#6a5a40";
-    ctx.beginPath();
-    ctx.arc(x + 12, y + hh * 0.5, 8, 0, Math.PI * 2);
-    ctx.arc(x + w - 12, y + hh * 0.5, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + 18, y + 5, w - 36, hh - 10);
-    ctx.clip();
-    ctx.fillStyle = "#14110e";
-    ctx.fillRect(x + 18, y + 5, w - 36, hh - 10);
-    for (let i = -2; i < w / 16 + 3; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "#3a3228" : "#1c1814";
-      ctx.fillRect(x + i * 16 + scroll, y + 5, 8, hh - 10);
-    }
-    ctx.fillStyle = "rgba(255,200,120,0.28)";
-    ctx.fillRect(x + 18, y + 6, w - 36, 3);
-    ctx.restore();
-    ctx.strokeStyle = "#c8a060";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, hh - 1);
-    ctx.restore();
+    const pal = rockPalette(this.rockThemeKey());
+    drawConveyorDeck(ctx, p.x, p.y, p.w, pal, dir, scroll);
   }
 
-  /** Theme-aware solid ledges — rock / metal / tech / crimson variants, large features for mobile */
+  /** Theme-aware solid ledges — Option 3 vertical cliff walls, visual thickness only. */
   private drawRockLedge(ctx: CanvasRenderingContext2D, p: Platform) {
-    const x = p.x;
-    const y = p.y;
-    const w = p.w;
-    const h = p.h;
-    const rimPulse = 0.6 + Math.sin(this.time * 2.2 + x * 0.01) * 0.12;
-    const lip = Math.min(16, Math.max(11, Math.floor(h * 0.36)));
-    const theme = this.level?.theme ?? "dunes";
-    const pal = this.themePalette();
-
-    // Material kits — high contrast, large blocks so 1px details don't vanish on phone
-    type Mat = {
-      body0: string; body1: string; body2: string;
-      brickA: string; brickB: string; brickHi: string;
-      top0: string; top1: string; top2: string; top3: string;
-      edge: string; rim: string; rimGlow: string; bolt: string; stroke: string;
-    };
-    const mats: Record<string, Mat> = {
-      dunes: {
-        body0: "#5c3424", body1: "#3a2014", body2: "#140a08",
-        brickA: "rgba(100,60,38,0.7)", brickB: "rgba(35,18,12,0.6)", brickHi: "rgba(255,200,150,0.12)",
-        top0: "#ffe0b0", top1: "#ffb05a", top2: "#d07838", top3: "#5c3424",
-        edge: "#8a4a28", rim: "#ffc878", rimGlow: "#ff9f43", bolt: "#ffe0b0", stroke: "rgba(255,180,100,0.45)",
-      },
-      storm: {
-        body0: "#5a5040", body1: "#383028", body2: "#181410",
-        brickA: "rgba(90,80,60,0.7)", brickB: "rgba(40,35,28,0.6)", brickHi: "rgba(255,230,180,0.1)",
-        top0: "#f0e0c0", top1: "#d0b080", top2: "#a08858", top3: "#504830",
-        edge: "#706050", rim: "#ffcc66", rimGlow: "#ffaa33", bolt: "#fff0c0", stroke: "rgba(255,220,140,0.4)",
-      },
-      bridges: {
-        body0: "#2a4868", body1: "#183048", body2: "#0a1420",
-        brickA: "rgba(50,90,120,0.65)", brickB: "rgba(20,40,60,0.55)", brickHi: "rgba(160,220,255,0.12)",
-        top0: "#c0e8ff", top1: "#70b0e0", top2: "#4080b0", top3: "#204060",
-        edge: "#306080", rim: "#7ef9ff", rimGlow: "#00e0ff", bolt: "#e0f8ff", stroke: "rgba(120,220,255,0.45)",
-      },
-      vertical: {
-        body0: "#384878", body1: "#283050", body2: "#101828",
-        brickA: "rgba(70,90,140,0.65)", brickB: "rgba(30,40,70,0.55)", brickHi: "rgba(180,200,255,0.12)",
-        top0: "#d0e0ff", top1: "#90a8e0", top2: "#6070b0", top3: "#304060",
-        edge: "#405080", rim: "#c0a0ff", rimGlow: "#a070ff", bolt: "#e8e0ff", stroke: "rgba(180,160,255,0.45)",
-      },
-      hq: {
-        body0: "#482868", body1: "#301848", body2: "#140820",
-        brickA: "rgba(90,50,120,0.65)", brickB: "rgba(40,20,60,0.55)", brickHi: "rgba(255,160,255,0.12)",
-        top0: "#ffb0f0", top1: "#e060c0", top2: "#a03090", top3: "#501860",
-        edge: "#703088", rim: "#ff6ad5", rimGlow: "#ff2bd6", bolt: "#ffd0f0", stroke: "rgba(255,120,220,0.45)",
-      },
-      spikes: {
-        body0: "#4a2030", body1: "#301018", body2: "#140808",
-        brickA: "rgba(100,40,50,0.7)", brickB: "rgba(40,15,20,0.6)", brickHi: "rgba(255,140,150,0.12)",
-        top0: "#ffb0a0", top1: "#e06060", top2: "#a03040", top3: "#501828",
-        edge: "#803040", rim: "#ff6688", rimGlow: "#ff4466", bolt: "#ffd0d0", stroke: "rgba(255,120,140,0.45)",
-      },
-      boss: {
-        body0: "#401030", body1: "#280818", body2: "#100408",
-        brickA: "rgba(90,30,50,0.7)", brickB: "rgba(40,10,20,0.6)", brickHi: "rgba(255,80,160,0.14)",
-        top0: "#ff80c0", top1: "#e04080", top2: "#a02050", top3: "#400820",
-        edge: "#702040", rim: "#ff2bd6", rimGlow: "#ff4466", bolt: "#ffb0d0", stroke: "rgba(255,80,180,0.5)",
-      },
-      cave: {
-        body0: "#142028", body1: "#0c1418", body2: "#06080c",
-        brickA: "rgba(20,40,48,0.7)", brickB: "rgba(0,0,0,0.45)", brickHi: "rgba(0,240,255,0.14)",
-        top0: "#1a3038", top1: "#102028", top2: "#0a181c", top3: "#060c10",
-        edge: "#0e3038", rim: "#00f0ff", rimGlow: "#00e5ff", bolt: "#7ef9ff", stroke: "rgba(0,240,255,0.4)",
-      },
-      hardpan: {
-        body0: "#3a342c", body1: "#241e18", body2: "#100c0a",
-        brickA: "rgba(70,60,48,0.65)", brickB: "rgba(20,16,12,0.55)", brickHi: "rgba(255,220,160,0.1)",
-        top0: "#6a6258", top1: "#4a443c", top2: "#2e2a24", top3: "#16120e",
-        edge: "#5a5044", rim: "#ffcc66", rimGlow: "#ff9f43", bolt: "#ffe0a0", stroke: "rgba(255,200,120,0.35)",
-      },
-    };
-    let themeKey: string = theme;
-    if (this.level?.operation === 1 && this.level.id === 2) themeKey = "cave";
-    if (this.level?.operation === 1 && this.level.id === 8) themeKey = "hardpan";
-    const m = mats[themeKey] ?? mats.dunes!;
-    const form = p.form ?? (theme === "dunes" ? "mesa" : theme === "bridges" ? "deck" : theme === "spikes" ? "tooth" : theme === "storm" ? "wreck" : theme === "vertical" ? "girder" : theme === "hq" ? "panel" : theme === "boss" ? "hex" : "slab");
-
-    // Visual body is TALLER than the hitbox so short ledges still read as buttes / pylons.
-    const visH =
-      form === "mesa" ? Math.max(h + 62, 118)
-      : form === "bowl" ? Math.max(h + 50, 100)
-      : form === "steps" ? Math.max(h + 40, 96)
-      : form === "arch" ? Math.max(h + 36, 100)
-      : form === "ramp" ? h + 36
-      : form === "mushroom" ? h + 48
-      : form === "cantilever" ? h + 28
-      : form === "tooth" ? h + 34
-      : form === "wreck" ? h + 28
-      : form === "pillar" ? Math.max(h + 20, 90)
-      : form === "hex" ? h + 16
-      : form === "slab" ? h + 22
-      : h + 10;
-
-    ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.beginPath();
-    ctx.ellipse(x + w * 0.5, y + visH + 8, w * 0.38, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    this.pathPlatformForm(ctx, x, y, w, visH, form, p.x);
-    ctx.clip();
-
-    const bodyGrad = ctx.createLinearGradient(x, y, x, y + visH);
-    bodyGrad.addColorStop(0, m.body0);
-    bodyGrad.addColorStop(0.35, m.body1);
-    bodyGrad.addColorStop(1, m.body2);
-    ctx.fillStyle = bodyGrad;
-    ctx.fillRect(x - 28, y - 8, w + 56, visH + 28);
-
-    if (form === "mesa" || form === "slab" || form === "tooth") {
-      // Big sedimentary bands — not a brick wall
-      for (let i = 0; i < 8; i++) {
-        const sy = y + 16 + i * 14;
-        ctx.fillStyle = i % 2 === 0 ? "rgba(0,0,0,0.28)" : "rgba(255,200,140,0.08)";
-        ctx.beginPath();
-        ctx.moveTo(x - 20, sy);
-        ctx.lineTo(x + w + 20, sy + (i % 3) * 3);
-        ctx.lineTo(x + w + 20, sy + 7);
-        ctx.lineTo(x - 20, sy + 5);
-        ctx.fill();
-      }
-      // Crack
-      ctx.strokeStyle = "rgba(0,0,0,0.45)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.35, y + 18);
-      ctx.lineTo(x + w * 0.32, y + visH * 0.7);
-      ctx.lineTo(x + w * 0.4, y + visH - 8);
-      ctx.stroke();
-    } else if (form === "panel" || form === "girder" || form === "hex") {
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
-      ctx.fillRect(x + 8, y + 14, w - 16, visH - 24);
-      ctx.strokeStyle = m.stroke;
-      ctx.strokeRect(x + 8, y + 14, w - 16, visH - 24);
-    } else if (form === "wreck") {
-      ctx.fillStyle = m.brickA;
-      ctx.fillRect(x + 10, y + 18, w * 0.4, 10);
-      ctx.strokeStyle = "#2a2010";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x + 8, y + 12);
-      ctx.lineTo(x + w - 10, y + visH - 10);
-      ctx.stroke();
-    }
-
-    const topGrad = ctx.createLinearGradient(x, y, x, y + 16);
-    topGrad.addColorStop(0, m.top0);
-    topGrad.addColorStop(0.45, m.top1);
-    topGrad.addColorStop(1, m.top3);
-    ctx.fillStyle = topGrad;
-    ctx.fillRect(x - 20, y - 2, w + 40, 16);
-    ctx.fillStyle = `rgba(255,255,255,${0.5 * rimPulse})`;
-    ctx.fillRect(x + 8, y + 2, w - 16, 3);
-    ctx.restore();
-
-    ctx.save();
-    this.pathPlatformForm(ctx, x, y, w, visH, form, p.x);
-    ctx.strokeStyle = "rgba(0,0,0,0.65)";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.shadowColor = m.rimGlow;
-    ctx.shadowBlur = 16 + rimPulse * 10;
-    ctx.strokeStyle = m.rim;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x - 1, y + 1);
-    ctx.lineTo(x + w + 1, y + 1);
-    ctx.stroke();
-    ctx.restore();
-
-    if (form === "mesa" || form === "slab") {
-      // Tiny cap rocks sitting on the walk line — breaks the postage-stamp read
-      ctx.fillStyle = m.top2;
-      ctx.fillRect(x + 10, y - 7, 16, 8);
-      ctx.fillRect(x + w - 28, y - 6, 12, 7);
-    }
-
-    if (form === "deck") {
-      ctx.save();
-      ctx.strokeStyle = pal.neon;
-      ctx.globalAlpha = 0.7;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x + 8, y);
-      ctx.quadraticCurveTo(x + w * 0.5, y - 36, x + w - 8, y);
-      ctx.stroke();
-      ctx.fillStyle = m.body1;
-      ctx.fillRect(x - 7, y - 4, 10, visH + 8);
-      ctx.fillRect(x + w - 3, y - 4, 10, visH + 8);
-      ctx.restore();
-    }
-
-    if (form === "pillar") {
-      ctx.fillStyle = m.bolt;
-      for (let i = 1; i < visH / 16; i++) {
-        ctx.fillRect(x + 3, y + i * 16, 7, 3);
-        ctx.fillRect(x + w - 10, y + i * 16, 7, 3);
-      }
-    }
+    const theme = this.rockThemeKey();
+    const pal = rockPalette(theme);
+    const floorY = this.canyonFloorTop();
+    const visH = mesaVisualHeight(p.y, p.h, floorY, theme, p.form);
+    drawVerticalMesa(ctx, p.x, p.y, p.w, p.h, {
+      pal,
+      visH,
+      camX: this.camX,
+      viewW: VIEW_W,
+      form: p.form,
+      wrecked: p.form === "wreck",
+    });
   }
 
-  /** Non-rectangular walkable silhouettes. Top edge stays flat at y for collision honesty. */
-  private pathPlatformForm(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    form: string,
-    seed: number,
-  ) {
-    const inset = Math.min(22, w * 0.14);
-    ctx.beginPath();
-    if (form === "mesa") {
-      const heel = Math.min(40, w * 0.22);
-      ctx.moveTo(x + 2, y);
-      ctx.lineTo(x + w - 2, y);
-      ctx.lineTo(x + w + 10, y + 14);
-      ctx.lineTo(x + w - heel, y + h);
-      ctx.quadraticCurveTo(x + w * 0.7, y + h + 18, x + w * 0.52, y + h - 12);
-      ctx.quadraticCurveTo(x + w * 0.28, y + h + 16, x + heel, y + h);
-      ctx.lineTo(x - 10, y + 14);
-    } else if (form === "tooth") {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w, y + h * 0.45);
-      const teeth = Math.max(3, Math.floor(w / 18));
-      for (let i = teeth; i >= 0; i--) {
-        const tx = x + (w * i) / teeth;
-        const tip = y + h + (i % 2 === 0 ? 10 : 2);
-        ctx.lineTo(tx, tip);
-      }
-    } else if (form === "wreck") {
-      const jig = ((seed * 13) % 9) - 4;
-      ctx.moveTo(x + 2, y);
-      ctx.lineTo(x + w - 8, y);
-      ctx.lineTo(x + w + 4, y + 8 + jig);
-      ctx.lineTo(x + w - 10, y + h - 4);
-      ctx.lineTo(x + w * 0.55, y + h + 6);
-      ctx.lineTo(x + 8, y + h - 2);
-      ctx.lineTo(x - 6, y + 10);
-    } else if (form === "girder" || form === "deck") {
-      ctx.moveTo(x - 2, y);
-      ctx.lineTo(x + w + 2, y);
-      ctx.lineTo(x + w - 4, y + h);
-      ctx.lineTo(x + 4, y + h);
-    } else if (form === "pillar") {
-      ctx.moveTo(x + 6, y);
-      ctx.lineTo(x + w - 6, y);
-      ctx.lineTo(x + w, y + 10);
-      ctx.lineTo(x + w - 4, y + h);
-      ctx.lineTo(x + 4, y + h);
-      ctx.lineTo(x, y + 10);
-    } else if (form === "panel") {
-      const c = 10;
-      ctx.moveTo(x + c, y);
-      ctx.lineTo(x + w - c, y);
-      ctx.lineTo(x + w, y + c);
-      ctx.lineTo(x + w, y + h - c);
-      ctx.lineTo(x + w - c, y + h);
-      ctx.lineTo(x + c, y + h);
-      ctx.lineTo(x, y + h - c);
-      ctx.lineTo(x, y + c);
-    } else if (form === "hex") {
-      ctx.moveTo(x + w * 0.18, y);
-      ctx.lineTo(x + w * 0.82, y);
-      ctx.lineTo(x + w + 4, y + h * 0.5);
-      ctx.lineTo(x + w * 0.82, y + h);
-      ctx.lineTo(x + w * 0.18, y + h);
-      ctx.lineTo(x - 4, y + h * 0.5);
-    } else if (form === "bowl") {
-      ctx.moveTo(x + 2, y);
-      ctx.lineTo(x + w - 2, y);
-      ctx.lineTo(x + w - 8, y + 16);
-      ctx.quadraticCurveTo(x + w * 0.5, y + h + 28, x + 8, y + 16);
-    } else if (form === "ramp") {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w, y + 12);
-      ctx.lineTo(x + 10, y + h);
-      ctx.lineTo(x, y + h * 0.45);
-    } else if (form === "steps") {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w, y + 18);
-      ctx.lineTo(x + w * 0.72, y + 18);
-      ctx.lineTo(x + w * 0.72, y + 36);
-      ctx.lineTo(x + w * 0.44, y + 36);
-      ctx.lineTo(x + w * 0.44, y + 54);
-      ctx.lineTo(x + 8, y + h);
-      ctx.lineTo(x, y + 20);
-    } else if (form === "arch") {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w, y + h);
-      ctx.lineTo(x + w * 0.72, y + h);
-      ctx.lineTo(x + w * 0.72, y + 28);
-      ctx.quadraticCurveTo(x + w * 0.5, y + 8, x + w * 0.28, y + 28);
-      ctx.lineTo(x + w * 0.28, y + h);
-      ctx.lineTo(x, y + h);
-    } else if (form === "cantilever") {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w, y + 16);
-      ctx.lineTo(x + 22, y + 16);
-      ctx.lineTo(x + 22, y + h);
-      ctx.lineTo(x, y + h);
-    } else if (form === "mushroom") {
-      ctx.moveTo(x + 4, y);
-      ctx.lineTo(x + w - 4, y);
-      ctx.lineTo(x + w + 8, y + 20);
-      ctx.lineTo(x + w * 0.62, y + 26);
-      ctx.lineTo(x + w * 0.62, y + h);
-      ctx.lineTo(x + w * 0.38, y + h);
-      ctx.lineTo(x + w * 0.38, y + 26);
-      ctx.lineTo(x - 8, y + 20);
-    } else {
-      // slab — slight under-bevel so it isn't a postage stamp
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w, y);
-      ctx.lineTo(x + w - 6, y + h);
-      ctx.lineTo(x + 6, y + h);
-    }
-    ctx.closePath();
-  }
-
-  /** Metal grate. Bridges get a cyan rail. Other rooms take the ledge rim color. */
+  /** Chunky industrial one-way gantry. Collision top stays at p.y. */
   private drawOnewayPlate(ctx: CanvasRenderingContext2D, p: Platform) {
-    const { x, y, w, h } = p;
-    const theme = this.level?.theme ?? "dunes";
-    const rail = theme === "bridges" || theme === "vertical" ? "#7ef9ff" : theme === "hq" || theme === "boss" ? "#ff2bd6" : "#ffcc66";
-    const deckH = Math.min(h, 14);
-    ctx.save();
-    ctx.strokeStyle = rail + "55";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.18, y + deckH + 22);
-    ctx.lineTo(x + 10, y + deckH);
-    ctx.moveTo(x + w * 0.82, y + deckH + 22);
-    ctx.lineTo(x + w - 10, y + deckH);
-    ctx.stroke();
-    ctx.fillStyle = "#12161c";
-    ctx.fillRect(x, y, w, deckH);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + 2, y + 2, w - 4, deckH - 4);
-    ctx.clip();
-    ctx.strokeStyle = "#3a4450";
-    ctx.lineWidth = 2;
-    for (let i = -2; i < w / 10 + 2; i++) {
-      ctx.beginPath();
-      ctx.moveTo(x + i * 10, y);
-      ctx.lineTo(x + i * 10 + 8, y + deckH);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.fillStyle = rail;
-    ctx.shadowColor = rail;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(x, y, w, 3);
-    ctx.shadowBlur = 0;
-    const n = Math.max(1, Math.floor(w / 48));
-    ctx.fillStyle = rail;
-    for (let i = 0; i < n; i++) {
-      const cx = x + (w / (n + 1)) * (i + 1);
-      ctx.beginPath();
-      ctx.moveTo(cx, y + deckH * 0.35);
-      ctx.lineTo(cx + 5, y + deckH * 0.85);
-      ctx.lineTo(cx - 5, y + deckH * 0.85);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
+    const pal = rockPalette(this.rockThemeKey());
+    drawOnewayGantry(ctx, p.x, p.y, p.w, {
+      pal,
+      floorY: this.canyonFloorTop(),
+      camX: this.camX,
+      camY: this.camY,
+      viewW: VIEW_W,
+      viewH: VIEW_H,
+      solids: this.platforms,
+    });
   }
 
-  /** Cyan moving rail — panel seams, big rivets, thrusters */
+  /** Chunky moving rail — panel seams, neon lip, direction chevron. */
   private drawMovingRail(ctx: CanvasRenderingContext2D, p: Platform) {
-    const { x, y, w, h } = p;
     const phase = p.phase ?? 0;
     const dir =
       p.originX != null && p.range != null && p.vx != null
         ? Math.cos(phase * (p.vx / 40))
-        : 0;
-    const pulse = 0.6 + Math.sin(this.time * 5 + x * 0.02) * 0.25;
-
-    ctx.save();
-    for (let g = 1; g <= 4; g++) {
-      ctx.globalAlpha = 0.12 / g;
-      ctx.fillStyle = "#7ef9ff";
-      ctx.fillRect(x - dir * g * 8, y + 1, w, h - 2);
-    }
-    ctx.restore();
-
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.fillRect(x + 4, y + h, w - 6, 6);
-
-    const body = ctx.createLinearGradient(x, y, x, y + h);
-    body.addColorStop(0, "#2a6080");
-    body.addColorStop(0.35, "#0d3048");
-    body.addColorStop(1, "#040c14");
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.roundRect(x - 2, y, w + 4, Math.max(18, h * 0.7), 6);
-    ctx.fill();
-    // Underside thrusters
-    ctx.fillStyle = `rgba(0,240,255,${0.35 + pulse * 0.4})`;
-    ctx.beginPath();
-    ctx.ellipse(x + w * 0.25, y + h + 2, 8, 5, 0, 0, Math.PI * 2);
-    ctx.ellipse(x + w * 0.75, y + h + 2, 8, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const panels = Math.max(2, Math.floor(w / 22));
-    for (let i = 0; i < panels; i++) {
-      const px = x + 3 + i * (w / panels);
-      const pw = w / panels - 5;
-      ctx.fillStyle = i % 2 === 0 ? "rgba(0,240,255,0.12)" : "rgba(0,0,0,0.3)";
-      ctx.fillRect(px, y + 9, pw, h - 18);
-      ctx.strokeStyle = "rgba(126,249,255,0.25)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px + 0.5, y + 9.5, pw - 1, h - 19);
-      ctx.fillStyle = "#b8ffff";
-      for (const [rx, ry] of [
-        [px + 4, y + 13],
-        [px + pw - 4, y + 13],
-        [px + 4, y + h - 13],
-        [px + pw - 4, y + h - 13],
-      ] as const) {
-        ctx.beginPath();
-        ctx.arc(rx, ry, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.save();
-    ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 14 * pulse;
-    ctx.fillStyle = "rgba(180,255,255,0.95)";
-    ctx.fillRect(x + 1, y + 1, w - 2, 7);
-    ctx.restore();
-
-    ctx.save();
-    ctx.globalAlpha = 0.55 + pulse * 0.35;
-    ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = "#7ef9ff";
-    const tx = dir >= 0 ? x + 6 : x + w - 18;
-    ctx.fillRect(tx, y + h - 9, 12, 6);
-    ctx.fillStyle = "#ffffff";
-    ctx.globalAlpha = 0.75;
-    ctx.fillRect(tx + 2, y + h - 8, 8, 2);
-    ctx.restore();
-
-    ctx.strokeStyle = `rgba(126,249,255,${0.7 + pulse * 0.25})`;
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        : Math.sign(p.vx ?? 1) || 1;
+    const pulse = 0.6 + Math.sin(this.time * 5 + p.x * 0.02) * 0.25;
+    const pal = rockPalette(this.rockThemeKey());
+    drawMovingGantry(ctx, p.x, p.y, p.w, pal, dir, pulse);
   }
 
   private drawBirdOutlined(ctx: CanvasRenderingContext2D, b: Bird) {
