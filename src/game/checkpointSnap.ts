@@ -1,6 +1,6 @@
 import type { Platform } from "./types";
 
-const SUPPORT_KINDS = new Set<Platform["kind"]>(["solid", "oneway", "moving", "conveyor"]);
+const SUPPORT_KINDS = new Set<Platform["kind"]>(["solid", "oneway", "moving", "conveyor", "blink", "crate"]);
 
 /** How far a flag base may sit from a deck and still snap onto it. */
 export const CHECKPOINT_SNAP_RANGE = 280;

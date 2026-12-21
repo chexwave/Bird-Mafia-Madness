@@ -43,6 +43,8 @@ export function stampForm(p: Platform, theme: Theme): Platform {
     vertical: "girder",
     hq: "panel",
     boss: "hex",
+    radio: "girder",
+    glare: "panel",
   };
   return { ...p, form: map[theme] ?? "slab" };
 }
@@ -1966,7 +1968,7 @@ function relocateEarlyChaos(L: LevelDef): LevelDef {
   return L;
 }
 
-function finalizeLevel(L: LevelDef): LevelDef {
+export function finalizeLevel(L: LevelDef): LevelDef {
   const op = L.operation ?? 1;
   const slot = (L.id - 1) % 10;
   L.platforms = snapCheckpointsToSurfaces(L.platforms);
@@ -2121,11 +2123,15 @@ function buildLevel(opIdx: number, slot: number): LevelDef {
   };
 }
 
+export function buildGeneratedLevel(opIdx: number, slot: number): LevelDef {
+  return finalizeLevel(buildLevel(opIdx, slot));
+}
+
 export const CAMPAIGN: LevelDef[] = (() => {
   const out: LevelDef[] = [];
   for (let op = 0; op < 10; op++) {
     for (let slot = 0; slot < 10; slot++) {
-      out.push(finalizeLevel(buildLevel(op, slot)));
+      out.push(buildGeneratedLevel(op, slot));
     }
   }
   return out;

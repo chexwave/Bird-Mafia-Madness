@@ -1,0 +1,247 @@
+{
+  "slot": 3,
+  "name": "Needle Gorge",
+  "subtitle": "Helpful pings land you in spike fields",
+  "w": 96,
+  "h": 34,
+  "theme": "radio",
+  "spawn": [
+    2,
+    30
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 30,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 10,
+      "y": 31.45,
+      "w": 6,
+      "h": 0.55,
+      "kind": "hazard",
+      "job": "spike"
+    },
+    {
+      "x": 16,
+      "y": 26,
+      "w": 3.2,
+      "h": 0.85,
+      "kind": "moving",
+      "form": "girder",
+      "vx": 34,
+      "range": 4,
+      "moveY": 30,
+      "rangeY": 4,
+      "phase": 0
+    },
+    {
+      "x": 24,
+      "y": 24,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 32,
+      "y": 31.45,
+      "w": 8,
+      "h": 0.55,
+      "kind": "hazard",
+      "job": "spike"
+    },
+    {
+      "x": 34,
+      "y": 26,
+      "w": 4,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "mesa",
+      "job": "crumble",
+      "crumble": 0.7
+    },
+    {
+      "x": 39,
+      "y": 24,
+      "w": 4,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "mesa",
+      "job": "crumble",
+      "crumble": 0.7
+    },
+    {
+      "x": 46,
+      "y": 22,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 56,
+      "y": 20,
+      "w": 3.2,
+      "h": 0.85,
+      "kind": "moving",
+      "form": "girder",
+      "vx": 0,
+      "moveY": 36,
+      "rangeY": 5,
+      "range": 0,
+      "phase": 0.3
+    },
+    {
+      "x": 62,
+      "y": 18,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 70,
+      "y": 31.45,
+      "w": 6,
+      "h": 0.55,
+      "kind": "hazard",
+      "job": "spike"
+    },
+    {
+      "x": 72,
+      "y": 16,
+      "w": 3.2,
+      "h": 14,
+      "kind": "updraft",
+      "job": "updraft",
+      "vy": -420
+    },
+    {
+      "x": 78,
+      "y": 20,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 88,
+      "y": 28,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 26,
+      "y": 22.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 48,
+      "y": 20.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 80,
+      "y": 18.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 92,
+      "y": 26,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 18,
+      "y": 20,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 40,
+      "y": 18,
+      "vx": -55,
+      "hp": 3
+    },
+    {
+      "x": 64,
+      "y": 12,
+      "vx": 60,
+      "hp": 4
+    },
+    {
+      "x": 84,
+      "y": 16,
+      "vx": -50,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 6,
+      "y": 28
+    },
+    {
+      "x": 26,
+      "y": 22
+    },
+    {
+      "x": 36,
+      "y": 22
+    },
+    {
+      "x": 64,
+      "y": 16
+    },
+    {
+      "x": 82,
+      "y": 18
+    }
+  ],
+  "ammo": [
+    {
+      "x": 4,
+      "y": 28,
+      "amount": 12
+    },
+    {
+      "x": 64,
+      "y": 16,
+      "amount": 14
+    }
+  ],
+  "seeds": [
+    {
+      "x": 48,
+      "y": 20,
+      "kind": "rapid"
+    }
+  ],
+  "chaos": {
+    "x": 66,
+    "y": 16,
+    "id": "lime"
+  }
+}

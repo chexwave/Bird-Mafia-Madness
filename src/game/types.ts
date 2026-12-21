@@ -14,7 +14,18 @@ export type Screen = "title" | "intro" | "character" | "levels" | "playing" | "p
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
-export type PlatformKind = "solid" | "oneway" | "moving" | "conveyor" | "spring" | "hazard" | "checkpoint" | "goal";
+export type PlatformKind =
+  | "solid"
+  | "oneway"
+  | "moving"
+  | "conveyor"
+  | "spring"
+  | "hazard"
+  | "checkpoint"
+  | "goal"
+  | "updraft"
+  | "blink"
+  | "crate";
 
 /** Visual silhouette — collision stays the AABB. */
 export type PlatformForm =
@@ -35,23 +46,57 @@ export type PlatformForm =
   | "mushroom"
   | "belt";
 
+export type PlatformJob =
+  | "crumble"
+  | "bridge"
+  | "bridge-go"
+  | "cheer"
+  | "seed"
+  | "shock"
+  | "don"
+  | "drop"
+  | "shoot"
+  | "extract"
+  | "moving"
+  | "blink"
+  | "crate"
+  | "perch"
+  | "span"
+  | "updraft";
+
 export type Platform = Rect & {
   kind: PlatformKind;
   form?: PlatformForm;
   vx?: number;
   vy?: number;
   range?: number;
+  rangeY?: number;
   originX?: number;
   originY?: number;
   phase?: number;
+  /** Vertical / diagonal lift speed analog to vx. */
+  moveY?: number;
   active?: boolean;
   id?: string;
   /** Seconds of standing before this floor drops. */
   crumble?: number;
   /** Shot bridge, shot cheer cage, crumbling dune, seed block, shock line, Don portal. */
-  job?: "crumble" | "bridge" | "bridge-go" | "cheer" | "seed" | "shock" | "don" | "drop" | "shoot" | "extract" | "moving";
+  job?: PlatformJob;
   timer?: number;
   gone?: boolean;
+  /** Shared id so a perch switch can extend a span. */
+  link?: string;
+  /** Timed shock / laser pulse instead of a constant hazard. */
+  pulse?: boolean;
+  /** Pickup revealed when a crate breaks. */
+  loot?: "ammo" | "coin";
+  /** Seconds the blink ledge stays solid. */
+  onTime?: number;
+  /** Seconds the blink ledge stays gone. */
+  offTime?: number;
+  /** Runtime rider carry — not authored. */
+  vxCarry?: number;
+  vyCarry?: number;
 };
 
 export type Coin = Rect & { collected: boolean; bob: number };
@@ -142,8 +187,21 @@ export type BossState = {
   attackCd: number;
 };
 
+export type LevelTheme =
+  | "dunes"
+  | "bridges"
+  | "spikes"
+  | "storm"
+  | "vertical"
+  | "hq"
+  | "boss"
+  | "radio"
+  | "glare";
+
 export type LevelDef = {
   id: number;
+  /** Season-scoped key, e.g. s1-o02-l03. Numeric id stays the Season 1 alias. */
+  key?: string;
   name: string;
   subtitle: string;
   width: number;
@@ -162,7 +220,7 @@ export type LevelDef = {
   horde?: boolean;
   /** Van part recovered when the horde door opens. Null on Operation 1 and 10. */
   cagePart?: string | null;
-  theme?: "dunes" | "bridges" | "spikes" | "storm" | "vertical" | "hq" | "boss";
+  theme?: LevelTheme;
   radio?: string;
   operation?: number;
   bossName?: string;
@@ -171,6 +229,8 @@ export type LevelDef = {
   /** This level's chaos seed — color + world spawn. */
   chaosId?: ChaosId;
   chaosGem?: { x: number; y: number; w: number; h: number; id: ChaosId };
+  bgFar?: string;
+  bgMid?: string;
 };
 
 export type HudState = {
@@ -216,6 +276,7 @@ export type InputState = {
   left: boolean;
   right: boolean;
   up: boolean;
+  down: boolean;
   jump: boolean;
   jumpPressed: boolean;
   fire: boolean;

@@ -13,7 +13,9 @@ export type RockThemeKey =
   | "hq"
   | "boss"
   | "cave"
-  | "hardpan";
+  | "hardpan"
+  | "radio"
+  | "glare";
 
 export type RockPalette = {
   crust0: string;
@@ -287,6 +289,60 @@ const ROCK: Record<RockThemeKey, RockPalette> = {
     hazard: "#ffcc66",
     underglow: "#ff9f43",
   },
+  radio: {
+    crust0: "#ffd0ea",
+    crust1: "#e070b0",
+    crust2: "#a03878",
+    crustSeam: "#601848",
+    body0: "#8a2858",
+    body1: "#5a1840",
+    body2: "#301028",
+    body3: "#140814",
+    facetHi: "rgba(255,160,210,0.16)",
+    facetLo: "rgba(16,4,16,0.32)",
+    strata: "rgba(255,140,200,0.14)",
+    strataDark: "rgba(16,4,16,0.16)",
+    crack: "rgba(12,2,12,0.72)",
+    energy: "#ff4ad2",
+    rim: "#ffe0f4",
+    lip: "rgba(12,2,12,0.55)",
+    scrub: "#201018",
+    leftLit: "rgba(255,170,220,0.14)",
+    rightShade: "rgba(12,2,12,0.34)",
+    steel0: "#6a4860",
+    steel1: "#3a2438",
+    steel2: "#181018",
+    steelHi: "#ffe8f8",
+    hazard: "#ff4ad2",
+    underglow: "#ff2bd6",
+  },
+  glare: {
+    crust0: "#fff4c0",
+    crust1: "#f0d060",
+    crust2: "#d0a020",
+    crustSeam: "#806010",
+    body0: "#3aa8c8",
+    body1: "#207090",
+    body2: "#104058",
+    body3: "#081828",
+    facetHi: "rgba(180,250,255,0.18)",
+    facetLo: "rgba(4,12,24,0.32)",
+    strata: "rgba(160,240,255,0.14)",
+    strataDark: "rgba(4,16,28,0.16)",
+    crack: "rgba(4,10,18,0.7)",
+    energy: "#ffe066",
+    rim: "#fff8d8",
+    lip: "rgba(4,10,20,0.55)",
+    scrub: "#102030",
+    leftLit: "rgba(255,240,160,0.16)",
+    rightShade: "rgba(4,10,20,0.34)",
+    steel0: "#4a7890",
+    steel1: "#244858",
+    steel2: "#101820",
+    steelHi: "#f8ffff",
+    hazard: "#ffe066",
+    underglow: "#00f0ff",
+  },
 };
 
 export function resolveRockTheme(
@@ -296,6 +352,8 @@ export function resolveRockTheme(
 ): RockThemeKey {
   if (operation === 1 && levelId === 2) return "cave";
   if (operation === 1 && levelId === 8) return "hardpan";
+  if (operation === 2) return "radio";
+  if (operation === 3) return "glare";
   if (theme && theme in ROCK) return theme as RockThemeKey;
   return "dunes";
 }
@@ -592,97 +650,7 @@ export function drawVerticalMesa(
   }
 }
 
-function drawSteelPylon(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  top: number,
-  bottom: number,
-  pal: RockPalette,
-  anchored: boolean,
-) {
-  const pw = 32;
-  const x = cx - pw * 0.5;
-  const h = Math.max(18, bottom - top);
-  const body = ctx.createLinearGradient(x, top, x + pw, top);
-  body.addColorStop(0, pal.steelHi);
-  body.addColorStop(0.18, pal.steel0);
-  body.addColorStop(0.55, pal.steel1);
-  body.addColorStop(1, pal.steel2);
-  ctx.fillStyle = body;
-  ctx.fillRect(x, top, pw, h);
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  ctx.fillRect(x + 2, top, 4, h);
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.fillRect(x + pw - 6, top, 5, h);
-  // Neon core
-  ctx.fillStyle = pal.underglow;
-  ctx.globalAlpha = 0.9;
-  ctx.fillRect(cx - 2, top + 6, 4, h - 14);
-  ctx.globalAlpha = 0.28;
-  ctx.fillRect(cx - 5, top + 6, 10, h - 14);
-  ctx.globalAlpha = 1;
-  // Panel seams
-  ctx.strokeStyle = "rgba(0,0,0,0.45)";
-  ctx.lineWidth = 1.5;
-  for (let yy = top + 16; yy < top + h - 12; yy += 18) {
-    ctx.beginPath();
-    ctx.moveTo(x + 3, yy);
-    ctx.lineTo(x + pw - 3, yy);
-    ctx.stroke();
-  }
-  // Anchor foot only when the pylon actually lands on solid ground.
-  if (anchored) {
-    ctx.fillStyle = pal.steel1;
-    ctx.fillRect(x - 8, bottom - 10, pw + 16, 10);
-    ctx.fillStyle = pal.steel0;
-    ctx.fillRect(x - 6, bottom - 10, pw + 12, 4);
-    ctx.fillStyle = pal.underglow;
-    ctx.globalAlpha = 0.55;
-    ctx.fillRect(x - 4, bottom - 4, pw + 8, 2);
-    ctx.globalAlpha = 1;
-  }
-}
-
 type SolidRect = { x: number; y: number; w: number; h: number; kind: string; gone?: boolean };
-
-/** Nearest solid top directly under a pylon, or null over an open pit. */
-function solidTopUnder(px: number, deckBot: number, solids: SolidRect[]): number | null {
-  let best: number | null = null;
-  for (const p of solids) {
-    if (p.gone) continue;
-    if (p.kind !== "solid") continue;
-    if (px < p.x || px > p.x + p.w) continue;
-    if (p.y < deckBot + 2) continue;
-    if (best == null || p.y < best) best = p.y;
-  }
-  return best;
-}
-
-function drawBrace(
-  ctx: CanvasRenderingContext2D,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  pal: RockPalette,
-) {
-  ctx.save();
-  ctx.strokeStyle = pal.steel0;
-  ctx.lineWidth = 7;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.lineTo(x1, y1);
-  ctx.stroke();
-  ctx.strokeStyle = pal.steelHi;
-  ctx.globalAlpha = 0.35;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x0, y0 - 1);
-  ctx.lineTo(x1, y1 - 1);
-  ctx.stroke();
-  ctx.restore();
-}
 
 function drawHazardChevrons(
   ctx: CanvasRenderingContext2D,
@@ -721,7 +689,53 @@ export type GantryDrawOpts = {
   solids: SolidRect[];
 };
 
-/** Chunky 36px industrial one-way gantry with pylons, braces, hazard chevrons. */
+/** Compact under-truss depth for stacked catwalks — never a full-height pylon. */
+const CATWALK_TRUSS = 22;
+
+function drawCatwalkTruss(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  deckBot: number,
+  w: number,
+  pal: RockPalette,
+) {
+  const depth = CATWALK_TRUSS;
+  const left = x + 8;
+  const right = x + w - 8;
+  ctx.save();
+  ctx.strokeStyle = pal.steel1;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(left, deckBot);
+  ctx.lineTo(left, deckBot + depth);
+  ctx.lineTo(right, deckBot + depth);
+  ctx.lineTo(right, deckBot);
+  ctx.stroke();
+  ctx.strokeStyle = pal.steel0;
+  ctx.lineWidth = 2;
+  const bays = Math.max(2, Math.round(w / 36));
+  for (let i = 0; i < bays; i++) {
+    const x0 = left + ((right - left) * i) / bays;
+    const x1 = left + ((right - left) * (i + 1)) / bays;
+    ctx.beginPath();
+    ctx.moveTo(x0, deckBot + 1);
+    ctx.lineTo(x1, deckBot + depth);
+    ctx.moveTo(x1, deckBot + 1);
+    ctx.lineTo(x0, deckBot + depth);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = pal.steelHi;
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(left, deckBot + depth);
+  ctx.lineTo(right, deckBot + depth);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Sleek one-way catwalk: deck plus a short under-truss, no sky-slicing pylons. */
 export function drawOnewayGantry(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -732,22 +746,9 @@ export function drawOnewayGantry(
   const { pal } = opts;
   const deckH = 36;
   const deckBot = y + deckH;
-  const pylons = w < 150 ? [x + w * 0.5] : [x + w * 0.28, x + w * 0.72];
-  const viewBottom = opts.camY + opts.viewH;
 
   ctx.save();
-  for (const px of pylons) {
-    const land = solidTopUnder(px, deckBot, opts.solids);
-    const anchored = land != null;
-    // Pit pylons run past the bottom of the visible playfield. Grounded pylons
-    // stop on the solid top and keep the anchor foot.
-    const pylonBot = anchored
-      ? Math.max(deckBot + 28, land + 8)
-      : Math.max(deckBot + 28, viewBottom + 64);
-    drawSteelPylon(ctx, px, deckBot - 2, pylonBot, pal, anchored);
-    drawBrace(ctx, px - 10, deckBot + 28, x + 10, deckBot, pal);
-    drawBrace(ctx, px + 10, deckBot + 28, x + w - 10, deckBot, pal);
-  }
+  drawCatwalkTruss(ctx, x, deckBot, w, pal);
 
   // Deck body
   const steel = ctx.createLinearGradient(x, y, x, y + deckH);
@@ -837,6 +838,48 @@ export function drawCrumbleMesa(
     }
     ctx.restore();
   }
+}
+
+export type LiftGuide = {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+};
+
+/** Thin travel-limited guide cable for vertical / diagonal lifts. */
+export function drawLiftGuideRail(
+  ctx: CanvasRenderingContext2D,
+  guide: LiftGuide,
+  pal: RockPalette,
+) {
+  ctx.save();
+  ctx.strokeStyle = pal.steel2;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(guide.x0, guide.y0);
+  ctx.lineTo(guide.x1, guide.y1);
+  ctx.stroke();
+  ctx.strokeStyle = pal.steelHi;
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(guide.x0, guide.y0);
+  ctx.lineTo(guide.x1, guide.y1);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  for (const [cx, cy] of [
+    [guide.x0, guide.y0],
+    [guide.x1, guide.y1],
+  ] as const) {
+    ctx.fillStyle = pal.steel1;
+    ctx.fillRect(cx - 5, cy - 3, 10, 6);
+    ctx.strokeStyle = pal.steelHi;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 5, cy - 3, 10, 6);
+  }
+  ctx.restore();
 }
 
 /** Moving industrial rail — chunky steel deck with neon lip and thruster glow. */
@@ -994,4 +1037,115 @@ export function mesaVisualHeight(
   if (grounded) visH = Math.max(visH, floorY + 22 - y);
   if (h >= 180) visH = Math.max(visH, h + 8);
   return visH;
+}
+
+export function drawBlinkLedge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  pal: RockPalette,
+  solid: boolean,
+  telegraph: boolean,
+  time: number,
+) {
+  ctx.save();
+  const flash = telegraph ? 0.45 + Math.sin(time * 22) * 0.45 : 1;
+  ctx.globalAlpha = solid ? (telegraph ? 0.55 + flash * 0.35 : 1) : 0.18;
+  const steel = ctx.createLinearGradient(x, y, x, y + 28);
+  steel.addColorStop(0, pal.steel0);
+  steel.addColorStop(1, pal.steel2);
+  ctx.fillStyle = steel;
+  ctx.fillRect(x, y, w, 28);
+  ctx.strokeStyle = telegraph ? "#ffe066" : pal.underglow;
+  ctx.lineWidth = telegraph ? 3 : 2;
+  ctx.shadowColor = telegraph ? "#ffe066" : pal.underglow;
+  ctx.shadowBlur = telegraph ? 16 : 8;
+  ctx.strokeRect(x, y, w, 28);
+  ctx.fillStyle = pal.steelHi;
+  ctx.fillRect(x, y, w, 4);
+  ctx.restore();
+}
+
+export function drawUpdraftColumn(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  time: number,
+  neon: string,
+) {
+  ctx.save();
+  const g = ctx.createLinearGradient(x, y + h, x, y);
+  g.addColorStop(0, "rgba(0,240,255,0.04)");
+  g.addColorStop(0.5, "rgba(126,249,255,0.16)");
+  g.addColorStop(1, "rgba(255,255,255,0.08)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = neon;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+  ctx.globalAlpha = 0.85;
+  for (let i = 0; i < 10; i++) {
+    const px = x + 8 + ((i * 37) % Math.max(12, w - 16));
+    const py = y + h - ((time * 90 + i * 46) % h);
+    ctx.fillStyle = i % 2 ? "#ffffff" : neon;
+    ctx.beginPath();
+    ctx.moveTo(px, py + 10);
+    ctx.lineTo(px + 4, py);
+    ctx.lineTo(px + 8, py + 10);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawCrateCover(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pal: RockPalette,
+) {
+  ctx.save();
+  ctx.fillStyle = pal.steel1;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = pal.hazard;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.strokeStyle = pal.steelHi;
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + 6);
+  ctx.lineTo(x + w - 6, y + h - 6);
+  ctx.moveTo(x + w - 6, y + 6);
+  ctx.lineTo(x + 6, y + h - 6);
+  ctx.stroke();
+  ctx.fillStyle = pal.steelHi;
+  ctx.fillRect(x, y, w, 4);
+  ctx.restore();
+}
+
+export function drawPerchSwitch(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  active: boolean,
+) {
+  ctx.save();
+  ctx.fillStyle = active ? "#143820" : "#071820";
+  ctx.strokeStyle = active ? "#39ff9a" : "#00f0ff";
+  ctx.lineWidth = 2;
+  ctx.shadowColor = ctx.strokeStyle;
+  ctx.shadowBlur = 12;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(active ? "LIVE" : "SHOOT", x + w * 0.5, y + h * 0.68);
+  ctx.restore();
 }

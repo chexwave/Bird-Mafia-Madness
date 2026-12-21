@@ -1491,7 +1491,7 @@ function PauseKit({
 
 /* ─── Mobile control deck ─────────────────────────────────────────── */
 
-type Axis = "left" | "right" | "jump" | "fire" | "shield";
+type Axis = "left" | "right" | "jump" | "fire" | "shield" | "down";
 
 const WEAPON_RAIL: WeaponId[] = [
   "homing",
@@ -1651,9 +1651,10 @@ function MobileControls({
 
 function MovePlate() {
   const plateRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x0: number; slide: boolean } | null>(null);
+  const drag = useRef<{ id: number; x0: number; y0: number; slide: boolean } | null>(null);
   const [knob, setKnob] = useState(50);
   const [home, setHome] = useState(true);
+  const [dropping, setDropping] = useState(false);
 
   const ratio = (clientX: number) => {
     const el = plateRef.current;
@@ -1672,9 +1673,11 @@ function MovePlate() {
     if (!d || d.id !== pointerId) return;
     input.holdTouch("left", pointerId, false);
     input.holdTouch("right", pointerId, false);
+    input.holdTouch("down", pointerId, false);
     drag.current = null;
     setHome(true);
     setKnob(50);
+    setDropping(false);
   };
 
   return (
@@ -1692,7 +1695,7 @@ function MovePlate() {
           /* synthetic pointer */
         }
         const t = ratio(e.clientX);
-        drag.current = { id: e.pointerId, x0: e.clientX, slide: false };
+        drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, slide: false };
         setHome(false);
         setKnob(Math.max(18, Math.min(82, t * 100)));
         applyZone(e.pointerId, t);
@@ -1700,6 +1703,9 @@ function MovePlate() {
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d || d.id !== e.pointerId) return;
+        const drop = e.clientY - d.y0 > 22;
+        input.holdTouch("down", e.pointerId, drop);
+        setDropping(drop);
         if (!d.slide && Math.abs(e.clientX - d.x0) > 12) d.slide = true;
         if (!d.slide) return;
         const t = ratio(e.clientX);
@@ -1719,6 +1725,9 @@ function MovePlate() {
       </span>
       <span className="move-chev move-chev-r" aria-hidden>
         ▶
+      </span>
+      <span className={`move-drop${dropping ? " is-on" : ""}`} aria-hidden>
+        DROP
       </span>
     </div>
   );
