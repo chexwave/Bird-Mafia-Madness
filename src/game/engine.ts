@@ -38,6 +38,7 @@ import {
   drawConveyorDeck,
   drawCrateCover,
   drawCrumbleMesa,
+  drawLiftGuideRail,
   drawMovingGantry,
   drawOnewayGantry,
   drawPerchSwitch,
@@ -4721,6 +4722,23 @@ export class GameEngine {
         : Math.sign(p.vx ?? 1) || 1;
     const pulse = 0.6 + Math.sin(this.time * 5 + p.x * 0.02) * 0.25;
     const pal = rockPalette(this.rockThemeKey());
+    const vertical = !!(p.moveY || p.rangeY);
+    if (vertical && p.originY != null) {
+      const rangeY = p.rangeY ?? p.range ?? 0;
+      const rangeX = p.vx ? (p.range ?? 0) : 0;
+      const ox = p.originX ?? p.x;
+      const oy = p.originY;
+      drawLiftGuideRail(
+        ctx,
+        {
+          x0: ox + p.w * 0.5 - rangeX,
+          y0: oy - rangeY,
+          x1: ox + p.w * 0.5 + rangeX,
+          y1: oy + rangeY + 34,
+        },
+        pal,
+      );
+    }
     drawMovingGantry(ctx, p.x, p.y, p.w, pal, dir, pulse);
   }
 

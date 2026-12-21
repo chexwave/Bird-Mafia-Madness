@@ -430,14 +430,20 @@
 .move-drop {
   position: absolute;
   left: 50%;
-  bottom: 0.18rem;
+  top: -0.92rem;
   transform: translateX(-50%);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #041018;
-  opacity: 0.72;
+  color: #e8ffff;
+  background: rgba(10, 6, 20, 0.88);
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  border-radius: 999px;
+  padding: 0.08rem 0.42rem;
+  line-height: 1.2;
+  opacity: 0.92;
   pointer-events: none;
+  white-space: nowrap;
 }
 .move-drop.is-on {
   opacity: 1;
