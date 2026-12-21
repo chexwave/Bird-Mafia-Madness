@@ -26,7 +26,7 @@ const GAME_CODES = new Set([
   "Enter",
 ]);
 
-type TouchAxis = "left" | "right" | "up" | "jump" | "fire" | "shield";
+type TouchAxis = "left" | "right" | "up" | "down" | "jump" | "fire" | "shield";
 
 export class InputManager {
   private keys = new Set<string>();
@@ -101,6 +101,7 @@ export class InputManager {
         left: false,
         right: false,
         up: false,
+        down: false,
         jump: false,
         jumpPressed: false,
         fire: false,
@@ -118,6 +119,7 @@ export class InputManager {
     const left = k.has("ArrowLeft") || k.has("KeyA") || !!t.left;
     const right = k.has("ArrowRight") || k.has("KeyD") || !!t.right;
     const up = k.has("ArrowUp") || k.has("KeyW") || !!t.up;
+    const down = k.has("ArrowDown") || k.has("KeyS") || !!t.down;
     const jumpHeld =
       k.has("Space") || k.has("KeyW") || k.has("ArrowUp") || k.has("KeyK") || !!t.jump;
     const fireHeld = k.has("KeyJ") || k.has("KeyZ") || k.has("KeyX") || !!t.fire;
@@ -155,6 +157,7 @@ export class InputManager {
       left,
       right,
       up,
+      down,
       jump: jumpHeld,
       jumpPressed,
       fire: fireHeld,

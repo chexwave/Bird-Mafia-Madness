@@ -34,10 +34,15 @@ import { cageCheer, cagePartBeat, chaosBeat, collectBeat, formatRadio, neonBeat 
 import { HEX_CARD } from "./deployCards";
 import { ParticleSystem } from "./particles";
 import {
+  drawBlinkLedge,
   drawConveyorDeck,
+  drawCrateCover,
   drawCrumbleMesa,
+  drawLiftGuideRail,
   drawMovingGantry,
   drawOnewayGantry,
+  drawPerchSwitch,
+  drawUpdraftColumn,
   drawVerticalMesa,
   mesaVisualHeight,
   resolveRockTheme,
@@ -269,6 +274,10 @@ export class GameEngine {
   private invuln = 0;
   private hurtFlash = 0;
   private platformRideVx = 0;
+  private platformRideVy = 0;
+  private dropLock = 0;
+  private downHeld = false;
+  private ridingId: number | null = null;
 
   /** Phase 3 juice */
   private chromPulse = 0;
@@ -564,6 +573,19 @@ export class GameEngine {
         /* plate optional */
       }
     }
+    for (const op of [2, 3]) {
+      const tag = String(op).padStart(2, "0");
+      try {
+        this.imgs[`biome${tag}Far`] = await loadImage(`/sprites/biomes/op${tag}/far.jpg`);
+      } catch {
+        try {
+          this.imgs[`biome${tag}Far`] = await loadImage("/sprites/bg/op1-far.jpg");
+        } catch {
+          /* procedural fallback */
+        }
+      }
+      /* mid plates are optional and not shipped yet — skip the request so preview stays clean */
+    }
     this.ready = true;
   }
 
@@ -644,6 +666,7 @@ export class GameEngine {
     this.health = this.maxHealth;
     this.stamina = this.maxStamina;
     this.ammo = Math.max(this.ammo, 12);
+    this.restoreTransientPlatforms();
     this.applySpawnPose();
     this.lasers = [];
     this.hazard = null;
@@ -657,7 +680,12 @@ export class GameEngine {
 
   private resetLevel(full: boolean) {
     const L = this.level;
-    this.platforms = L.platforms.map((p) => ({ ...p }));
+    this.platforms = L.platforms.map((p) => ({
+      ...p,
+      gone: p.job === "span" ? true : p.gone,
+      active: p.job === "span" ? false : p.active,
+      timer: 0,
+    }));
     this.coins = L.coins.map((c, i) => ({ ...c, collected: false, bob: i * 0.4 }));
     this.birds = L.birds.map((b) => ({
       ...b,
@@ -899,13 +927,9 @@ export class GameEngine {
     if (this.beamActive > 0) this.beamActive -= dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 8);
 
-    for (const p of this.platforms) {
-      if (p.kind === "moving" && p.originX != null && p.range != null && p.vx != null) {
-        p.phase = (p.phase ?? 0) + dt;
-        const ox = p.originX;
-        p.x = ox + Math.sin(p.phase * (p.vx / 40)) * p.range;
-      }
-    }
+    this.tickMovingAndBlink(dt);
+    if (this.dropLock > 0) this.dropLock = Math.max(0, this.dropLock - dt);
+    this.downHeld = !!inp.down;
 
     const accel = this.grounded ? 2200 : 1400 * this.passives.airMul;
     const maxSpeed = (this.character === "grok" ? 280 : 300) * (1 + (this.passives.airMul - 1) * 0.4);
@@ -1021,14 +1045,19 @@ export class GameEngine {
       }
     }
 
+    this.applyUpdrafts(dt);
+
     this.px += (this.pvx + this.platformRideVx) * dt;
+    this.py += this.platformRideVy;
     this.platformRideVx = 0;
+    this.platformRideVy = 0;
     this.resolveX();
 
     this.py += this.pvy * dt;
     this.wasGrounded = this.grounded;
     this.grounded = false;
     this.resolveY();
+    this.tryDropThrough();
     this.updateSetpieces(dt);
 
     // Keep player on-screen / in world (special jumps can't leave map)
@@ -1166,7 +1195,16 @@ export class GameEngine {
     let best: Platform | null = null;
     let bestScore = Infinity;
     for (const p of this.platforms) {
-      if (p.kind !== "solid" && p.kind !== "oneway" && p.kind !== "moving" && p.kind !== "conveyor") continue;
+      if (
+        p.kind !== "solid" &&
+        p.kind !== "oneway" &&
+        p.kind !== "moving" &&
+        p.kind !== "conveyor" &&
+        p.kind !== "blink" &&
+        p.kind !== "crate"
+      )
+        continue;
+      if (p.gone || (p.job === "span" && !p.active)) continue;
       if (p.w < 36) continue;
       const contains = worldX >= p.x && worldX <= p.x + p.w;
       const dx = contains ? 0 : worldX < p.x ? p.x - worldX : worldX - (p.x + p.w);
@@ -1190,6 +1228,152 @@ export class GameEngine {
     return { x, y: best.y - PLAYER_H - 2 };
   }
 
+  private restoreTransientPlatforms() {
+    const src = this.level.platforms;
+    this.platforms = src.map((p, i) => {
+      const cur = this.platforms[i];
+      const next: Platform = {
+        ...p,
+        gone: p.job === "span" ? !cur?.active : false,
+        active: p.kind === "checkpoint" ? !!cur?.active : p.job === "span" ? !!cur?.active : p.active,
+        timer: 0,
+      };
+      if (p.job === "span" && cur?.active) {
+        next.gone = false;
+        next.active = true;
+      }
+      return next;
+    });
+  }
+
+  private platformSolidNow(p: Platform) {
+    if (p.gone) return false;
+    if (p.job === "span" && !p.active) return false;
+    if (p.kind === "blink" && !this.blinkSolid(p)) return false;
+    return true;
+  }
+
+  private blinkCycle(p: Platform) {
+    const on = p.onTime ?? 1.7;
+    const off = p.offTime ?? 1.15;
+    const cycle = on + off;
+    return { on, off, cycle, t: (this.time + (p.phase ?? 0)) % cycle };
+  }
+
+  private blinkSolid(p: Platform) {
+    const { on, t } = this.blinkCycle(p);
+    return t < on;
+  }
+
+  private blinkTelegraph(p: Platform) {
+    const { on, t } = this.blinkCycle(p);
+    return t >= on - 0.45 && t < on;
+  }
+
+  private shockLive(p: Platform) {
+    const cycle = 2.4;
+    const t = (this.time + (p.phase ?? 0)) % cycle;
+    return t >= 1.75;
+  }
+
+  private shockCharging(p: Platform) {
+    const cycle = 2.4;
+    const t = (this.time + (p.phase ?? 0)) % cycle;
+    return t >= 1.05 && t < 1.75;
+  }
+
+  private tickMovingAndBlink(dt: number) {
+    for (const p of this.platforms) {
+      if (p.kind !== "moving") continue;
+      const prevX = p.x;
+      const prevY = p.y;
+      p.phase = (p.phase ?? 0) + dt;
+      const horiz = p.originX != null && p.range != null && p.vx != null && p.vx !== 0;
+      const vert =
+        p.originY != null &&
+        (p.moveY != null || p.rangeY != null) &&
+        (p.rangeY != null || p.range != null);
+      if (horiz) {
+        p.x = p.originX! + Math.sin(p.phase * ((p.vx ?? 40) / 40)) * (p.range ?? 0);
+      }
+      if (vert && (p.moveY || p.rangeY)) {
+        const speed = p.moveY ?? p.vy ?? 36;
+        const rangeY = p.rangeY ?? p.range ?? 0;
+        p.y = (p.originY ?? p.y) + Math.sin(p.phase * (speed / 40)) * rangeY;
+      }
+      p.vxCarry = dt > 0 ? (p.x - prevX) / dt : 0;
+      p.vyCarry = p.y - prevY;
+    }
+  }
+
+  private applyUpdrafts(dt: number) {
+    const box = this.playerBox();
+    for (const p of this.platforms) {
+      if (p.kind !== "updraft" && p.job !== "updraft") continue;
+      if (!aabb(box, p)) continue;
+      const lift = p.vy ?? -420;
+      this.pvy += lift * dt * 2.4;
+      this.pvy = Math.max(this.pvy, lift);
+      this.grounded = false;
+      if (Math.random() < 0.55) {
+        this.fx.collect(
+          p.x + p.w * (0.2 + Math.random() * 0.6),
+          p.y + p.h * Math.random(),
+          "#7ef9ff",
+        );
+      }
+    }
+  }
+
+  private tryDropThrough() {
+    if (!this.downHeld || !this.grounded) return;
+    const box = this.playerBox();
+    const feet = box.y + box.h;
+    for (const p of this.platforms) {
+      if (p.gone) continue;
+      if (p.kind !== "oneway" && p.kind !== "blink") continue;
+      if (box.x + box.w <= p.x + 1 || box.x >= p.x + p.w - 1) continue;
+      if (Math.abs(feet - p.y) > 10) continue;
+      this.dropLock = 0.28;
+      this.grounded = false;
+      this.pvy = 160;
+      this.py += 8;
+      return;
+    }
+  }
+
+  private triggerPerch(p: Platform) {
+    p.active = true;
+    const link = p.link;
+    for (const span of this.platforms) {
+      if (span.job !== "span") continue;
+      if (link && span.link !== link) continue;
+      span.active = true;
+      span.gone = false;
+    }
+    gameAudio.play("goal", { volume: 0.5, rate: 1.15 });
+    this.radio = "GROK-9 · Relay bridge extended.";
+  }
+
+  private breakCrate(p: Platform) {
+    if (p.gone) return;
+    p.gone = true;
+    if (p.loot === "ammo") {
+      this.ammoPickups.push({
+        x: p.x + 4,
+        y: p.y - 8,
+        w: 28,
+        h: 28,
+        amount: 12,
+        collected: false,
+      });
+    } else if (p.loot === "coin") {
+      this.coins.push({ x: p.x + 8, y: p.y - 6, w: 22, h: 22, collected: false, bob: 0 });
+    }
+    gameAudio.play("hit", { volume: 0.55, rate: 0.85 });
+    this.fx.birdDeath(p.x + p.w * 0.5, p.y + p.h * 0.4);
+  }
+
   private applySpawnPose() {
     const pose = this.safeStandPose(this.spawnX + PLAYER_W * 0.5, this.spawnY + PLAYER_H);
     this.px = pose.x;
@@ -1208,10 +1392,11 @@ export class GameEngine {
   private resolveX() {
     const box = this.playerBox();
     for (const p of this.platforms) {
+      if (!this.platformSolidNow(p) && p.kind !== "crate") continue;
       if (p.gone) continue;
-      if (p.job === "shoot") continue;
-      if (p.kind === "hazard" || p.kind === "checkpoint" || p.kind === "goal") continue;
-      if (p.kind === "oneway" || p.kind === "spring" || p.kind === "conveyor") continue;
+      if (p.job === "shoot" || p.job === "perch") continue;
+      if (p.kind === "hazard" || p.kind === "checkpoint" || p.kind === "goal" || p.kind === "updraft") continue;
+      if (p.kind === "oneway" || p.kind === "spring" || p.kind === "conveyor" || p.kind === "blink") continue;
       if (p.h >= 180) continue; // sealed floor is a walk plane, not a wall
       if (!aabb(box, p)) continue;
       if (this.pvx > 0) {
@@ -1230,19 +1415,32 @@ export class GameEngine {
     const box = this.playerBox();
     for (const p of this.platforms) {
       if (p.gone) continue;
-      if (p.job === "shoot") continue;
-      if (p.kind === "checkpoint" || p.kind === "goal") continue;
+      if (p.job === "shoot" || p.job === "perch") continue;
+      if (p.kind === "checkpoint" || p.kind === "goal" || p.kind === "updraft") continue;
+      if (p.kind === "blink" && !this.blinkSolid(p)) continue;
+      if (p.job === "span" && !p.active) continue;
 
       if (p.kind === "hazard") {
-        if (aabb(box, p) && !this.shielding) {
+        const live = p.job === "shock" && p.pulse ? this.shockLive(p) : true;
+        if (live && aabb(box, p) && !this.shielding) {
           if (this.invuln <= 0) this.fx.hazard(box.x + box.w * 0.5, box.y + box.h * 0.6);
           this.hurt(25, -Math.sign(this.facing || 1) * 180);
         }
         continue;
       }
 
-      if (p.kind === "oneway" || p.kind === "spring" || p.kind === "moving" || p.kind === "solid" || p.kind === "conveyor") {
-        const solid = p.kind === "solid" || p.kind === "moving" || p.kind === "conveyor";
+      if (
+        p.kind === "oneway" ||
+        p.kind === "spring" ||
+        p.kind === "moving" ||
+        p.kind === "solid" ||
+        p.kind === "conveyor" ||
+        p.kind === "blink" ||
+        p.kind === "crate"
+      ) {
+        const solid =
+          p.kind === "solid" || p.kind === "moving" || p.kind === "conveyor" || p.kind === "crate";
+        if ((p.kind === "oneway" || p.kind === "blink") && this.dropLock > 0) continue;
 
         // Horizontal overlap required (with a tiny margin)
         if (box.x + box.w <= p.x + 1 || box.x >= p.x + p.w - 1) continue;
@@ -1292,16 +1490,20 @@ export class GameEngine {
             gameAudio.play("spring", { volume: 0.85, rate: 0.92 });
             this.fx.spring(this.px + PLAYER_W * 0.5, p.y);
           }
-          if (p.kind === "moving" && p.originX != null && p.range != null && p.vx != null) {
-            const phase = p.phase ?? 0;
-            this.platformRideVx = Math.cos(phase * (p.vx / 40)) * p.range * (p.vx / 40);
+          if (p.kind === "moving") {
+            this.platformRideVx = p.vxCarry ?? 0;
+            this.platformRideVy = p.vyCarry ?? 0;
+            this.ridingId = this.platforms.indexOf(p);
           }
           if (p.kind === "conveyor") {
             this.platformRideVx = p.vx ?? 80;
           }
           if (p.job === "crumble") {
             p.timer = (p.timer ?? 0) + FIXED_DT;
-            if (p.timer > (p.crumble ?? 0.5)) p.gone = true;
+            if (p.timer > (p.crumble ?? 0.5)) {
+              p.gone = true;
+              p.timer = 0;
+            }
           }
         } else if (solid && aabb(box, p) && this.pvy < 0 && box.y >= p.y + p.h - 16) {
           this.py = p.y + p.h - HIT_OY;
@@ -1701,13 +1903,25 @@ export class GameEngine {
           if (!l.nova && !l.pierce) l.life = 0;
         }
         for (const p of this.platforms) {
-          if (p.gone || (p.job !== "bridge" && p.job !== "cheer" && p.job !== "shoot")) continue;
+          if (p.gone) continue;
+          const shootable =
+            p.job === "bridge" ||
+            p.job === "cheer" ||
+            p.job === "shoot" ||
+            p.job === "perch" ||
+            p.job === "crate" ||
+            p.kind === "crate";
+          if (!shootable) continue;
           const hit = p.job === "bridge" ? this.bridgeHinge(p) : p;
           if (!aabb(l, hit)) continue;
           if (!l.nova && !l.pierce) l.life = 0;
           if (p.job === "shoot") {
             const bridge = this.platforms.find((b) => b.job === "bridge");
             if (bridge) this.breakProp(bridge);
+          } else if (p.job === "perch") {
+            this.triggerPerch(p);
+          } else if (p.job === "crate" || p.kind === "crate") {
+            this.breakCrate(p);
           } else {
             this.breakProp(p);
           }
@@ -1754,6 +1968,13 @@ export class GameEngine {
     }
     for (const p of this.platforms) {
       if (p.kind === "spring" && (p.timer ?? 0) > 0) p.timer = Math.max(0, (p.timer ?? 0) - dt);
+      if (p.job === "crumble" && p.gone) {
+        p.timer = (p.timer ?? 0) + dt;
+        if ((p.timer ?? 0) >= 2.5) {
+          p.gone = false;
+          p.timer = 0;
+        }
+      }
       if (p.job !== "bridge-go" || p.gone) continue;
       p.timer = (p.timer ?? 0) + dt;
       if ((p.timer ?? 0) > 1.35) p.gone = true;
@@ -2227,6 +2448,10 @@ export class GameEngine {
     ctx.translate(-cx + shx, -cy + shy);
 
     this.drawCanyonDecor(ctx);
+    const biomeTag = this.level?.operation === 2 || this.level?.operation === 3
+      ? String(this.level.operation).padStart(2, "0")
+      : "";
+    if (!biomeTag || !this.imgs[`biome${biomeTag}Far`]) this.drawBiomeProps(ctx);
 
     for (const p of this.platforms) {
       if (p.x + p.w < cx - 80 || p.x > cx + VIEW_W + 80) continue;
@@ -2407,6 +2632,63 @@ export class GameEngine {
    * - Spike pits: ground danger stripes + haze
    * - Spring runs: residual bounce rings on floor
    */
+  private drawBiomeProps(ctx: CanvasRenderingContext2D) {
+    const op = this.level?.operation ?? 1;
+    if (op !== 2 && op !== 3) return;
+    const pal = this.themePalette();
+    const w = this.level.width;
+    ctx.save();
+    if (op === 2) {
+      for (let i = 0; i < 8; i++) {
+        const x = 180 + i * (w / 8);
+        const mastH = 220 + (i % 3) * 50;
+        const base = this.level.height - 80;
+        ctx.strokeStyle = pal.neon + "88";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, base);
+        ctx.lineTo(x, base - mastH);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 28, base - mastH + 24);
+        ctx.lineTo(x + 28, base - mastH + 24);
+        ctx.stroke();
+        ctx.fillStyle = "#d8e8f0";
+        ctx.beginPath();
+        ctx.ellipse(x + 18, base - mastH + 8, 16, 8, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = pal.neon + "44";
+        ctx.beginPath();
+        ctx.moveTo(x, base - mastH + 40);
+        ctx.quadraticCurveTo(x + 40, base - mastH + 90, x + 80, base - mastH + 50);
+        ctx.stroke();
+      }
+    } else {
+      for (let i = 0; i < 7; i++) {
+        const x = 140 + i * (w / 7);
+        const y = this.level.height * 0.42 + (i % 2) * 40;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((i % 2 ? 1 : -1) * 0.18);
+        ctx.fillStyle = "rgba(180,250,255,0.16)";
+        ctx.strokeStyle = pal.neon;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -36);
+        ctx.lineTo(28, 0);
+        ctx.lineTo(0, 36);
+        ctx.lineTo(-28, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = "rgba(255,240,180,0.18)";
+        ctx.fillRect(x + 40, y + 20, 10, 90);
+      }
+    }
+    ctx.restore();
+  }
+
   private drawSetpieceFX(ctx: CanvasRenderingContext2D) {
     const pal = this.themePalette();
     const t = this.time;
@@ -3149,6 +3431,36 @@ export class GameEngine {
         stars: true,
         clouds: false,
       },
+      radio: {
+        sky: ["#2a0838", "#8a2060", "#e05070", "#ffb070"],
+        sun: ["#ffe0a0", "#ff4a80"],
+        far: "#4a1848",
+        mid: "#7a2858",
+        near: "#a03848",
+        haze: "rgba(255,80,160,0.2)",
+        floorA: "rgba(255,60,140,0.16)",
+        floorB: "rgba(30,8,24,0.7)",
+        grid: "rgba(255,70,180,0.28)",
+        decor: "#501838",
+        neon: "#ff4ad2",
+        stars: true,
+        clouds: false,
+      },
+      glare: {
+        sky: ["#083048", "#1a88b0", "#f0d060", "#fff4c8"],
+        sun: ["#ffffff", "#ffe066"],
+        far: "#186888",
+        mid: "#2a90b0",
+        near: "#48b0c8",
+        haze: "rgba(255,230,120,0.2)",
+        floorA: "rgba(0,240,255,0.14)",
+        floorB: "rgba(8,24,40,0.62)",
+        grid: "rgba(255,224,80,0.28)",
+        decor: "#185070",
+        neon: "#ffe066",
+        stars: false,
+        clouds: true,
+      },
     };
     return map[theme] ?? map.dunes!;
   }
@@ -3162,7 +3474,17 @@ export class GameEngine {
     const slot = Math.max(0, ((this.level?.id ?? 1) - 1) % 10);
     const op = this.level?.operation ?? 1;
     const op1Boss = op === 1 && (slot === 9 || this.level?.theme === "boss");
-    const slotPlate = slot < 9 ? this.imgs[`bgL${slot + 1}`] : op1Boss ? this.imgs.bgL10 : undefined;
+    const slotPlate =
+      op === 1
+        ? slot < 9
+          ? this.imgs[`bgL${slot + 1}`]
+          : op1Boss
+            ? this.imgs.bgL10
+            : undefined
+        : undefined;
+    const biomeTag = op === 2 || op === 3 ? String(op).padStart(2, "0") : "";
+    const biomeFar = biomeTag ? this.imgs[`biome${biomeTag}Far`] : undefined;
+    const biomeMid = biomeTag ? this.imgs[`biome${biomeTag}Mid`] : undefined;
     const sealedCave = this.level?.id === 2;
     const dunes = (this.level?.theme ?? "dunes") === "dunes";
 
@@ -3177,7 +3499,7 @@ export class GameEngine {
     ctx.fillRect(0, 0, w, h);
 
     // Layer 1 — stars
-    if (pal.stars && !slotPlate) {
+    if (pal.stars && !slotPlate && !biomeFar) {
       ctx.fillStyle = "#ffffff";
       for (let i = 0; i < 90; i++) {
         const sx = ((i * 97 - camX * 0.04 + t * 2) % (w + 40) + w + 40) % (w + 40) - 20;
@@ -3189,7 +3511,7 @@ export class GameEngine {
     }
 
     // Layer 2 — clouds
-    if (pal.clouds && !slotPlate) {
+    if (pal.clouds && !slotPlate && !biomeFar) {
       for (let i = 0; i < 7; i++) {
         const cx = ((i * 210 - camX * 0.07 + t * 10) % (w + 220) + w + 220) % (w + 220) - 110;
         const cy = 50 + (i % 3) * 36 + Math.sin(t * 0.35 + i) * 7 - camY * 0.03;
@@ -3204,7 +3526,8 @@ export class GameEngine {
     }
 
     // Theme plates already carry their sky. A second sun reads as a zipper.
-    if (!slotPlate) this.drawSkySun(ctx, camX, camY, pal);
+    // Op 3's far plate already paints the golden horizon sun.
+    if (!slotPlate && !biomeFar) this.drawSkySun(ctx, camX, camY, pal);
 
     // Layer 4 — far plate. New theme plates have no baked sun, so keep the room.
     if (slotPlate) {
@@ -3221,6 +3544,22 @@ export class GameEngine {
         sealedCave ? 0 : 16,
       );
       if (!sealedCave) this.blendSkyJoin(ctx, farY, pal);
+    } else if (biomeFar) {
+      // Full scenery plate: keep the painted sky and horizon, no crop, no dark wash.
+      const farY = this.portraitCam ? h * 0.06 : h * 0.1;
+      const drawFrac = this.portraitCam ? 0.8 : 0.72;
+      this.drawParallaxPlate(
+        ctx,
+        biomeFar,
+        camX * 0.08,
+        camY * 0.02,
+        farY,
+        1,
+        0,
+        drawFrac,
+        0,
+        true,
+      );
     } else if (dunes && this.imgs.bgFar) {
       const farY = h * 0.28 - 16;
       this.drawParallaxPlate(ctx, this.imgs.bgFar, camX * 0.08, camY * 0.02, farY, 0.8, 0.64);
@@ -3230,32 +3569,47 @@ export class GameEngine {
       this.blendSkyJoin(ctx, h * 0.42, pal);
     }
 
-    // Soft depth fog between far and mid
-    const fog1 = ctx.createLinearGradient(0, h * 0.4, 0, h * 0.68);
-    fog1.addColorStop(0, "rgba(0,0,0,0)");
-    fog1.addColorStop(0.45, pal.haze);
-    fog1.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = fog1;
-    ctx.fillRect(0, h * 0.36, w, h * 0.4);
+    // Soft depth fog between far and mid — skip on scenic biome plates so the art stays clean
+    if (!biomeFar) {
+      const fog1 = ctx.createLinearGradient(0, h * 0.4, 0, h * 0.68);
+      fog1.addColorStop(0, "rgba(0,0,0,0)");
+      fog1.addColorStop(0.45, pal.haze);
+      fog1.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fog1;
+      ctx.fillRect(0, h * 0.36, w, h * 0.4);
+    }
 
     // Layer 5 — mid art plate / mesas
     // Mid plate only when a level has no theme plate, so the new rooms stay visible
-    if (slot === 0 && this.imgs.bgMid && !slotPlate) {
+    if (biomeMid && !slotPlate) {
+      this.drawParallaxPlate(ctx, biomeMid, camX * 0.22, camY * 0.04, h * 0.34, 0.75, 0.22);
+    } else if (slot === 0 && this.imgs.bgMid && !slotPlate && !biomeFar) {
       this.drawParallaxPlate(ctx, this.imgs.bgMid, camX * 0.22, camY * 0.04, h * 0.34, 0.75, 0.22);
-    } else {
+    } else if (!biomeFar) {
       this.drawMesaLayer(ctx, camX * 0.26, h * 0.56, pal.mid, 1.05, 0.72, true, pal.neon);
     }
 
     // Layer 6 — near procedural mesas with neon ridge (always — readable gameplay depth)
-    this.drawMesaLayer(ctx, camX * 0.45, h * 0.64, pal.near, 0.78, 0.92, true, pal.neon);
+    this.drawMesaLayer(
+      ctx,
+      camX * 0.45,
+      h * 0.64,
+      pal.near,
+      0.78,
+      biomeFar ? 0.38 : 0.92,
+      true,
+      pal.neon,
+    );
 
     // Atmospheric ground haze
-    const haze = ctx.createLinearGradient(0, h * 0.5, 0, h * 0.85);
-    haze.addColorStop(0, "rgba(0,0,0,0)");
-    haze.addColorStop(0.4, pal.haze);
-    haze.addColorStop(1, "rgba(20,5,15,0.35)");
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, h * 0.48, w, h * 0.45);
+    if (!biomeFar) {
+      const haze = ctx.createLinearGradient(0, h * 0.5, 0, h * 0.85);
+      haze.addColorStop(0, "rgba(0,0,0,0)");
+      haze.addColorStop(0.4, pal.haze);
+      haze.addColorStop(1, "rgba(20,5,15,0.35)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, h * 0.48, w, h * 0.45);
+    }
 
     // Layer 7 — canyon floor
     this.drawGridFloor(ctx, camX * 0.7, camY * 0.2, pal);
@@ -3354,6 +3708,7 @@ export class GameEngine {
     /** How much of the view the plate fills */
     drawFrac = 0.58,
     meltPx = 16,
+    scenic = false,
   ) {
     const w = VIEW_W;
     const h = VIEW_H;
@@ -3389,11 +3744,13 @@ export class GameEngine {
       b.fillRect(0, drawY, w, meltPx);
     }
     b.restore();
-    const fade = b.createLinearGradient(0, drawY + drawH * 0.5, 0, drawY + drawH);
-    fade.addColorStop(0, "rgba(10,4,18,0)");
-    fade.addColorStop(1, "rgba(10,4,18,0.9)");
-    b.fillStyle = fade;
-    b.fillRect(0, drawY + drawH * 0.5, w, drawH * 0.55);
+    if (!scenic) {
+      const fade = b.createLinearGradient(0, drawY + drawH * 0.5, 0, drawY + drawH);
+      fade.addColorStop(0, "rgba(10,4,18,0)");
+      fade.addColorStop(1, "rgba(10,4,18,0.9)");
+      b.fillStyle = fade;
+      b.fillRect(0, drawY + drawH * 0.5, w, drawH * 0.55);
+    }
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.drawImage(buf, 0, 0);
@@ -3793,6 +4150,32 @@ export class GameEngine {
       this.drawShock(ctx, p);
       return;
     }
+    if (p.kind === "updraft" || p.job === "updraft") {
+      drawUpdraftColumn(ctx, p.x, p.y, p.w, p.h, this.time, this.themePalette().neon);
+      return;
+    }
+    if (p.kind === "blink" || p.job === "blink") {
+      const pal = rockPalette(this.rockThemeKey());
+      drawBlinkLedge(ctx, p.x, p.y, p.w, pal, this.blinkSolid(p), this.blinkTelegraph(p), this.time);
+      return;
+    }
+    if (p.kind === "crate" || p.job === "crate") {
+      drawCrateCover(ctx, p.x, p.y, p.w, p.h, rockPalette(this.rockThemeKey()));
+      return;
+    }
+    if (p.job === "perch") {
+      drawPerchSwitch(ctx, p.x, p.y, p.w, p.h, !!p.active);
+      return;
+    }
+    if (p.job === "span" && !p.active) {
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = "#00f0ff";
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(p.x, p.y, p.w, 10);
+      ctx.restore();
+      return;
+    }
     if (p.job === "crumble") {
       this.drawCrumble(ctx, p);
       return;
@@ -4116,10 +4499,14 @@ export class GameEngine {
 
   private drawShock(ctx: CanvasRenderingContext2D, p: Platform) {
     ctx.save();
-    ctx.strokeStyle = "#7ef9ff";
-    ctx.lineWidth = 2;
-    ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 12;
+    const pulsed = !!p.pulse;
+    const live = pulsed ? this.shockLive(p) : true;
+    const charging = pulsed ? this.shockCharging(p) : false;
+    ctx.strokeStyle = live ? "#7ef9ff" : charging ? "#ffe066" : "#3a6080";
+    ctx.lineWidth = live ? 2.4 : 1.6;
+    ctx.shadowColor = live ? "#00f0ff" : charging ? "#ffe066" : "#3a6080";
+    ctx.shadowBlur = live ? 14 : charging ? 10 : 4;
+    ctx.globalAlpha = live ? 1 : charging ? 0.55 + Math.sin(this.time * 18) * 0.35 : 0.28;
     const bolts = Math.max(1, Math.floor(p.w / 18));
     for (let i = 0; i < bolts; i++) {
       const x = p.x + 8 + i * 18;
@@ -4129,6 +4516,12 @@ export class GameEngine {
       ctx.lineTo(x + jag, p.y + p.h * 0.45);
       ctx.lineTo(x - jag, p.y + p.h);
       ctx.stroke();
+    }
+    if (pulsed && charging) {
+      ctx.fillStyle = "#ffe066";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CHARGE", p.x + p.w * 0.5, p.y - 6);
     }
     ctx.restore();
   }
@@ -4329,6 +4722,23 @@ export class GameEngine {
         : Math.sign(p.vx ?? 1) || 1;
     const pulse = 0.6 + Math.sin(this.time * 5 + p.x * 0.02) * 0.25;
     const pal = rockPalette(this.rockThemeKey());
+    const vertical = !!(p.moveY || p.rangeY);
+    if (vertical && p.originY != null) {
+      const rangeY = p.rangeY ?? p.range ?? 0;
+      const rangeX = p.vx ? (p.range ?? 0) : 0;
+      const ox = p.originX ?? p.x;
+      const oy = p.originY;
+      drawLiftGuideRail(
+        ctx,
+        {
+          x0: ox + p.w * 0.5 - rangeX,
+          y0: oy - rangeY,
+          x1: ox + p.w * 0.5 + rangeX,
+          y1: oy + rangeY + 34,
+        },
+        pal,
+      );
+    }
     drawMovingGantry(ctx, p.x, p.y, p.w, pal, dir, pulse);
   }
 

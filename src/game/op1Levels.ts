@@ -88,6 +88,7 @@ export function buildOp1FromPack(slot: number): LevelDef {
   const chaosId = isChaos(src.chaos.id) ? src.chaos.id : "crimson";
   return {
     id: levelId,
+    key: `s1-o01-l${String(slot + 1).padStart(2, "0")}`,
     name,
     subtitle,
     width: px(src.w),
