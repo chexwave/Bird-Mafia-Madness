@@ -175,6 +175,10 @@ export default defineConfig(({ command, isPreview }) => ({
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
+            // Root index.html is the Vite dev shell (`/src/main.tsx`). If Nitro
+            // adopts it as the renderer template, preview/deploy serve that
+            // shell and the built app stays blank. SSR must own HTML instead.
+            renderer: false,
           }),
         ]
       : []),

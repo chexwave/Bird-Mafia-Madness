@@ -3074,68 +3074,57 @@ export class GameEngine {
   }
 
   private drawCoin(ctx: CanvasRenderingContext2D, c: Coin) {
-    const bob = Math.sin(c.bob * 4 + this.time * 2.4) * 8;
+    const bob = Math.sin(c.bob * 4 + this.time * 2.4) * 4.5;
     const cx = c.x + c.w / 2;
     const cy = c.y + c.h / 2 + bob;
     const spin = Math.abs(Math.sin(c.bob * 5 + this.time * 4));
-    const scaleX = 0.42 + spin * 0.58;
-    const r = 18;
+    const scaleX = 0.36 + spin * 0.64;
+    // ~39% smaller than the old r=18 dinner-plate coins.
+    const r = 11;
     ctx.save();
-    // Radiant golden-amber halo
-    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
-    halo.addColorStop(0, "rgba(255, 214, 90, 0.55)");
-    halo.addColorStop(0.55, "rgba(255, 168, 40, 0.22)");
-    halo.addColorStop(1, "rgba(255, 168, 40, 0)");
+    const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 17);
+    halo.addColorStop(0, "rgba(255, 214, 90, 0.34)");
+    halo.addColorStop(0.58, "rgba(255, 176, 48, 0.12)");
+    halo.addColorStop(1, "rgba(255, 176, 48, 0)");
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
     ctx.fill();
-    // Rotating shine rays
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(this.time * 1.6 + c.bob);
-    ctx.strokeStyle = "rgba(255, 244, 190, 0.85)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.beginPath();
-      ctx.moveTo(0, -r - 4);
-      ctx.lineTo(0, -r - 12 - spin * 4);
-      ctx.stroke();
-    }
-    ctx.restore();
     ctx.translate(cx, cy);
     ctx.scale(scaleX, 1);
-    ctx.shadowColor = "#ffbf3a";
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = "#ffbf3a";
+    const metal = ctx.createRadialGradient(-3.2, -3.8, 1, 0, 0, r);
+    metal.addColorStop(0, "#fff4b8");
+    metal.addColorStop(0.32, "#ffd056");
+    metal.addColorStop(0.72, "#f0a820");
+    metal.addColorStop(1, "#c47a12");
+    ctx.fillStyle = metal;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 1.6;
     ctx.strokeStyle = "#1e0a28";
     ctx.stroke();
-    ctx.fillStyle = "#ffe9a0";
+    ctx.strokeStyle = "rgba(255, 236, 170, 0.5)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(-4, -5, 5, 0, Math.PI * 2);
+    ctx.arc(0, 0, r - 2.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 250, 224, 0.92)";
+    ctx.beginPath();
+    ctx.ellipse(-3.1, -3.5, 3.1, 2.0, -0.55, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#1e0a28";
-    ctx.font = "bold 13px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("✦", 0, 1);
     ctx.restore();
-    // Floating sparkle particles
-    for (let i = 0; i < 3; i++) {
-      const a = this.time * 2.2 + c.bob + i * 2.1;
-      const sx = cx + Math.cos(a) * (16 + i * 4);
-      const sy = cy - 10 + Math.sin(a * 1.3) * 12 - i * 3;
-      ctx.fillStyle = i === 1 ? "#fff6c8" : "#ffd56a";
-      ctx.globalAlpha = 0.55 + Math.sin(a * 3) * 0.35;
-      ctx.fillRect(sx, sy, 3, 3);
+    const twinkle = Math.sin(this.time * 2.7 + c.bob * 1.8);
+    if (twinkle > 0.93) {
+      ctx.save();
+      ctx.globalAlpha = (twinkle - 0.93) / 0.07;
+      ctx.translate(cx + 3.5 * scaleX, cy - 4.5);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#fff8dc";
+      ctx.fillRect(-0.6, -2.6, 1.2, 5.2);
+      ctx.fillRect(-2.6, -0.6, 5.2, 1.2);
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
   }
 
   private drawSupplyPad(ctx: CanvasRenderingContext2D, pad: SupplyPad) {
@@ -3341,59 +3330,43 @@ export class GameEngine {
     const meta = CHAOS_META[g.id];
     const col = meta.color;
     const glow = meta.glow;
-    const by = g.y + Math.sin(g.bob * 5 + this.time * 3) * 10;
+    const by = g.y + Math.sin(g.bob * 5 + this.time * 3) * 6;
     const cx = g.x + g.w / 2;
     const cy = by + g.h / 2;
     const pulse = 0.7 + Math.sin(this.time * 4) * 0.3;
+    const hexR = 14.5;
     ctx.save();
-    // Golden-amber halo so the Hex reads on a phone even before its color does
-    const halo = ctx.createRadialGradient(cx, cy, 6, cx, cy, 42);
-    halo.addColorStop(0, "rgba(255, 196, 64, 0.5)");
-    halo.addColorStop(0.6, "rgba(255, 168, 40, 0.16)");
-    halo.addColorStop(1, "rgba(255, 168, 40, 0)");
+    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, 24);
+    halo.addColorStop(0, col + "66");
+    halo.addColorStop(0.55, glow + "28");
+    halo.addColorStop(1, glow + "00");
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
     ctx.fill();
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(this.time * 1.3);
-    ctx.strokeStyle = "rgba(255, 236, 170, 0.9)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(Math.PI / 4);
-      ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(0, -34 - pulse * 4);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.fillStyle = "rgba(0,0,0,0.32)";
     ctx.beginPath();
-    ctx.ellipse(cx, g.y + g.h + 10, 18, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, g.y + g.h + 8, 12, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 20 + pulse * 12;
+    ctx.shadowBlur = 10 + pulse * 6;
     ctx.translate(cx, cy);
     ctx.rotate(Math.sin(this.time * 1.4) * 0.08);
-    this.traceHex(ctx, 22);
+    this.traceHex(ctx, hexR);
     ctx.fillStyle = col;
     ctx.fill();
     ctx.strokeStyle = "#1e0a28";
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 2;
     ctx.stroke();
-    this.traceHex(ctx, 9);
+    this.traceHex(ctx, hexR);
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    this.traceHex(ctx, 6);
     ctx.fillStyle = "#ffffffd0";
     ctx.fill();
     ctx.restore();
-    for (let i = 0; i < 4; i++) {
-      const a = this.time * 2.4 + g.bob + i * 1.6;
-      ctx.fillStyle = i % 2 ? "#fff4c2" : glow;
-      ctx.globalAlpha = 0.7;
-      ctx.fillRect(cx + Math.cos(a) * 26, cy + Math.sin(a * 1.4) * 16 - 8, 3, 3);
-    }
-    ctx.globalAlpha = 1;
-    this.drawHexTag(ctx, cx, cy + 34, HEX_CARD[g.id].tag, col);
+    this.drawHexTag(ctx, cx, cy + 24, HEX_CARD[g.id].tag, col);
   }
 
   private traceHex(ctx: CanvasRenderingContext2D, r: number) {
@@ -3412,7 +3385,7 @@ export class GameEngine {
     ctx: CanvasRenderingContext2D,
     g: { x: number; y: number; w: number; h: number; bob: number },
   ) {
-    const by = g.y + Math.sin(g.bob * 4 + this.time * 3) * 8;
+    const by = g.y + Math.sin(g.bob * 4 + this.time * 3) * 5;
     const cx = g.x + g.w / 2;
     const cy = by + g.h / 2;
     const facets = ["#00f0ff", "#ffe14a", "#ff2bd6", "#7a5cff", "#39ff9a"];
@@ -3420,24 +3393,24 @@ export class GameEngine {
     ctx.translate(cx, cy);
     ctx.rotate(this.time * 0.6);
     ctx.shadowColor = "#ffffff";
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 12;
     facets.forEach((col, i) => {
       ctx.save();
       ctx.rotate((i * Math.PI) / 5);
       ctx.globalAlpha = 0.85;
-      this.traceHex(ctx, 22 - i * 2);
+      this.traceHex(ctx, 15 - i * 1.3);
       ctx.fillStyle = col + "55";
       ctx.fill();
       ctx.strokeStyle = col;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
     });
-    this.traceHex(ctx, 8);
+    this.traceHex(ctx, 5.5);
     ctx.fillStyle = "#ffffffee";
     ctx.fill();
     ctx.restore();
-    this.drawHexTag(ctx, cx, cy + 34, "NEON", "#ff2bd6");
+    this.drawHexTag(ctx, cx, cy + 24, "NEON", "#ff2bd6");
   }
 
   private drawHexTag(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string, color: string) {
