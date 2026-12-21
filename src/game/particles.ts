@@ -415,27 +415,26 @@ export class ParticleSystem {
     this.orbs(x, y + 4, color, 2, 50);
   }
 
-  jetpack(x: number, y: number) {
+  jetpack(x: number, y: number, facing = 1) {
+    // Trail backward from the boot heel, continuing the baked flame instead of a center cone.
+    const back = facing < 0 ? 1 : -1;
     if (Math.random() < 0.85) {
       this.spawn({
         kind: "spark",
-        x: x + rand(-8, 8),
-        y: y,
-        vx: rand(-40, 40),
-        vy: rand(80, 220),
-        life: rand(0.12, 0.28),
-        max: 0.28,
-        size: rand(6, 12),
-        sizeEnd: 2,
-        color: Math.random() > 0.4 ? "#00f0ff" : "#7af7ff",
-        gravity: 40,
+        x: x + rand(-2, 2),
+        y: y + rand(-1, 2),
+        vx: back * rand(70, 160) + rand(-18, 18),
+        vy: rand(20, 90),
+        life: rand(0.12, 0.26),
+        max: 0.26,
+        size: rand(4, 8),
+        sizeEnd: 1,
+        color: Math.random() > 0.45 ? "#00f0ff" : "#ff2bd6",
+        gravity: 30,
         drag: 0.8,
-        stretch: 2.4,
-        rot: Math.PI / 2,
+        stretch: 2.2,
+        rot: back < 0 ? Math.PI : 0,
       });
-    }
-    if (Math.random() < 0.45) {
-      this.smoke(x, y + 4, "#4aa0b8", 1, false);
     }
   }
 

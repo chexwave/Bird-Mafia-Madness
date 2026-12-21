@@ -7,6 +7,8 @@ import {
   heroDrawPose,
   heroImgKey,
   heroMuzzleWorld,
+  grokJumpAlignX,
+  GROK_JUMP_HEEL,
   type HeroAction,
 } from "./heroSprites";
 import { CAMPAIGN } from "./campaign";
@@ -1041,10 +1043,8 @@ export class GameEngine {
       this.jetpacking = true;
       // Continuous gentle lift — rises over time while held
       this.pvy = Math.max(this.pvy - 520 * dt, -165);
-      this.fx.jetpack(
-        this.px + PLAYER_W * 0.5 + (Math.random() - 0.5) * 16,
-        this.py + PLAYER_H - 2,
-      );
+      const heel = this.grokBootHeelWorld();
+      this.fx.jetpack(heel.x, heel.y, this.facing);
     } else if (!inp.jump) {
       this.jetpacking = false;
     }
@@ -2745,9 +2745,11 @@ export class GameEngine {
       ctx.stroke();
       ctx.restore();
     }
-    // Grok jetpack flame (under feet)
-    if (this.jetpacking) {
-      this.drawJetpackFlame(ctx, this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 2);
+    // Jump v3 bakes boot flames into Grok-9's airborne frames. A second cone
+    // under the hitbox reads as a misplaced double flame, so hold-jetpack only
+    // adds a short plasma trail behind the trailing boot.
+    if (this.jetpacking && this.character === "grok") {
+      this.drawJetpackTrail(ctx);
     }
 
     this.fx.draw(ctx);
@@ -5330,43 +5332,40 @@ export class GameEngine {
     ctx.restore();
   }
 
-  private drawJetpackFlame(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  /** Trailing boot heel in world space, flipped with facing and jump-frame alignment. */
+  private grokBootHeelWorld(): { x: number; y: number } {
+    const sheet = this.imgs[heroImgKey("grok", "jump")];
+    const frame = ((this.frame % 8) + 8) % 8;
+    const heel = GROK_JUMP_HEEL[frame] ?? GROK_JUMP_HEEL[2]!;
+    if (!sheet) {
+      return { x: this.px + PLAYER_W * 0.5 - this.facing * 10, y: this.py + PLAYER_H - 4 };
+    }
+    const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet);
+    const align = grokJumpAlignX(frame, this.facing);
+    const localX = this.facing < 0 ? pose.frameW - heel.x : heel.x;
+    return {
+      x: pose.cellLeft + align + localX * pose.scale,
+      y: pose.cellTop + heel.y * pose.scale,
+    };
+  }
+
+  /** Short cyan/magenta sparks trailing the baked boot flames while the jetpack is held. */
+  private drawJetpackTrail(ctx: CanvasRenderingContext2D) {
+    const heel = this.grokBootHeelWorld();
+    const back = -this.facing;
+    const flick = 0.75 + Math.sin(this.time * 26) * 0.2;
     ctx.save();
-    const flick = 0.85 + Math.sin(this.time * 28) * 0.15;
     ctx.globalCompositeOperation = "lighter";
-    // Wide additive bloom
-    const bloom = ctx.createRadialGradient(cx, cy + 8, 0, cx, cy + 10, 28);
-    bloom.addColorStop(0, "rgba(255,255,255,0.55)");
-    bloom.addColorStop(0.35, "rgba(0,240,255,0.35)");
-    bloom.addColorStop(1, "rgba(0,240,255,0)");
-    ctx.fillStyle = bloom;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 10, 18, 22 * flick, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Outer cyan cone
-    const g = ctx.createLinearGradient(cx, cy, cx, cy + 34 * flick);
-    g.addColorStop(0, "rgba(255,255,255,0.95)");
-    g.addColorStop(0.22, "rgba(0,240,255,0.95)");
-    g.addColorStop(0.55, "rgba(255,43,214,0.35)");
-    g.addColorStop(1, "rgba(0,240,255,0)");
-    ctx.fillStyle = g;
-    ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 18;
-    ctx.beginPath();
-    ctx.moveTo(cx - 11, cy);
-    ctx.lineTo(cx + 11, cy);
-    ctx.lineTo(cx + 5 * flick, cy + 32 * flick);
-    ctx.lineTo(cx - 5 * flick, cy + 32 * flick);
-    ctx.closePath();
-    ctx.fill();
-    // Hot core
-    ctx.fillStyle = "rgba(220,255,255,0.95)";
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy);
-    ctx.lineTo(cx + 4, cy);
-    ctx.lineTo(cx, cy + 18 * flick);
-    ctx.closePath();
-    ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4;
+      const x = heel.x + back * (6 + t * 22) * flick;
+      const y = heel.y + 2 + t * 8;
+      ctx.globalAlpha = (1 - t) * 0.7;
+      ctx.fillStyle = i % 2 === 0 ? "#00f0ff" : "#ff2bd6";
+      ctx.beginPath();
+      ctx.arc(x, y, 2.4 - t * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -5537,7 +5536,9 @@ export class GameEngine {
       if (!ready) return;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
-      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x, y, dw, dh, squash, sheet), flip);
+      const jumpSheet = this.character === "grok" ? this.imgs[heroImgKey("grok", "jump")] : undefined;
+      const align = jumpSheet && sheet === jumpSheet ? grokJumpAlignX(frame, flip ? -1 : 1) : 0;
+      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x + align, y, dw, dh, squash, sheet), flip);
       return;
     }
     this.drawSpriteSheet(ctx, sheet, frame, x, y, dw, dh, flip);
