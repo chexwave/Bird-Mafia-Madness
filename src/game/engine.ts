@@ -1,16 +1,25 @@
 import { asset } from "./asset";
 import { gameAudio } from "./audio";
 import {
+  GOBLIN_JUMP_VERTICAL_SRC,
   HERO_ACTIONS,
   HERO_SHEET_SRC,
+  applyHeroJumpTransform,
   drawHeroActionFrame,
+  drawHeroActionFrameLocal,
+  grokJumpFrameAnchor,
+  heroCellToWorld,
   heroDrawPose,
   heroImgKey,
+  heroJumpPivot,
   heroMuzzleWorld,
-  grokJumpAlignX,
-  GROK_JUMP_HEEL,
   type HeroAction,
 } from "./heroSprites";
+import {
+  drawGrokFlameEmbers,
+  drawGrokJumpFlamesLocal,
+  grokFlameMode,
+} from "./jetFlames";
 import { CAMPAIGN } from "./campaign";
 import { input } from "./input";
 import {
@@ -356,6 +365,11 @@ export class GameEngine {
   /** Ignore jump-cut / jetpack so a bounce pad can finish its arc */
   private springLock = 0;
   private jumpRings: { x: number; y: number; life: number; max: number }[] = [];
+  /** Smoothed airborne lean, radians. Positive leans toward +X. */
+  private jumpTilt = 0;
+  /** True while a jump is mostly vertical (`|vx|` under the hop threshold). */
+  private jumpVertical = true;
+  private airTime = 0;
   /** Phase 4 — cinematic motion ghosts */
   private ghosts: {
     x: number;
@@ -367,6 +381,8 @@ export class GameEngine {
     air: boolean;
     running: boolean;
     action: HeroAction;
+    jumpVertical: boolean;
+    tilt: number;
   }[] = [];
   private ghostAcc = 0;
   private landSquash = 0;
@@ -525,12 +541,14 @@ export class GameEngine {
     const [
       grokIdle, grokWalk, grokRun, grokJump, grokShoot, grokStandShoot,
       goblinIdle, goblinWalk, goblinRun, goblinJump, goblinShoot, goblinStandShoot,
+      goblinJumpVertical,
       grokHurt, goblinHurt,
       grokIdleOld, grokRunOld, grokJumpOld, grokAttackOld,
       goblinIdleOld, goblinRunOld, goblinJumpOld, goblinAttackOld,
       bird, boss, props
     ] = await Promise.all([
       ...actionLoads,
+      loadHero(GOBLIN_JUMP_VERTICAL_SRC),
       loadHero("/sprites/characters/grok-hurt.png?v=hero6"),
       loadHero("/sprites/characters/goblin-hurt.png?v=hero6"),
       loadHero("/sprites/characters/grok-idle.png?v=hero13"),
@@ -555,6 +573,7 @@ export class GameEngine {
     this.adoptHeroActionSheet("goblinWalk", goblinWalk);
     this.adoptHeroActionSheet("goblinRun", goblinRun);
     this.adoptHeroActionSheet("goblinJump", goblinJump);
+    this.adoptHeroActionSheet("goblinJumpVertical", goblinJumpVertical);
     this.adoptHeroActionSheet("goblinShoot", goblinShoot);
     this.adoptHeroActionSheet("goblinStandShoot", goblinStandShoot);
     if (!this.imgs.grokIdle) this.adoptHeroSheet("grokIdle", grokIdleOld);
@@ -791,6 +810,9 @@ export class GameEngine {
     this.airJumpsUsed = 0;
     this.jetpacking = false;
     this.jumpRings = [];
+    this.jumpTilt = 0;
+    this.jumpVertical = true;
+    this.airTime = 0;
     this.weaponCharge = 0;
     this.chargeFiring = false;
     this.boss = null;
@@ -988,8 +1010,10 @@ export class GameEngine {
       this.jumpsLeft = 2;
       this.airJumpsUsed = 0;
       this.jetpacking = false;
+      this.airTime = 0;
     } else {
       this.coyote = Math.max(0, this.coyote - dt);
+      this.airTime += dt;
     }
 
     // Jump / special air abilities
@@ -1043,8 +1067,9 @@ export class GameEngine {
       this.jetpacking = true;
       // Continuous gentle lift — rises over time while held
       this.pvy = Math.max(this.pvy - 520 * dt, -165);
-      const heel = this.grokBootHeelWorld();
-      this.fx.jetpack(heel.x, heel.y, this.facing);
+      const soles = this.grokBootSolesWorld();
+      this.fx.jetpack(soles.left.x, soles.left.y, this.facing);
+      this.fx.jetpack(soles.right.x, soles.right.y, this.facing);
     } else if (!inp.jump) {
       this.jetpacking = false;
     }
@@ -1116,6 +1141,7 @@ export class GameEngine {
     if (this.hurtPoseT > 0) this.hurtPoseT = Math.max(0, this.hurtPoseT - dt);
     if (this.attackT > 0) this.attackT = Math.max(0, this.attackT - dt);
     if (this.landPoseT > 0) this.landPoseT = Math.max(0, this.landPoseT - dt);
+    this.updateJumpPose(dt);
     this.updateHeroAnim(dt);
 
     // Charge weapon accumulates while fire held
@@ -2745,11 +2771,8 @@ export class GameEngine {
       ctx.stroke();
       ctx.restore();
     }
-    // Jump v3 bakes boot flames into Grok-9's airborne frames. A second cone
-    // under the hitbox reads as a misplaced double flame, so hold-jetpack only
-    // adds a short plasma trail behind the trailing boot.
-    if (this.jetpacking && this.character === "grok") {
-      this.drawJetpackTrail(ctx);
+    if (this.character === "grok") {
+      this.drawGrokJumpEmbers(ctx);
     }
 
     this.fx.draw(ctx);
@@ -5332,41 +5355,96 @@ export class GameEngine {
     ctx.restore();
   }
 
-  /** Trailing boot heel in world space, flipped with facing and jump-frame alignment. */
-  private grokBootHeelWorld(): { x: number; y: number } {
-    const sheet = this.imgs[heroImgKey("grok", "jump")];
-    const frame = ((this.frame % 8) + 8) % 8;
-    const heel = GROK_JUMP_HEEL[frame] ?? GROK_JUMP_HEEL[2]!;
-    if (!sheet) {
-      return { x: this.px + PLAYER_W * 0.5 - this.facing * 10, y: this.py + PLAYER_H - 4 };
-    }
-    const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet);
-    const align = grokJumpAlignX(frame, this.facing);
-    const localX = this.facing < 0 ? pose.frameW - heel.x : heel.x;
+  private jumpFlameState() {
     return {
-      x: pose.cellLeft + align + localX * pose.scale,
-      y: pose.cellTop + heel.y * pose.scale,
+      time: this.time,
+      vy: this.pvy,
+      jetpacking: this.jetpacking,
+      grounded: this.grounded,
+      frame: this.frame,
     };
   }
 
-  /** Short cyan/magenta sparks trailing the baked boot flames while the jetpack is held. */
-  private drawJetpackTrail(ctx: CanvasRenderingContext2D) {
-    const heel = this.grokBootHeelWorld();
-    const back = -this.facing;
-    const flick = 0.75 + Math.sin(this.time * 26) * 0.2;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 5; i++) {
-      const t = i / 4;
-      const x = heel.x + back * (6 + t * 22) * flick;
-      const y = heel.y + 2 + t * 8;
-      ctx.globalAlpha = (1 - t) * 0.7;
-      ctx.fillStyle = i % 2 === 0 ? "#00f0ff" : "#ff2bd6";
-      ctx.beginPath();
-      ctx.arc(x, y, 2.4 - t * 1.2, 0, Math.PI * 2);
-      ctx.fill();
+  private grokJumpDrawPose(): {
+    pose: ReturnType<typeof heroDrawPose>;
+    pivot: { x: number; y: number };
+    flip: boolean;
+  } | null {
+    const sheet = this.imgs[heroImgKey("grok", "jump")];
+    if (!sheet) return null;
+    return {
+      pose: heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet),
+      pivot: heroJumpPivot("grok", this.frame),
+      flip: this.facing < 0,
+    };
+  }
+
+  /** Dual boot soles in world space, after facing flip and hip tilt. */
+  private grokBootSolesWorld(): { left: { x: number; y: number }; right: { x: number; y: number } } {
+    const drawn = this.grokJumpDrawPose();
+    const fallback = {
+      left: { x: this.px + PLAYER_W * 0.5 - 6, y: this.py + PLAYER_H - 4 },
+      right: { x: this.px + PLAYER_W * 0.5 + 6, y: this.py + PLAYER_H - 4 },
+    };
+    if (!drawn) return fallback;
+    const anchor = grokJumpFrameAnchor(this.frame);
+    return {
+      left: heroCellToWorld(
+        drawn.pose,
+        anchor.left.px.x,
+        anchor.left.px.y,
+        drawn.flip,
+        this.jumpTilt,
+        drawn.pivot,
+      ),
+      right: heroCellToWorld(
+        drawn.pose,
+        anchor.right.px.x,
+        anchor.right.px.y,
+        drawn.flip,
+        this.jumpTilt,
+        drawn.pivot,
+      ),
+    };
+  }
+
+  private drawGrokJumpEmbers(ctx: CanvasRenderingContext2D) {
+    const drawn = this.grokJumpDrawPose();
+    if (!drawn) return;
+    const state = this.jumpFlameState();
+    if (grokFlameMode(state) === "off") return;
+    drawGrokFlameEmbers(
+      ctx,
+      drawn.pose,
+      state,
+      drawn.flip,
+      this.jumpTilt,
+      drawn.pivot,
+      this.facing,
+    );
+  }
+
+  private updateJumpPose(dt: number) {
+    const vxAbs = Math.abs(this.pvx);
+    if (this.grounded) {
+      this.jumpVertical = vxAbs < 35;
+    } else if (this.jumpVertical) {
+      if (vxAbs >= 35) this.jumpVertical = false;
+    } else if (vxAbs < 26) {
+      this.jumpVertical = true;
     }
-    ctx.restore();
+
+    const maxSpeed = (this.character === "grok" ? 280 : 300) * (1 + (this.passives.airMul - 1) * 0.4);
+    const maxTilt = ((this.character === "grok" ? 20 : 9) * Math.PI) / 180;
+    let target = 0;
+    if (!this.grounded && vxAbs >= 35) {
+      const span = Math.max(1, maxSpeed - 35);
+      const amount = Math.min(1, (vxAbs - 35) / span);
+      target = Math.sign(this.pvx || this.facing) * maxTilt * amount;
+    }
+    const k = this.grounded ? 16 : 11;
+    this.jumpTilt += (target - this.jumpTilt) * (1 - Math.exp(-k * dt));
+    if (this.grounded && Math.abs(this.jumpTilt) < 0.0015) this.jumpTilt = 0;
   }
 
   private drawShieldAura(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
@@ -5430,6 +5508,10 @@ export class GameEngine {
       if (hurt) return hurt;
     }
     const action = this.currentHeroAction();
+    if (action === "jump" && ch === "goblin" && this.jumpVertical) {
+      const vertical = this.imgs.goblinJumpVertical;
+      if (vertical) return vertical;
+    }
     const key = heroImgKey(ch, action);
     const sheet = this.imgs[key];
     if (sheet) return sheet;
@@ -5475,7 +5557,15 @@ export class GameEngine {
     }
 
     if (!this.grounded) {
-      // Jump v2: frames 2–3 are the compact tucked heroic pose used on rise and jetpack hover.
+      if (this.airTime < 0.055) {
+        this.frame = 0;
+        return;
+      }
+      if (this.airTime < 0.11) {
+        this.frame = 1;
+        return;
+      }
+      // Jump v4: frames 2–3 are the compact tucked heroic pose used on rise and jetpack hover.
       if (this.jetpacking) {
         this.frame = 2 + (Math.floor(this.anim * 5) % 2);
         return;
@@ -5512,7 +5602,24 @@ export class GameEngine {
       this.imgs[heroImgKey(this.character, "shoot")];
     if (sheet && this.heroActionSheets.has(sheet)) {
       const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet);
-      return heroMuzzleWorld(this.character, this.facing, pose, muzzleAction);
+      const muzzle = heroMuzzleWorld(this.character, this.facing, pose, muzzleAction);
+      if (Math.abs(this.jumpTilt) < 1e-4) return muzzle;
+      const jumpPose = heroDrawPose(
+        this.px,
+        this.py,
+        PLAYER_W,
+        PLAYER_H,
+        this.landSquash,
+        this.currentHeroSheet() ?? sheet,
+      );
+      const pivot = heroJumpPivot(this.character, this.frame);
+      const originX = jumpPose.cellLeft + pivot.x * jumpPose.frameW * jumpPose.scale;
+      const originY = jumpPose.cellTop + pivot.y * jumpPose.frameH * jumpPose.scale;
+      const dx = muzzle.x - originX;
+      const dy = muzzle.y - originY;
+      const c = Math.cos(this.jumpTilt);
+      const s = Math.sin(this.jumpTilt);
+      return { x: originX + dx * c - dy * s, y: originY + dx * s + dy * c };
     }
     return {
       x: this.px + (this.facing > 0 ? PLAYER_W - 10 : 4),
@@ -5530,15 +5637,34 @@ export class GameEngine {
     dh: number,
     flip: boolean,
     squash = 0,
+    tilt = 0,
+    flames = false,
   ) {
     if (sheet && this.heroActionSheets.has(sheet)) {
       const ready = sheet instanceof HTMLImageElement ? sheet.complete && sheet.naturalWidth > 0 : true;
       if (!ready) return;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
-      const jumpSheet = this.character === "grok" ? this.imgs[heroImgKey("grok", "jump")] : undefined;
-      const align = jumpSheet && sheet === jumpSheet ? grokJumpAlignX(frame, flip ? -1 : 1) : 0;
-      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x + align, y, dw, dh, squash, sheet), flip);
+      const pose = heroDrawPose(x, y, dw, dh, squash, sheet);
+      const useTilt = Math.abs(tilt) > 1e-4 || flames;
+      if (!useTilt) {
+        drawHeroActionFrame(ctx, sheet, frame, pose, flip);
+        return;
+      }
+      const pivot = heroJumpPivot(this.character, frame);
+      ctx.save();
+      applyHeroJumpTransform(ctx, pose, flip, tilt, pivot);
+      if (flames && this.character === "grok") {
+        drawGrokJumpFlamesLocal(ctx, pose, {
+          time: this.time,
+          vy: this.pvy,
+          jetpacking: this.jetpacking,
+          grounded: this.grounded,
+          frame,
+        });
+      }
+      drawHeroActionFrameLocal(ctx, sheet, frame, pose);
+      ctx.restore();
       return;
     }
     this.drawSpriteSheet(ctx, sheet, frame, x, y, dw, dh, flip);
@@ -5565,6 +5691,8 @@ export class GameEngine {
         air: !this.grounded,
         running: Math.abs(this.pvx) > 20,
         action: this.currentHeroAction(),
+        jumpVertical: this.jumpVertical,
+        tilt: this.jumpTilt,
       });
       if (this.ghosts.length > 12) this.ghosts.shift();
     }
@@ -5633,16 +5761,29 @@ export class GameEngine {
     for (const g of this.ghosts) {
       const a = Math.max(0, g.life / g.max);
       const sheet =
-        this.imgs[heroImgKey(this.character, g.action)] ??
-        (g.air
-          ? this.imgs[heroImgKey(this.character, "jump")]
-          : g.running
-            ? this.imgs[heroImgKey(this.character, "run")]
-            : this.imgs[heroImgKey(this.character, "idle")]);
+        g.action === "jump" && this.character === "goblin" && g.jumpVertical
+          ? (this.imgs.goblinJumpVertical ?? this.imgs[heroImgKey(this.character, "jump")])
+          : (this.imgs[heroImgKey(this.character, g.action)] ??
+            (g.air
+              ? this.imgs[heroImgKey(this.character, "jump")]
+              : g.running
+                ? this.imgs[heroImgKey(this.character, "run")]
+                : this.imgs[heroImgKey(this.character, "idle")]));
       ctx.save();
       ctx.globalAlpha = a * 0.38;
       ctx.globalCompositeOperation = "lighter";
-      this.drawHeroSprite(ctx, sheet, g.frame, g.x, g.y, PLAYER_W, PLAYER_H, g.facing < 0);
+      this.drawHeroSprite(
+        ctx,
+        sheet,
+        g.frame,
+        g.x,
+        g.y,
+        PLAYER_W,
+        PLAYER_H,
+        g.facing < 0,
+        0,
+        g.tilt,
+      );
       ctx.restore();
     }
 
@@ -5660,6 +5801,7 @@ export class GameEngine {
     ctx.restore();
 
     if (this.hurtFlash <= 0 || Math.floor(this.time * 20) % 2 === 0) {
+      const jumping = this.currentHeroAction() === "jump" || Math.abs(this.jumpTilt) > 0.001;
       this.drawHeroSprite(
         ctx,
         this.currentHeroSheet(),
@@ -5669,6 +5811,9 @@ export class GameEngine {
         dw,
         dh,
         this.facing < 0,
+        0,
+        jumping ? this.jumpTilt : 0,
+        jumping && this.character === "grok",
       );
     }
 
@@ -5759,6 +5904,10 @@ export class GameEngine {
       getAction: () => this.currentHeroAction(),
       getFrame: () => this.frame,
       getCharacter: () => this.character,
+      getVx: () => this.pvx,
+      getVy: () => this.pvy,
+      getJumpTilt: () => this.jumpTilt,
+      getJumpVertical: () => this.jumpVertical,
       getWeapon: () => this.weapon,
       getCheckpoint: () => this.checkpointId,
       die: () => this.killPlayer(),
@@ -5846,6 +5995,10 @@ declare global {
       getAction: () => HeroAction;
       getFrame: () => number;
       getCharacter: () => CharacterId;
+      getVx: () => number;
+      getVy: () => number;
+      getJumpTilt: () => number;
+      getJumpVertical: () => boolean;
       getWeapon: () => string;
       getCheckpoint: () => string | null;
       die: () => void;

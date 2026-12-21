@@ -21,7 +21,7 @@ export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string
     idle: "/sprites/characters/grok9-idle-sheet.png?v=cel512",
     walk: "/sprites/characters/grok9-walk-sheet.png?v=canon1",
     run: "/sprites/characters/grok9-run-sheet.png?v=cel512",
-    jump: "/sprites/characters/grok9-jump-sheet.png?v=jumpv3",
+    jump: "/sprites/characters/grok9-jump-sheet.png?v=jumpv4",
     shoot: "/sprites/characters/grok9-shoot-sheet.png?v=cel512",
     standShoot: "/sprites/characters/grok9-stand-shoot-sheet.png?v=cel512",
   },
@@ -35,29 +35,174 @@ export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string
   },
 };
 
-/**
- * Grok-9 jump v3 shifts airborne bodies right inside the 512 cell so trailing
- * boot flames stay inside the frame. Source-pixel shift vs the idle body center.
- */
-const GROK_JUMP_BODY_SHIFT = [0, 19, 22, 28, 23, 42, 23, 28];
+/** Upright Goblin hop used when a jump has almost no horizontal speed. */
+export const GOBLIN_JUMP_VERTICAL_SRC =
+  "/sprites/characters/goblin-jump-vertical-sheet.png?v=jumpv4";
 
-/** Trailing boot heel in the facing-right 512 cell, where the baked flame leaves the sole. */
-export const GROK_JUMP_HEEL: { x: number; y: number }[] = [
-  { x: 250, y: 478 },
-  { x: 210, y: 418 },
-  { x: 208, y: 412 },
-  { x: 226, y: 408 },
-  { x: 168, y: 430 },
-  { x: 268, y: 448 },
-  { x: 250, y: 456 },
-  { x: 250, y: 472 },
+export type SoleAnchor = {
+  px: { x: number; y: number };
+  norm: { x: number; y: number };
+  flame_dir: { x: number; y: number };
+  sole_tilt_deg: number;
+};
+
+export type GrokJumpFrameAnchor = {
+  frame: number;
+  left: SoleAnchor;
+  right: SoleAnchor;
+  hips_px: { x: number; y: number };
+};
+
+/**
+ * Exact per-frame boot-sole anchors from grok9-jump-sole-anchors.json.
+ * Cell space is 512px, origin top-left, y down. Hips stay at x=256.1.
+ */
+export const GROK9_JUMP_SOLE_ANCHORS: GrokJumpFrameAnchor[] = [
+  {
+    frame: 0,
+    left: {
+      px: { x: 255.3, y: 478.2 },
+      norm: { x: 0.4987, y: 0.934 },
+      flame_dir: { x: -0.0, y: 1.0 },
+      sole_tilt_deg: 0.0,
+    },
+    right: {
+      px: { x: 274.5, y: 479.7 },
+      norm: { x: 0.5362, y: 0.9369 },
+      flame_dir: { x: -0.0, y: 1.0 },
+      sole_tilt_deg: 0.0,
+    },
+    hips_px: { x: 256.1, y: 284.4 },
+  },
+  {
+    frame: 1,
+    left: {
+      px: { x: 257.3, y: 454.6 },
+      norm: { x: 0.5026, y: 0.888 },
+      flame_dir: { x: -0.105, y: 0.995 },
+      sole_tilt_deg: 6.0,
+    },
+    right: {
+      px: { x: 277.3, y: 429.5 },
+      norm: { x: 0.5416, y: 0.8389 },
+      flame_dir: { x: -0.07, y: 0.998 },
+      sole_tilt_deg: 4.0,
+    },
+    hips_px: { x: 256.1, y: 222.9 },
+  },
+  {
+    frame: 2,
+    left: {
+      px: { x: 258.1, y: 438.0 },
+      norm: { x: 0.504, y: 0.8555 },
+      flame_dir: { x: -0.07, y: 0.998 },
+      sole_tilt_deg: 4.0,
+    },
+    right: {
+      px: { x: 282.3, y: 399.7 },
+      norm: { x: 0.5514, y: 0.7806 },
+      flame_dir: { x: -0.035, y: 0.999 },
+      sole_tilt_deg: 2.0,
+    },
+    hips_px: { x: 256.1, y: 197.9 },
+  },
+  {
+    frame: 3,
+    left: {
+      px: { x: 249.6, y: 433.6 },
+      norm: { x: 0.4874, y: 0.8469 },
+      flame_dir: { x: -0.07, y: 0.998 },
+      sole_tilt_deg: 4.0,
+    },
+    right: {
+      px: { x: 275.2, y: 415.5 },
+      norm: { x: 0.5375, y: 0.8115 },
+      flame_dir: { x: -0.07, y: 0.998 },
+      sole_tilt_deg: 4.0,
+    },
+    hips_px: { x: 256.1, y: 204.5 },
+  },
+  {
+    frame: 4,
+    left: {
+      px: { x: 276.9, y: 435.3 },
+      norm: { x: 0.5409, y: 0.8502 },
+      flame_dir: { x: -0.174, y: 0.985 },
+      sole_tilt_deg: 10.0,
+    },
+    right: {
+      px: { x: 298.9, y: 400.1 },
+      norm: { x: 0.5838, y: 0.7814 },
+      flame_dir: { x: -0.242, y: 0.97 },
+      sole_tilt_deg: 14.0,
+    },
+    hips_px: { x: 256.1, y: 266.5 },
+  },
+  {
+    frame: 5,
+    left: {
+      px: { x: 266.2, y: 441.9 },
+      norm: { x: 0.5199, y: 0.8631 },
+      flame_dir: { x: -0.087, y: 0.996 },
+      sole_tilt_deg: 5.0,
+    },
+    right: {
+      px: { x: 272.8, y: 436.1 },
+      norm: { x: 0.5328, y: 0.8518 },
+      flame_dir: { x: -0.052, y: 0.999 },
+      sole_tilt_deg: 3.0,
+    },
+    hips_px: { x: 256.1, y: 210.4 },
+  },
+  {
+    frame: 6,
+    left: {
+      px: { x: 263.1, y: 458.8 },
+      norm: { x: 0.5139, y: 0.8962 },
+      flame_dir: { x: -0.035, y: 0.999 },
+      sole_tilt_deg: 2.0,
+    },
+    right: {
+      px: { x: 273.4, y: 461.5 },
+      norm: { x: 0.534, y: 0.9014 },
+      flame_dir: { x: -0.035, y: 0.999 },
+      sole_tilt_deg: 2.0,
+    },
+    hips_px: { x: 256.1, y: 227.9 },
+  },
+  {
+    frame: 7,
+    left: {
+      px: { x: 255.3, y: 478.0 },
+      norm: { x: 0.4987, y: 0.9335 },
+      flame_dir: { x: -0.0, y: 1.0 },
+      sole_tilt_deg: 0.0,
+    },
+    right: {
+      px: { x: 278.8, y: 479.5 },
+      norm: { x: 0.5445, y: 0.9364 },
+      flame_dir: { x: -0.0, y: 1.0 },
+      sole_tilt_deg: 0.0,
+    },
+    hips_px: { x: 256.1, y: 286.6 },
+  },
 ];
 
-/** World-space X nudge so a shifted jump body stays lined up with idle/run. */
-export function grokJumpAlignX(frame: number, facing: number): number {
+export function grokJumpFrameAnchor(frame: number): GrokJumpFrameAnchor {
   const fi = ((frame % HERO_FRAME_COUNT) + HERO_FRAME_COUNT) % HERO_FRAME_COUNT;
-  const world = (GROK_JUMP_BODY_SHIFT[fi] ?? 0) * (HERO_CELL_DRAW / HERO_HD_FRAME_SIZE);
-  return facing < 0 ? world : -world;
+  return GROK9_JUMP_SOLE_ANCHORS[fi] ?? GROK9_JUMP_SOLE_ANCHORS[0]!;
+}
+
+/** Hip pivot in normalized cell space. Goblin uses a stable pelvis estimate. */
+export function heroJumpPivot(
+  character: "grok" | "goblin",
+  frame: number,
+): { x: number; y: number } {
+  if (character === "grok") {
+    const hips = grokJumpFrameAnchor(frame).hips_px;
+    return { x: hips.x / HERO_HD_FRAME_SIZE, y: hips.y / HERO_HD_FRAME_SIZE };
+  }
+  return { x: 0.5, y: 0.48 };
 }
 
 /** Gun-barrel pixel in the 256² shoot cell, facing right. */
@@ -161,6 +306,61 @@ export function heroMuzzleWorld(
   };
 }
 
+export function heroJumpPivotWorld(
+  pose: HeroDrawPose,
+  pivot: { x: number; y: number },
+): { x: number; y: number } {
+  return {
+    x: pose.cellLeft + pivot.x * pose.frameW * pose.scale,
+    y: pose.cellTop + pivot.y * pose.frameH * pose.scale,
+  };
+}
+
+/** Map a facing-right cell pixel into world space after flip + hip tilt. */
+export function heroCellToWorld(
+  pose: HeroDrawPose,
+  cellX: number,
+  cellY: number,
+  flip: boolean,
+  tilt: number,
+  pivot: { x: number; y: number },
+): { x: number; y: number } {
+  const localX = flip ? pose.frameW - cellX : cellX;
+  const x = pose.cellLeft + localX * pose.scale;
+  const y = pose.cellTop + cellY * pose.scale;
+  if (Math.abs(tilt) < 1e-5) return { x, y };
+  const origin = heroJumpPivotWorld(pose, pivot);
+  const dx = x - origin.x;
+  const dy = y - origin.y;
+  const c = Math.cos(tilt);
+  const s = Math.sin(tilt);
+  return { x: origin.x + dx * c - dy * s, y: origin.y + dx * s + dy * c };
+}
+
+/**
+ * Put the canvas in facing-right cell space (origin = cell top-left) after
+ * optional hip tilt and facing flip. Caller must save/restore.
+ */
+export function applyHeroJumpTransform(
+  ctx: CanvasRenderingContext2D,
+  pose: HeroDrawPose,
+  flip: boolean,
+  tilt: number,
+  pivot: { x: number; y: number },
+) {
+  const dw = pose.frameW * pose.scale;
+  const dh = pose.frameH * pose.scale;
+  const origin = heroJumpPivotWorld(pose, pivot);
+  ctx.translate(origin.x, origin.y);
+  if (Math.abs(tilt) > 1e-5) ctx.rotate(tilt);
+  if (flip) {
+    ctx.scale(-1, 1);
+    ctx.translate(-(1 - pivot.x) * dw, -pivot.y * dh);
+  } else {
+    ctx.translate(-pivot.x * dw, -pivot.y * dh);
+  }
+}
+
 export function drawHeroActionFrame(
   ctx: CanvasRenderingContext2D,
   img: CanvasImageSource,
@@ -184,4 +384,21 @@ export function drawHeroActionFrame(
     ctx.drawImage(img, sx, 0, frameW, frameH, pose.cellLeft, pose.cellTop, dw, dh);
   }
   ctx.restore();
+}
+
+/** Draw a jump/action frame after `applyHeroJumpTransform` (facing-right local space). */
+export function drawHeroActionFrameLocal(
+  ctx: CanvasRenderingContext2D,
+  img: CanvasImageSource,
+  frame: number,
+  pose: HeroDrawPose,
+) {
+  const { frameW, frameH } = heroFrameMetrics(img);
+  const fi = ((frame % HERO_FRAME_COUNT) + HERO_FRAME_COUNT) % HERO_FRAME_COUNT;
+  const sx = fi * frameW;
+  const dw = frameW * pose.scale;
+  const dh = frameH * pose.scale;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, sx, 0, frameW, frameH, 0, 0, dw, dh);
 }
