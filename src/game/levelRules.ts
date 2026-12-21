@@ -3,7 +3,7 @@ import type { LevelDef, Platform } from "./types";
 const TILE = 40;
 
 function checkpoint(x: number, y: number, id: string): Platform {
-  return { x, y: y - 60, w: 28, h: 70, kind: "checkpoint", id, active: false };
+  return { x, y: y - 70, w: 28, h: 70, kind: "checkpoint", id, active: false };
 }
 
 function walkable(p: Platform) {

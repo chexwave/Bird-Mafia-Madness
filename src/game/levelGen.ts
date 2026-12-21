@@ -17,6 +17,9 @@ import {
   type PlatformForm,
   type PowerSeed,
 } from "./types";
+import { snapCheckpointsToSurfaces } from "./checkpointSnap";
+import { assignEnemyKinds } from "./enemyRoster";
+import { bossSupplyPads } from "./supplyPads";
 
 type Theme = NonNullable<LevelDef["theme"]>;
 
@@ -181,7 +184,8 @@ function spikes(x: number, y: number, wTiles: number): Platform {
   return { x: x * TILE, y: y * TILE + 18, w: wTiles * TILE, h: 22, kind: "hazard" };
 }
 function checkpoint(x: number, y: number, id: string): Platform {
-  return { x: x * TILE, y: y * TILE - 60, w: 28, h: 70, kind: "checkpoint", id, active: false };
+  // Pole height is 70px; base sits on the platform top passed in as tile Y.
+  return { x: x * TILE, y: y * TILE - 70, w: 28, h: 70, kind: "checkpoint", id, active: false };
 }
 function goal(x: number, y: number): Platform {
   return { x: x * TILE, y: y * TILE - 80, w: 40, h: 90, kind: "goal", id: "goal" };
@@ -1926,6 +1930,55 @@ function withChaosGem(L: LevelDef): LevelDef {
   return L;
 }
 
+/** A Hex sitting on the opening screen is not a reward. Park it on a later perch. */
+function relocateEarlyChaos(L: LevelDef): LevelDef {
+  if (L.boss || !L.chaosGem) return L;
+  const gem = L.chaosGem;
+  const vertical = L.height > L.width * 1.35;
+  const early = vertical
+    ? L.spawn.y > L.height * 0.55
+      ? gem.y > L.height * 0.72
+      : gem.y < L.height * 0.28
+    : gem.x < L.width * 0.28;
+  if (!early) return L;
+
+  const supports = L.platforms.filter(
+    (p) =>
+      (p.kind === "solid" || p.kind === "oneway" || p.kind === "moving" || p.kind === "conveyor") &&
+      p.w >= 64,
+  );
+  let best: Platform | null = null;
+  let bestScore = Infinity;
+  const targetX = L.width * 0.62;
+  const targetY = L.height * 0.42;
+  for (const p of supports) {
+    const cx = p.x + p.w * 0.5;
+    if (!vertical && cx < L.width * 0.4) continue;
+    if (vertical && (p.y < L.height * 0.28 || p.y > L.height * 0.7)) continue;
+    const elevated = p.y < L.height * 0.78 ? 0 : 80;
+    const score = vertical ? Math.abs(p.y - targetY) + elevated : Math.abs(cx - targetX) + elevated + p.y * 0.04;
+    if (score < bestScore) {
+      best = p;
+      bestScore = score;
+    }
+  }
+  if (!best) return L;
+  gem.x = best.x + best.w * 0.5 - gem.w * 0.5;
+  gem.y = best.y - gem.h - 18;
+  return L;
+}
+
+export function finalizeLevel(L: LevelDef): LevelDef {
+  const op = L.operation ?? 1;
+  const slot = (L.id - 1) % 10;
+  L.platforms = snapCheckpointsToSurfaces(L.platforms);
+  L.birds = assignEnemyKinds(L.birds, op, slot);
+  if (L.boss || slot === 9) {
+    L.supplyPads = bossSupplyPads(L.platforms, L.width, L.height);
+  }
+  return relocateEarlyChaos(withChaosGem(L));
+}
+
 
 function buildHorde(opIdx: number, slot: number): LevelDef {
   const op = OPERATIONS[opIdx]!;
@@ -2071,7 +2124,7 @@ function buildLevel(opIdx: number, slot: number): LevelDef {
 }
 
 export function buildGeneratedLevel(opIdx: number, slot: number): LevelDef {
-  return withChaosGem(buildLevel(opIdx, slot));
+  return finalizeLevel(buildLevel(opIdx, slot));
 }
 
 export const CAMPAIGN: LevelDef[] = (() => {

@@ -7,6 +7,8 @@ import {
   heroDrawPose,
   heroImgKey,
   heroMuzzleWorld,
+  grokJumpAlignX,
+  GROK_JUMP_HEEL,
   type HeroAction,
 } from "./heroSprites";
 import { CAMPAIGN } from "./campaign";
@@ -63,7 +65,15 @@ import type {
   Rect,
   WeaponId,
   AmmoPickup,
+  SupplyPad,
 } from "./types";
+import { snapCheckpointsToSurfaces } from "./checkpointSnap";
+import {
+  archetypeOf,
+  kindsForSlot,
+  maxConcurrentAggro,
+  type EnemyId,
+} from "./enemyRoster";
 
 const LEVELS = CAMPAIGN;
 
@@ -251,6 +261,7 @@ export class GameEngine {
   private coins: Coin[] = [];
   private birds: Bird[] = [];
   private ammoPickups: AmmoPickup[] = [];
+  private supplyPads: SupplyPad[] = [];
   private lasers: Laser[] = [];
   private fx = new ParticleSystem();
   private powerSeeds: PowerSeed[] = [];
@@ -680,22 +691,45 @@ export class GameEngine {
 
   private resetLevel(full: boolean) {
     const L = this.level;
-    this.platforms = L.platforms.map((p) => ({
-      ...p,
-      gone: p.job === "span" ? true : p.gone,
-      active: p.job === "span" ? false : p.active,
-      timer: 0,
-    }));
+    this.platforms = snapCheckpointsToSurfaces(
+      L.platforms.map((p) => ({
+        ...p,
+        gone: p.job === "span" ? true : p.gone,
+        active: p.job === "span" ? false : p.active,
+        timer: 0,
+      })),
+    );
     this.coins = L.coins.map((c, i) => ({ ...c, collected: false, bob: i * 0.4 }));
-    this.birds = L.birds.map((b) => ({
-      ...b,
-      w: Math.round(b.w * BIRD_SCALE),
-      h: Math.round(b.h * BIRD_SCALE),
-      frame: 0,
-      t: Math.random() * 10,
-      dead: false,
-    }));
+    this.birds = L.birds.map((b) => {
+      const kind = (b.kind ?? "pigeon") as EnemyId;
+      const arch = archetypeOf(kind);
+      const scale = BIRD_SCALE * arch.visual.scale;
+      const hp = Math.max(1, b.hp || arch.hp);
+      return {
+        ...b,
+        kind,
+        w: Math.round(Math.max(48, b.w) * scale),
+        h: Math.round(Math.max(36, b.h) * scale),
+        hp,
+        maxHp: hp,
+        frame: 0,
+        t: Math.random() * 10,
+        dead: false,
+        homeX: b.x,
+        homeY: b.y,
+        facing: b.vx >= 0 ? 1 : -1,
+        fireCd: 0.4 + Math.random() * 0.8,
+        guard: arch.behavior === "shield" ? 3 : 0,
+        windup: 0,
+      };
+    });
     this.ammoPickups = L.ammo.map((a) => ({ ...a, collected: false }));
+    this.supplyPads = (L.supplyPads ?? []).map((p) => ({
+      ...p,
+      cooldown: 0,
+      recharge: p.kind === "ammo" ? 11 : 17,
+      ready: p.kind === "ammo",
+    }));
     // Power-surge diamonds (OVR, HOM, …) are not Hexes. The level only plants the Hex.
     this.powerSeeds = [];
     this.placeChaosGem();
@@ -1009,10 +1043,8 @@ export class GameEngine {
       this.jetpacking = true;
       // Continuous gentle lift — rises over time while held
       this.pvy = Math.max(this.pvy - 520 * dt, -165);
-      this.fx.jetpack(
-        this.px + PLAYER_W * 0.5 + (Math.random() - 0.5) * 16,
-        this.py + PLAYER_H - 2,
-      );
+      const heel = this.grokBootHeelWorld();
+      this.fx.jetpack(heel.x, heel.y, this.facing);
     } else if (!inp.jump) {
       this.jetpacking = false;
     }
@@ -1104,6 +1136,7 @@ export class GameEngine {
 
     this.updateBirds(dt);
     this.updateBoss(dt);
+    this.tickSupply(dt);
     this.updateLasers(dt);
     this.updateParticles(dt);
     this.updateHazards(dt);
@@ -1750,69 +1783,214 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private killBird(b: Bird) {
+    if (b.dead) return;
+    b.dead = true;
+    b.hitFlash = 0.15;
+    const arch = archetypeOf(b.kind);
+    this.score += arch.score;
+    this.fx.birdDeath(b.x + b.w * 0.5, b.y + b.h * 0.5);
+    if (Math.random() < arch.dropChance) {
+      this.coins.push({
+        x: b.x + b.w * 0.3,
+        y: b.y,
+        w: 28,
+        h: 28,
+        collected: false,
+        bob: Math.random(),
+      });
+    }
+  }
+
+  private fireEnemyShot(b: Bird, vx: number, vy: number, dmg: number, color: string, grav = 0) {
+    this.lasers.push({
+      x: b.x + b.w * 0.45,
+      y: b.y + b.h * 0.4,
+      w: grav ? 16 : 12,
+      h: grav ? 16 : 12,
+      vx,
+      vy,
+      life: grav ? 2.8 : 2.1,
+      dmg,
+      color,
+      fromPlayer: false,
+      grav: grav || undefined,
+    });
+    this.fx.muzzle(b.x + b.w * 0.5, b.y + b.h * 0.5, color, Math.sign(vx) || 1);
+  }
+
   private updateBirds(dt: number) {
+    const op = opOfLevel(this.level.id).id;
+    const slot = (this.level.id - 1) % 10;
+    const cap = maxConcurrentAggro(op, slot);
+    const live = this.birds.filter((b) => !b.dead);
+    const ranked = live
+      .map((b) => ({
+        b,
+        d: Math.hypot(b.x - this.px, b.y - this.py),
+      }))
+      .sort((a, c) => a.d - c.d);
+    const allowed = new Set(ranked.slice(0, cap).map((r) => r.b));
+
     for (const b of this.birds) {
       if (b.dead) continue;
+      const arch = archetypeOf(b.kind);
       if (b.hitFlash && b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
       if (b.windup && b.windup > 0) b.windup = Math.max(0, b.windup - dt);
-
+      b.fireCd = Math.max(0, (b.fireCd ?? 0) - dt);
       b.t += dt;
-      // Faster flap when diving / winding up
-      const flapRate = (b.windup && b.windup > 0) || b.vy > 40 ? 14 : 8;
+      const flapRate = (b.windup && b.windup > 0) || Math.abs(b.vy) > 40 ? 14 : 8;
       b.frame = Math.floor(b.t * flapRate) % 4;
-      // Squash-stretch: compressed on upstroke, stretched on downstroke
       b.flap = 1 + Math.sin(b.t * flapRate * Math.PI * 0.5) * 0.12;
 
-      b.x += b.vx * dt;
-      // Idle hover — tighter when far, agitated near player
-      const near = Math.abs(b.x - this.px) < 260 && Math.abs(b.y - this.py) < 200;
-      const hoverAmp = near ? 42 : 28;
-      b.y += Math.sin(b.t * 3.2 + b.x * 0.01) * hoverAmp * dt;
-      if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+      const dx = this.px + 20 - (b.x + b.w * 0.5);
+      const dy = this.py + 30 - (b.y + b.h * 0.5);
+      const dist = Math.hypot(dx, dy);
+      const near = dist < arch.aggroRange;
+      const canAct = near && allowed.has(b);
+      b.facing = dx >= 0 ? 1 : -1;
 
-      // Telegraph dive when near player
-      if (near && (!b.windup || b.windup <= 0) && Math.random() < 0.012) {
-        b.windup = 0.45;
+      if (arch.behavior === "snipe") {
+        // Hold the perch. Drift back home if knocked loose.
+        const hx = b.homeX ?? b.x;
+        const hy = b.homeY ?? b.y;
+        b.x += (hx - b.x) * Math.min(1, 2.2 * dt);
+        b.y += (hy - b.y) * Math.min(1, 2.2 * dt) + Math.sin(b.t * 2.2) * 6 * dt;
+        b.vx = b.facing * arch.speed * 0.15;
+        if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+          b.windup = 0.72;
+          b.diveTx = this.px + 16;
+          b.diveTy = this.py + 28;
+          b.fireCd = arch.fireRate;
+        }
+        if (b.windup && b.windup > 0 && b.windup < 0.08) {
+          const ang = Math.atan2((b.diveTy ?? this.py) - b.y, (b.diveTx ?? this.px) - b.x);
+          this.fireEnemyShot(b, Math.cos(ang) * 340, Math.sin(ang) * 340, arch.projectileDamage, "#7ad7ff");
+          b.windup = 0;
+        }
+      } else if (arch.behavior === "dive") {
+        if (!b.windup || b.windup <= 0) {
+          b.x += b.vx * dt;
+          b.y += Math.sin(b.t * 2.6 + b.x * 0.01) * 26 * dt;
+          if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+          if (canAct && (b.fireCd ?? 0) <= 0) {
+            b.windup = 0.55;
+            b.diveTx = this.px + 10;
+            b.diveTy = this.py + 20;
+            b.fireCd = arch.fireRate;
+          }
+        } else if (b.windup < 0.12) {
+          const tx = b.diveTx ?? this.px;
+          const ty = b.diveTy ?? this.py;
+          const ang = Math.atan2(ty - b.y, tx - b.x);
+          b.vx = Math.cos(ang) * 280;
+          b.vy = Math.sin(ang) * 280;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.y > (b.homeY ?? b.y) + 160 || b.y > this.level.height - 80) {
+            b.vy = -120;
+            b.windup = 0;
+          }
+        }
+        b.vy *= 0.985;
+      } else if (arch.behavior === "shield") {
+        b.x += b.vx * dt;
+        b.y += Math.sin(b.t * 2.4) * 16 * dt;
+        if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+        if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+          b.windup = 0.48;
+          b.fireCd = arch.fireRate;
+        }
+        if (b.windup && b.windup > 0 && b.windup < 0.1) {
+          b.vx = (b.facing ?? 1) * 210;
+          b.vy = Math.sign(dy) * 40;
+        }
+        b.y += b.vy * dt;
+        b.vy *= 0.9;
+      } else if (arch.behavior === "lob") {
+        b.x += b.vx * dt * 0.7;
+        b.y += Math.sin(b.t * 2.1) * 18 * dt;
+        if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+        if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+          b.windup = 0.5;
+          b.diveTx = this.px;
+          b.fireCd = arch.fireRate;
+        }
+        if (b.windup && b.windup > 0 && b.windup < 0.08) {
+          const dir = Math.sign((b.diveTx ?? this.px) - b.x) || 1;
+          this.fireEnemyShot(b, dir * 150, -220, arch.projectileDamage, "#ff8a4a", 520);
+          b.windup = 0;
+        }
+      } else {
+        // Pigeon patrol / crow burst share the hover, crow fires a heavier volley.
+        b.x += (b.vx || arch.speed * (b.facing ?? 1)) * dt;
+        const hoverAmp = near ? 36 : 22;
+        b.y += Math.sin(b.t * 3.2 + b.x * 0.01) * hoverAmp * dt;
+        if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+        if (canAct && arch.behavior === "patrol" && (!b.windup || b.windup <= 0) && Math.random() < 0.01) {
+          b.windup = 0.4;
+        }
+        if (b.windup && b.windup > 0 && b.windup < 0.1 && Math.abs(b.vy) < 24 && arch.behavior === "patrol") {
+          b.vy = 150;
+          b.vx += Math.sign(dx) * 24;
+        }
+        b.y += b.vy * dt;
+        b.vy *= 0.96;
+        if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+          b.windup = arch.behavior === "burst" ? 0.42 : 0.28;
+          b.fireCd = arch.fireRate;
+        }
+        if (b.windup && b.windup > 0 && b.windup < 0.07) {
+          const shots = arch.behavior === "burst" ? 3 : 1;
+          for (let i = 0; i < shots; i++) {
+            const spread = (i - (shots - 1) / 2) * 46;
+            this.fireEnemyShot(
+              b,
+              Math.sign(dx || 1) * (arch.behavior === "burst" ? 240 : 190),
+              40 + spread * 0.15,
+              arch.projectileDamage,
+              arch.behavior === "burst" ? "#ffcc66" : "#ff4466",
+            );
+          }
+          b.windup = 0;
+        }
       }
-      if (b.windup && b.windup > 0 && b.windup < 0.12 && Math.abs(b.vy) < 20) {
-        // Commit dive toward player
-        b.vy = 160 + Math.random() * 40;
-        b.vx += Math.sign(this.px - b.x) * 30;
-      }
-      b.y += b.vy * dt;
-      b.vy *= 0.96;
 
       if (this.zapperT > 0 && aabb(this.playerBox(), b)) {
         b.hp -= 18 * dt;
         b.hitFlash = 0.15;
-        if (b.hp <= 0) {
-          b.dead = true;
-          this.score += 150;
-          this.fx.birdDeath(b.x + 24, b.y + 18);
-        }
+        if (b.hp <= 0) this.killBird(b);
       } else if (this.invuln <= 0 && !this.shielding && aabb(this.playerBox(), b)) {
-        this.hurt(18, -Math.sign(b.vx || 1) * 200);
+        this.hurt(arch.contactDamage, -Math.sign(b.vx || b.facing || 1) * 200);
       }
+    }
+  }
 
-      // Shot with brief windup glow
-      if (near && Math.random() < 0.006) {
-        if (!b.windup || b.windup <= 0) b.windup = 0.28;
+  private tickSupply(dt: number) {
+    if (!this.supplyPads.length) return;
+    const ammoLow = this.ammo < this.maxAmmo * 0.25;
+    const ammoEmpty = this.ammo <= 0;
+    for (const pad of this.supplyPads) {
+      if (pad.kind === "health") {
+        if (this.health >= this.maxHealth) {
+          pad.ready = false;
+          continue;
+        }
+        if (pad.ready) continue;
+        if (pad.cooldown > 0) pad.cooldown = Math.max(0, pad.cooldown - dt);
+        if (pad.cooldown <= 0) {
+          pad.ready = true;
+          pad.recharge = 17;
+        }
+        continue;
       }
-      if (b.windup && b.windup > 0 && b.windup < 0.08 && Math.random() < 0.35) {
-        this.lasers.push({
-          x: b.x + 10,
-          y: b.y + 20,
-          w: 12,
-          h: 12,
-          vx: Math.sign(this.px - b.x) * 200,
-          vy: 60 + Math.random() * 40,
-          life: 2,
-          dmg: 10,
-          color: "#ff4466",
-          fromPlayer: false,
-        });
-        // Muzzle puff
-        this.fx.muzzle(b.x + b.w * 0.5, b.y + b.h * 0.5, "#ff4466", Math.sign(this.px - b.x) || 1);
+      if (pad.ready) continue;
+      if (ammoEmpty && pad.cooldown > 5) pad.cooldown = 5;
+      const step = ammoLow && pad.cooldown > 5 ? dt * 1.8 : dt;
+      pad.cooldown = Math.max(0, pad.cooldown - step);
+      if (pad.cooldown <= 0) {
+        pad.ready = true;
+        pad.recharge = ammoLow ? 5 : 11;
       }
     }
   }
@@ -1858,6 +2036,7 @@ export class GameEngine {
         l.vy = l.vy * 0.88 + Math.sin(ang) * spd * 0.12;
       }
 
+      if (l.grav) l.vy += l.grav * dt;
       l.x += l.vx * dt;
       l.y += l.vy * dt;
       l.life -= dt;
@@ -1884,16 +2063,23 @@ export class GameEngine {
         for (const b of this.birds) {
           if (b.dead) continue;
           if (aabb(l, b)) {
-            b.hp -= l.dmg;
+            const arch = archetypeOf(b.kind);
+            const facing = b.facing ?? (b.vx >= 0 ? 1 : -1);
+            const fromFront = Math.sign(l.vx || 1) === -facing;
+            const heavy = l.dmg >= 16 || !!l.nova || !!l.pierce || this.overloadT > 0;
+            let dmg = l.dmg;
+            if (arch.behavior === "shield" && fromFront && !heavy && (b.guard ?? 0) > 0) {
+              b.guard = (b.guard ?? 0) - 1;
+              dmg = Math.max(0, l.dmg * 0.15);
+              this.fx.hit(b.x + b.w * 0.5, b.y + b.h * 0.4, "#7ad7ff");
+            }
+            b.hp -= dmg;
             b.hitFlash = 0.28;
             if (!l.nova && !l.pierce) l.life = 0;
             this.fx.hit(b.x + 20, b.y + 16, l.color);
             gameAudio.play("hit", { volume: 0.45, rate: 1.2 });
             if (b.hp <= 0) {
-              b.dead = true;
-              b.hitFlash = 0.15;
-              this.score += 150;
-              this.fx.birdDeath(b.x + 24, b.y + 18);
+              this.killBird(b);
               gameAudio.play("coin", { volume: 0.35, rate: 0.8 });
             }
           }
@@ -2049,6 +2235,14 @@ export class GameEngine {
           frame: 0,
           t: 0,
           dead: false,
+          kind: (() => {
+            const pool = kindsForSlot(opOfLevel(this.level.id).id, (this.level.id - 1) % 10);
+            return pool[Math.floor(Math.random() * pool.length)] ?? "pigeon";
+          })(),
+          homeX: b.x,
+          homeY: b.y + 40,
+          fireCd: 1.2,
+          guard: 0,
         });
       }
     } else {
@@ -2244,6 +2438,25 @@ export class GameEngine {
         this.powerPulse = 0.35;
         this.chromPulse = Math.max(this.chromPulse, 0.18);
       }
+    }
+    for (const pad of this.supplyPads) {
+      if (!pad.ready) continue;
+      const crate = { x: pad.x - 4, y: pad.y - 30, w: pad.w + 8, h: 36 };
+      if (!aabb(box, crate) && !aabb(box, pad)) continue;
+      pad.ready = false;
+      if (pad.kind === "ammo") {
+        this.ammo = Math.min(this.maxAmmo, this.ammo + pad.amount);
+        pad.recharge = this.ammo < this.maxAmmo * 0.25 ? 5 : 11;
+        pad.cooldown = pad.recharge;
+        this.fx.collect(pad.x + pad.w * 0.5, pad.y - 8, "#00f0ff", true);
+      } else {
+        this.health = Math.min(this.maxHealth, this.health + pad.amount);
+        pad.recharge = 17;
+        pad.cooldown = pad.recharge;
+        this.fx.collect(pad.x + pad.w * 0.5, pad.y - 8, "#ff6b81", true);
+      }
+      gameAudio.play("confirm", { volume: 0.55 });
+      this.powerPulse = 0.35;
     }
     for (const s of this.powerSeeds) {
       if (s.collected) continue;
@@ -2471,6 +2684,10 @@ export class GameEngine {
       this.drawAmmoPickup(ctx, a);
     }
 
+    for (const pad of this.supplyPads) {
+      this.drawSupplyPad(ctx, pad);
+    }
+
     for (const s of this.powerSeeds) {
       if (s.collected) continue;
       this.drawPowerSeed(ctx, s);
@@ -2528,9 +2745,11 @@ export class GameEngine {
       ctx.stroke();
       ctx.restore();
     }
-    // Grok jetpack flame (under feet)
-    if (this.jetpacking) {
-      this.drawJetpackFlame(ctx, this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 2);
+    // Jump v3 bakes boot flames into Grok-9's airborne frames. A second cone
+    // under the hitbox reads as a misplaced double flame, so hold-jetpack only
+    // adds a short plasma trail behind the trailing boot.
+    if (this.jetpacking && this.character === "grok") {
+      this.drawJetpackTrail(ctx);
     }
 
     this.fx.draw(ctx);
@@ -2832,29 +3051,135 @@ export class GameEngine {
   }
 
   private drawCoin(ctx: CanvasRenderingContext2D, c: Coin) {
-    const bob = Math.sin(c.bob * 4 + this.time * 2) * 5;
-    const by = c.y + bob;
+    const bob = Math.sin(c.bob * 4 + this.time * 2.4) * 8;
     const cx = c.x + c.w / 2;
-    const cy = by + c.h / 2;
-    // Spin: squash X with sine so the sprite “turns”
+    const cy = c.y + c.h / 2 + bob;
     const spin = Math.abs(Math.sin(c.bob * 5 + this.time * 4));
-    const scaleX = 0.35 + spin * 0.65;
+    const scaleX = 0.42 + spin * 0.58;
+    const r = 18;
+    ctx.save();
+    // Radiant golden-amber halo
+    const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+    halo.addColorStop(0, "rgba(255, 214, 90, 0.55)");
+    halo.addColorStop(0.55, "rgba(255, 168, 40, 0.22)");
+    halo.addColorStop(1, "rgba(255, 168, 40, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fill();
+    // Rotating shine rays
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.scale(scaleX, 1);
-    // Soft gold halo
-    ctx.shadowColor = "#ffcc33";
-    ctx.shadowBlur = 10 + spin * 6;
-    this.drawSpriteSheet(ctx, this.imgs.props, 0, -c.w / 2, -c.h / 2, c.w, c.h, false);
-    ctx.restore();
-    // Occasional sparkle
-    if (spin > 0.92) {
-      ctx.fillStyle = "#ffffff";
-      ctx.globalAlpha = 0.8;
-      ctx.fillRect(cx + 6, cy - 8, 2, 2);
-      ctx.fillRect(cx - 8, cy + 2, 2, 2);
-      ctx.globalAlpha = 1;
+    ctx.rotate(this.time * 1.6 + c.bob);
+    ctx.strokeStyle = "rgba(255, 244, 190, 0.85)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, -r - 4);
+      ctx.lineTo(0, -r - 12 - spin * 4);
+      ctx.stroke();
     }
+    ctx.restore();
+    ctx.translate(cx, cy);
+    ctx.scale(scaleX, 1);
+    ctx.shadowColor = "#ffbf3a";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#ffbf3a";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#1e0a28";
+    ctx.stroke();
+    ctx.fillStyle = "#ffe9a0";
+    ctx.beginPath();
+    ctx.arc(-4, -5, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e0a28";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("✦", 0, 1);
+    ctx.restore();
+    // Floating sparkle particles
+    for (let i = 0; i < 3; i++) {
+      const a = this.time * 2.2 + c.bob + i * 2.1;
+      const sx = cx + Math.cos(a) * (16 + i * 4);
+      const sy = cy - 10 + Math.sin(a * 1.3) * 12 - i * 3;
+      ctx.fillStyle = i === 1 ? "#fff6c8" : "#ffd56a";
+      ctx.globalAlpha = 0.55 + Math.sin(a * 3) * 0.35;
+      ctx.fillRect(sx, sy, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private drawSupplyPad(ctx: CanvasRenderingContext2D, pad: SupplyPad) {
+    const cx = pad.x + pad.w * 0.5;
+    const ammo = pad.kind === "ammo";
+    const col = ammo ? "#00f0ff" : "#ff6b81";
+    // Draw a taller readable crate so the pad reads on a portrait phone.
+    ctx.save();
+    // Glowing supply pad
+    ctx.fillStyle = "#140818";
+    ctx.beginPath();
+    ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#1e0a28";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = pad.ready ? 14 : 6;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(pad.x + 6, pad.y + 4, pad.w - 12, 4);
+    ctx.globalAlpha = 1;
+
+    if (pad.ready) {
+      const bob = Math.sin(this.time * 4 + pad.x) * 3;
+      const iy = pad.y - 34 + bob;
+      ctx.fillStyle = ammo ? "#083040" : "#3a1020";
+      ctx.strokeStyle = "#1e0a28";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.roundRect(pad.x + 2, iy, pad.w - 4, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = col;
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(ammo ? "AMMO" : "MED", cx, iy + 21);
+    } else if (pad.kind === "health" && this.health >= this.maxHealth) {
+      ctx.fillStyle = "#c9b8d4";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("FULL", cx, pad.y - 8);
+    } else {
+      // Cooldown ring / recharge bar
+      const pct = pad.recharge > 0 ? 1 - pad.cooldown / pad.recharge : 1;
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, pad.y - 16, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.beginPath();
+      ctx.arc(cx, pad.y - 16, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, pct));
+      ctx.stroke();
+      ctx.fillStyle = "#1a1020";
+      ctx.fillRect(pad.x, pad.y - 6, pad.w, 4);
+      ctx.fillStyle = col;
+      ctx.fillRect(pad.x, pad.y - 6, pad.w * Math.max(0, pct), 4);
+    }
+    ctx.restore();
   }
 
   private drawAmmoPickup(ctx: CanvasRenderingContext2D, a: AmmoPickup) {
@@ -2993,34 +3318,59 @@ export class GameEngine {
     const meta = CHAOS_META[g.id];
     const col = meta.color;
     const glow = meta.glow;
-    const by = g.y + Math.sin(g.bob * 5 + this.time * 3) * 7;
+    const by = g.y + Math.sin(g.bob * 5 + this.time * 3) * 10;
     const cx = g.x + g.w / 2;
     const cy = by + g.h / 2;
-    ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,0.4)";
-    ctx.beginPath();
-    ctx.ellipse(cx, g.y + g.h + 8, 16, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = col + "88";
-    ctx.fillRect(cx - 11, g.y + g.h - 2, 22, 5);
-    ctx.restore();
     const pulse = 0.7 + Math.sin(this.time * 4) * 0.3;
     ctx.save();
+    // Golden-amber halo so the Hex reads on a phone even before its color does
+    const halo = ctx.createRadialGradient(cx, cy, 6, cx, cy, 42);
+    halo.addColorStop(0, "rgba(255, 196, 64, 0.5)");
+    halo.addColorStop(0.6, "rgba(255, 168, 40, 0.16)");
+    halo.addColorStop(1, "rgba(255, 168, 40, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.time * 1.3);
+    ctx.strokeStyle = "rgba(255, 236, 170, 0.9)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(0, -34 - pulse * 4);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.beginPath();
+    ctx.ellipse(cx, g.y + g.h + 10, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 18 + pulse * 12;
+    ctx.shadowBlur = 20 + pulse * 12;
     ctx.translate(cx, cy);
     ctx.rotate(Math.sin(this.time * 1.4) * 0.08);
-    this.traceHex(ctx, 16);
+    this.traceHex(ctx, 22);
     ctx.fillStyle = col;
     ctx.fill();
-    ctx.strokeStyle = glow;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#1e0a28";
+    ctx.lineWidth = 3.5;
     ctx.stroke();
-    this.traceHex(ctx, 7);
+    this.traceHex(ctx, 9);
     ctx.fillStyle = "#ffffffd0";
     ctx.fill();
     ctx.restore();
-    this.drawHexTag(ctx, cx, cy + 28, HEX_CARD[g.id].tag, col);
+    for (let i = 0; i < 4; i++) {
+      const a = this.time * 2.4 + g.bob + i * 1.6;
+      ctx.fillStyle = i % 2 ? "#fff4c2" : glow;
+      ctx.globalAlpha = 0.7;
+      ctx.fillRect(cx + Math.cos(a) * 26, cy + Math.sin(a * 1.4) * 16 - 8, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    this.drawHexTag(ctx, cx, cy + 34, HEX_CARD[g.id].tag, col);
   }
 
   private traceHex(ctx: CanvasRenderingContext2D, r: number) {
@@ -4748,8 +5098,38 @@ export class GameEngine {
     const hit = (b.hitFlash ?? 0) > 0;
     const wind = (b.windup ?? 0) > 0;
     const windT = b.windup ?? 0;
+    const arch = archetypeOf(b.kind);
+    const face = b.facing ?? (b.vx >= 0 ? 1 : -1);
     ctx.save();
-    if (wind) {
+    if (wind && arch.behavior === "dive") {
+      ctx.strokeStyle = `rgba(255, 196, 80, ${0.35 + windT})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(b.diveTx ?? this.px, b.diveTy ?? this.py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (wind && arch.behavior === "snipe") {
+      ctx.strokeStyle = `rgba(122, 215, 255, ${0.4 + windT})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(b.diveTx ?? this.px, b.diveTy ?? this.py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (wind && arch.behavior === "lob") {
+      ctx.strokeStyle = "rgba(255, 138, 74, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      const dir = Math.sign((b.diveTx ?? this.px) - cx) || 1;
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(cx + dir * 70, cy - 70, cx + dir * 140, cy + 20);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (wind) {
       const warn = 20 + (0.45 - windT) * 50;
       ctx.strokeStyle = `rgba(255,80,60,${0.25 + windT})`;
       ctx.lineWidth = 2;
@@ -4766,13 +5146,100 @@ export class GameEngine {
       ctx.ellipse(cx, cy, b.w * 0.55, b.h * 0.48, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const flap = b.flap ?? 1;
-    const vis = 1.15;
-    const dw = b.w * (2 - flap) * vis;
-    const dh = b.h * flap * vis;
-    const dx = cx - dw / 2;
-    const dy = cy - dh / 2;
-    this.drawSpriteSheet(ctx, this.imgs.bird, b.frame, dx, dy, dw, dh, b.vx > 0);
+
+    // Cel-shaded silhouette so each Bird Mafia type reads on a phone.
+    const vis = arch.visual;
+    ctx.translate(cx, cy);
+    ctx.scale(face, 1);
+    const flap = (b.flap ?? 1) - 1;
+    ctx.fillStyle = vis.body;
+    ctx.strokeStyle = vis.outline;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, b.w * 0.42, b.h * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = vis.belly;
+    ctx.beginPath();
+    ctx.ellipse(2, 6, b.w * 0.22, b.h * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Wing
+    ctx.fillStyle = vis.accent;
+    ctx.beginPath();
+    ctx.ellipse(-4, -2 - flap * 10, b.w * 0.28, b.h * 0.16, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Head
+    ctx.fillStyle = vis.body;
+    ctx.beginPath();
+    ctx.arc(b.w * 0.28, -b.h * 0.16, b.h * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = vis.beak;
+    ctx.beginPath();
+    ctx.moveTo(b.w * 0.42, -b.h * 0.16);
+    ctx.lineTo(b.w * 0.62, -b.h * 0.1);
+    ctx.lineTo(b.w * 0.42, -b.h * 0.04);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(b.w * 0.32, -b.h * 0.2, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e0a28";
+    ctx.beginPath();
+    ctx.arc(b.w * 0.34, -b.h * 0.2, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (vis.gear === "fedora") {
+      ctx.fillStyle = "#1a1220";
+      ctx.fillRect(-6, -b.h * 0.42, b.w * 0.42, 5);
+      ctx.fillRect(2, -b.h * 0.58, b.w * 0.28, 12);
+      ctx.fillStyle = vis.accent;
+      ctx.fillRect(2, -b.h * 0.48, b.w * 0.28, 3);
+      // Chest plate
+      ctx.fillStyle = "#4a5568";
+      ctx.strokeStyle = vis.outline;
+      ctx.beginPath();
+      ctx.roundRect(-b.w * 0.16, -2, b.w * 0.34, b.h * 0.28, 4);
+      ctx.fill();
+      ctx.stroke();
+    } else if (vis.gear === "crest") {
+      ctx.fillStyle = vis.accent;
+      ctx.beginPath();
+      ctx.moveTo(b.w * 0.16, -b.h * 0.28);
+      ctx.lineTo(b.w * 0.22, -b.h * 0.52);
+      ctx.lineTo(b.w * 0.34, -b.h * 0.26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (vis.gear === "scope") {
+      ctx.strokeStyle = vis.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.w * 0.4, -b.h * 0.18, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#f4f1ea";
+      ctx.fillRect(-b.w * 0.1, -2, 8, b.h * 0.28);
+    } else if (vis.gear === "lid") {
+      ctx.fillStyle = "#8aa0b4";
+      ctx.strokeStyle = vis.outline;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(b.w * 0.38, 4, 8, b.h * 0.38, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = vis.accent;
+      ctx.fillRect(b.w * 0.34, -6, 4, 16);
+    } else if (vis.gear === "pouch") {
+      ctx.fillStyle = "#f0b24a";
+      ctx.strokeStyle = vis.outline;
+      ctx.beginPath();
+      ctx.ellipse(b.w * 0.34, b.h * 0.08, 10, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -4865,43 +5332,40 @@ export class GameEngine {
     ctx.restore();
   }
 
-  private drawJetpackFlame(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  /** Trailing boot heel in world space, flipped with facing and jump-frame alignment. */
+  private grokBootHeelWorld(): { x: number; y: number } {
+    const sheet = this.imgs[heroImgKey("grok", "jump")];
+    const frame = ((this.frame % 8) + 8) % 8;
+    const heel = GROK_JUMP_HEEL[frame] ?? GROK_JUMP_HEEL[2]!;
+    if (!sheet) {
+      return { x: this.px + PLAYER_W * 0.5 - this.facing * 10, y: this.py + PLAYER_H - 4 };
+    }
+    const pose = heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet);
+    const align = grokJumpAlignX(frame, this.facing);
+    const localX = this.facing < 0 ? pose.frameW - heel.x : heel.x;
+    return {
+      x: pose.cellLeft + align + localX * pose.scale,
+      y: pose.cellTop + heel.y * pose.scale,
+    };
+  }
+
+  /** Short cyan/magenta sparks trailing the baked boot flames while the jetpack is held. */
+  private drawJetpackTrail(ctx: CanvasRenderingContext2D) {
+    const heel = this.grokBootHeelWorld();
+    const back = -this.facing;
+    const flick = 0.75 + Math.sin(this.time * 26) * 0.2;
     ctx.save();
-    const flick = 0.85 + Math.sin(this.time * 28) * 0.15;
     ctx.globalCompositeOperation = "lighter";
-    // Wide additive bloom
-    const bloom = ctx.createRadialGradient(cx, cy + 8, 0, cx, cy + 10, 28);
-    bloom.addColorStop(0, "rgba(255,255,255,0.55)");
-    bloom.addColorStop(0.35, "rgba(0,240,255,0.35)");
-    bloom.addColorStop(1, "rgba(0,240,255,0)");
-    ctx.fillStyle = bloom;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 10, 18, 22 * flick, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Outer cyan cone
-    const g = ctx.createLinearGradient(cx, cy, cx, cy + 34 * flick);
-    g.addColorStop(0, "rgba(255,255,255,0.95)");
-    g.addColorStop(0.22, "rgba(0,240,255,0.95)");
-    g.addColorStop(0.55, "rgba(255,43,214,0.35)");
-    g.addColorStop(1, "rgba(0,240,255,0)");
-    ctx.fillStyle = g;
-    ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 18;
-    ctx.beginPath();
-    ctx.moveTo(cx - 11, cy);
-    ctx.lineTo(cx + 11, cy);
-    ctx.lineTo(cx + 5 * flick, cy + 32 * flick);
-    ctx.lineTo(cx - 5 * flick, cy + 32 * flick);
-    ctx.closePath();
-    ctx.fill();
-    // Hot core
-    ctx.fillStyle = "rgba(220,255,255,0.95)";
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy);
-    ctx.lineTo(cx + 4, cy);
-    ctx.lineTo(cx, cy + 18 * flick);
-    ctx.closePath();
-    ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4;
+      const x = heel.x + back * (6 + t * 22) * flick;
+      const y = heel.y + 2 + t * 8;
+      ctx.globalAlpha = (1 - t) * 0.7;
+      ctx.fillStyle = i % 2 === 0 ? "#00f0ff" : "#ff2bd6";
+      ctx.beginPath();
+      ctx.arc(x, y, 2.4 - t * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -5072,7 +5536,9 @@ export class GameEngine {
       if (!ready) return;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
-      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x, y, dw, dh, squash, sheet), flip);
+      const jumpSheet = this.character === "grok" ? this.imgs[heroImgKey("grok", "jump")] : undefined;
+      const align = jumpSheet && sheet === jumpSheet ? grokJumpAlignX(frame, flip ? -1 : 1) : 0;
+      drawHeroActionFrame(ctx, sheet, frame, heroDrawPose(x + align, y, dw, dh, squash, sheet), flip);
       return;
     }
     this.drawSpriteSheet(ctx, sheet, frame, x, y, dw, dh, flip);
@@ -5334,6 +5800,32 @@ export class GameEngine {
         this.camY = this.py - VIEW_H * 0.5;
         return { x: s.x, y: s.y, w: s.w, h: s.h, kind: s.kind };
       },
+      lookAt: (x: number, y: number) => {
+        this.px = x - PLAYER_W * 0.5;
+        this.py = y - PLAYER_H;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.camX = Math.max(0, Math.min(Math.max(0, this.level.width - VIEW_W), x - VIEW_W * 0.42));
+        this.camY = y - VIEW_H * 0.62;
+        const maxCamY = this.level.height - VIEW_H;
+        const minCamY = Math.min(0, maxCamY);
+        this.camY = Math.max(minCamY, Math.min(maxCamY, this.camY));
+        return { x: this.px, y: this.py, camX: this.camX, camY: this.camY };
+      },
+      wound: () => {
+        this.health = Math.max(1, this.health - 45);
+      },
+      snapshot: () => ({
+        checkpoints: this.platforms
+          .filter((p) => p.kind === "checkpoint")
+          .map((p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h, base: p.y + p.h })),
+        seed: this.chaosGem
+          ? { x: this.chaosGem.x, y: this.chaosGem.y, id: this.chaosGem.id }
+          : null,
+        birds: this.birds.filter((b) => !b.dead).map((b) => ({ kind: b.kind, x: b.x, y: b.y })),
+        pads: this.supplyPads.map((p) => ({ kind: p.kind, x: p.x, y: p.y, ready: p.ready })),
+        coins: this.coins.filter((c) => !c.collected).slice(0, 4).map((c) => ({ x: c.x, y: c.y })),
+      }),
       setKeys: (codes: string[]) => input.setKeys(codes),
       assertLeft: () => this.facing < 0 || this.pvx < 0,
       assertRight: () => this.facing > 0 || this.pvx > 0,
@@ -5361,6 +5853,15 @@ declare global {
       armCheckpoint: () => { id: string | null; spawnX: number; spawnY: number; platY: number };
       standOnSpring: () => { x: number; y: number; springY: number };
       goToSeed: () => { x: number; y: number; w: number; h: number; kind: string };
+      lookAt: (x: number, y: number) => { x: number; y: number; camX: number; camY: number };
+      snapshot: () => {
+        checkpoints: { id?: string; x: number; y: number; w: number; h: number; base: number }[];
+        seed: { x: number; y: number; id: string } | null;
+        birds: { kind?: string; x: number; y: number }[];
+        pads: { kind: string; x: number; y: number; ready: boolean }[];
+        coins: { x: number; y: number }[];
+      };
+      wound: () => void;
       setKeys: (codes: string[]) => void;
       assertLeft: () => boolean;
       assertRight: () => boolean;

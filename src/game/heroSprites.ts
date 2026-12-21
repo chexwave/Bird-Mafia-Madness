@@ -21,7 +21,7 @@ export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string
     idle: "/sprites/characters/grok9-idle-sheet.png?v=cel512",
     walk: "/sprites/characters/grok9-walk-sheet.png?v=canon1",
     run: "/sprites/characters/grok9-run-sheet.png?v=cel512",
-    jump: "/sprites/characters/grok9-jump-sheet.png?v=cel512",
+    jump: "/sprites/characters/grok9-jump-sheet.png?v=jumpv3",
     shoot: "/sprites/characters/grok9-shoot-sheet.png?v=cel512",
     standShoot: "/sprites/characters/grok9-stand-shoot-sheet.png?v=cel512",
   },
@@ -29,11 +29,36 @@ export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string
     idle: "/sprites/characters/goblin-idle-sheet.png?v=cel512",
     walk: "/sprites/characters/goblin-walk-sheet.png?v=canon1",
     run: "/sprites/characters/goblin-run-sheet.png?v=cel512",
-    jump: "/sprites/characters/goblin-jump-sheet.png?v=cel512",
+    jump: "/sprites/characters/goblin-jump-sheet.png?v=jumpv3",
     shoot: "/sprites/characters/goblin-shoot-sheet.png?v=cel512",
     standShoot: "/sprites/characters/goblin-stand-shoot-sheet.png?v=cel512",
   },
 };
+
+/**
+ * Grok-9 jump v3 shifts airborne bodies right inside the 512 cell so trailing
+ * boot flames stay inside the frame. Source-pixel shift vs the idle body center.
+ */
+const GROK_JUMP_BODY_SHIFT = [0, 19, 22, 28, 23, 42, 23, 28];
+
+/** Trailing boot heel in the facing-right 512 cell, where the baked flame leaves the sole. */
+export const GROK_JUMP_HEEL: { x: number; y: number }[] = [
+  { x: 250, y: 478 },
+  { x: 210, y: 418 },
+  { x: 208, y: 412 },
+  { x: 226, y: 408 },
+  { x: 168, y: 430 },
+  { x: 268, y: 448 },
+  { x: 250, y: 456 },
+  { x: 250, y: 472 },
+];
+
+/** World-space X nudge so a shifted jump body stays lined up with idle/run. */
+export function grokJumpAlignX(frame: number, facing: number): number {
+  const fi = ((frame % HERO_FRAME_COUNT) + HERO_FRAME_COUNT) % HERO_FRAME_COUNT;
+  const world = (GROK_JUMP_BODY_SHIFT[fi] ?? 0) * (HERO_CELL_DRAW / HERO_HD_FRAME_SIZE);
+  return facing < 0 ? world : -world;
+}
 
 /** Gun-barrel pixel in the 256² shoot cell, facing right. */
 export const HERO_MUZZLE: Record<"grok" | "goblin", { x: number; y: number }> = {

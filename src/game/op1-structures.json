@@ -22,7 +22,7 @@
     "l6": "narrow tube, 60-tile required climb, cage at top, door after flock, no van part",
     "l7": "22-tile dump, 32-tile wall, 28-tile shock descent, two optional SHOOT cages",
     "l8": "approach first, eight springs over eight shocks, wall at the end",
-    "l9": "extra long plateau, seed early, Don arrives at the far end and does not fight",
+    "l9": "extra long plateau, seed on a mid-plateau perch, Don arrives at the far end and does not fight",
     "l10": "Don Corvone boss arena, three phases, extract, Honey Bun is in another canyon"
   },
   "levels": [
@@ -568,12 +568,12 @@
         }
       ],
       "chaos": {
-        "x": 24.0,
-        "y": 12.7,
+        "x": 157.0,
+        "y": 11.6,
         "w": 0.9,
         "h": 0.9,
         "id": "crimson",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -1617,12 +1617,12 @@
         }
       ],
       "chaos": {
-        "x": 20.0,
-        "y": 8.7,
+        "x": 219.0,
+        "y": 8.6,
         "w": 0.9,
         "h": 0.9,
         "id": "azure",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -2151,12 +2151,12 @@
         }
       ],
       "chaos": {
-        "x": 20.0,
-        "y": 8.7,
+        "x": 186.0,
+        "y": 6.6,
         "w": 0.9,
         "h": 0.9,
         "id": "magenta",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -2749,12 +2749,12 @@
         }
       ],
       "chaos": {
-        "x": 20.0,
-        "y": 16.7,
+        "x": 215.0,
+        "y": 3.6,
         "w": 0.9,
         "h": 0.9,
         "id": "lime",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -2949,7 +2949,7 @@
         },
         {
           "x": 4.0,
-          "y": 48.5,
+          "y": 44.25,
           "w": 0.7,
           "h": 1.75,
           "kind": "checkpoint",
@@ -2957,7 +2957,7 @@
         },
         {
           "x": 18.0,
-          "y": 28.5,
+          "y": 24.25,
           "w": 0.7,
           "h": 1.75,
           "kind": "checkpoint",
@@ -3133,12 +3133,12 @@
         }
       ],
       "chaos": {
-        "x": 4.0,
-        "y": 48.7,
+        "x": 18.0,
+        "y": 24.6,
         "w": 0.9,
         "h": 0.9,
         "id": "violet",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -3315,7 +3315,7 @@
         },
         {
           "x": 8.0,
-          "y": 54.5,
+          "y": 50.25,
           "w": 0.7,
           "h": 1.75,
           "kind": "checkpoint",
@@ -4097,12 +4097,12 @@
         }
       ],
       "chaos": {
-        "x": 20.0,
-        "y": 12.7,
+        "x": 193.0,
+        "y": 8.6,
         "w": 0.9,
         "h": 0.9,
         "id": "chartreuse",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -4122,7 +4122,7 @@
       "chaosColor": "#ff4fd8",
       "vertical": false,
       "boss": false,
-      "note": "Extra long plateau. 520 tiles, past the minute. Seed is early. Don arrives at the far end and does not fight here. Three checkpoints.",
+      "note": "Extra long plateau. 520 tiles, past the minute. Seed sits on a mid-plateau perch. Don arrives at the far end and does not fight here. Three checkpoints.",
       "acts": [
         {
           "id": "early",
@@ -4398,12 +4398,12 @@
         }
       ],
       "chaos": {
-        "x": 10.0,
-        "y": 14.7,
+        "x": 301.0,
+        "y": 11.6,
         "w": 0.9,
         "h": 0.9,
         "id": "fuchsia",
-        "placed": "authored"
+        "placed": "reward-perch"
       }
     },
     {
@@ -4625,8 +4625,8 @@
           "kind": "spring"
         },
         {
-          "x": 76.0,
-          "y": 12.5,
+          "x": 79.4,
+          "y": 12.25,
           "w": 0.7,
           "h": 1.75,
           "kind": "checkpoint",

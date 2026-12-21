@@ -1,5 +1,6 @@
 import { buildOp1FromPack } from "../op1Levels";
 import { ensureThreeCheckpoints } from "../levelRules";
+import { finalizeLevel } from "../levelGen";
 import { levelKeyOf } from "../progression";
 import type { LevelDef } from "../types";
 import { loadHandLevel, type RawLevel } from "./season1/loadHandLevel";
@@ -40,13 +41,19 @@ function stampKey(level: LevelDef): LevelDef {
   return { ...level, key: level.key ?? levelKeyOf(level.id) };
 }
 
+/** Snap flags, assign the Bird Mafia roster, stock boss pads, and park early Hex Seeds. */
+function polishLevel(level: LevelDef): LevelDef {
+  return stampKey(finalizeLevel(level));
+}
+
 export function buildSeason1Campaign(generated: (opIdx: number, slot: number) => LevelDef): LevelDef[] {
   const out: LevelDef[] = [];
-  for (let slot = 0; slot < 10; slot++) out.push(stampKey(buildOp1FromPack(slot)));
-  for (let slot = 0; slot < 10; slot++) out.push(stampKey(loadHandLevel(SEASON1.operations[1]!, OP2_RAW[slot]!)));
-  for (let slot = 0; slot < 10; slot++) out.push(stampKey(loadHandLevel(SEASON1.operations[2]!, OP3_RAW[slot]!)));
+  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(buildOp1FromPack(slot)));
+  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(loadHandLevel(SEASON1.operations[1]!, OP2_RAW[slot]!)));
+  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(loadHandLevel(SEASON1.operations[2]!, OP3_RAW[slot]!)));
   for (let op = 3; op < 10; op++) {
     for (let slot = 0; slot < 10; slot++) {
+      // generated() already finalizes; polish again is safe only if roster assignment is not repeated.
       out.push(stampKey(ensureThreeCheckpoints(generated(op, slot))));
     }
   }
