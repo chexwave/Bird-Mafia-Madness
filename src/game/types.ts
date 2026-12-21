@@ -1,4 +1,5 @@
 import type { ChaosId, PowerKind } from "./progression";
+import type { EnemyId } from "./enemyRoster";
 
 export type CharacterId = "grok" | "goblin";
 export type WeaponId =
@@ -55,6 +56,15 @@ export type Platform = Rect & {
 
 export type Coin = Rect & { collected: boolean; bob: number };
 export type AmmoPickup = Rect & { collected: boolean; amount: number };
+export type SupplyKind = "ammo" | "health";
+export type SupplyPadDef = Rect & { kind: SupplyKind; amount: number };
+export type SupplyPad = SupplyPadDef & {
+  /** Seconds until the pickup returns. 0 means the crate is sitting on the pad. */
+  cooldown: number;
+  /** Full recharge window used to draw the cooldown ring. */
+  recharge: number;
+  ready: boolean;
+};
 /** World pickup size — large enough to read against neon canyon art. */
 export const SEED_SIZE = 56;
 export type PowerSeed = Rect & {
@@ -74,6 +84,16 @@ export type Bird = Rect & {
   windup?: number;
   /** Flap squash-stretch (1 = neutral) */
   flap?: number;
+  kind?: EnemyId;
+  homeX?: number;
+  homeY?: number;
+  facing?: number;
+  fireCd?: number;
+  /** Remaining shield hits for the Seagull bruiser. */
+  guard?: number;
+  diveTx?: number;
+  diveTy?: number;
+  maxHp?: number;
 };
 export type Laser = Rect & {
   vx: number;
@@ -86,6 +106,8 @@ export type Laser = Rect & {
   bounces?: number;
   nova?: boolean;
   pierce?: boolean;
+  /** Downward acceleration for lobbed bombs. */
+  grav?: number;
 };
 export type Particle = {
   x: number;
@@ -131,6 +153,8 @@ export type LevelDef = {
   coins: Omit<Coin, "collected" | "bob">[];
   birds: Omit<Bird, "frame" | "t" | "dead" | "hitFlash">[];
   ammo: Omit<AmmoPickup, "collected">[];
+  /** Boss-arena supply pads. Empty on ordinary stages. */
+  supplyPads?: SupplyPadDef[];
   seeds?: Omit<PowerSeed, "collected" | "bob">[];
   disasterInterval: number;
   boss?: boolean;
