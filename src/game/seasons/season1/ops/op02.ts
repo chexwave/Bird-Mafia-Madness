@@ -9,9 +9,7 @@ export const OP02: OperationDef = {
   biome: "radio",
   signal: "Fragmented help that leads through denser patrols.",
   bgFar: "/sprites/biomes/op02/far.jpg",
-  bgMid: "/sprites/biomes/op02/mid.jpg",
   bgFallbackFar: "/sprites/bg/op1-far.jpg",
-  bgFallbackMid: "/sprites/bg/op1-mid.jpg",
   cagePart: "camshaft position sensor",
   levelNames: [
     ["Wire Nest", "Crumbs form a map of raven chatter"],

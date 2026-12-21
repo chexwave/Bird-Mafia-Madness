@@ -583,15 +583,7 @@ export class GameEngine {
           /* procedural fallback */
         }
       }
-      try {
-        this.imgs[`biome${tag}Mid`] = await loadImage(`/sprites/biomes/op${tag}/mid.jpg`);
-      } catch {
-        try {
-          this.imgs[`biome${tag}Mid`] = await loadImage("/sprites/bg/op1-mid.jpg");
-        } catch {
-          /* optional mid plate */
-        }
-      }
+      /* mid plates are optional and not shipped yet — skip the request so preview stays clean */
     }
     this.ready = true;
   }
@@ -2455,7 +2447,10 @@ export class GameEngine {
     ctx.translate(-cx + shx, -cy + shy);
 
     this.drawCanyonDecor(ctx);
-    this.drawBiomeProps(ctx);
+    const biomeTag = this.level?.operation === 2 || this.level?.operation === 3
+      ? String(this.level.operation).padStart(2, "0")
+      : "";
+    if (!biomeTag || !this.imgs[`biome${biomeTag}Far`]) this.drawBiomeProps(ctx);
 
     for (const p of this.platforms) {
       if (p.x + p.w < cx - 80 || p.x > cx + VIEW_W + 80) continue;
@@ -3478,7 +3473,14 @@ export class GameEngine {
     const slot = Math.max(0, ((this.level?.id ?? 1) - 1) % 10);
     const op = this.level?.operation ?? 1;
     const op1Boss = op === 1 && (slot === 9 || this.level?.theme === "boss");
-    const slotPlate = slot < 9 ? this.imgs[`bgL${slot + 1}`] : op1Boss ? this.imgs.bgL10 : undefined;
+    const slotPlate =
+      op === 1
+        ? slot < 9
+          ? this.imgs[`bgL${slot + 1}`]
+          : op1Boss
+            ? this.imgs.bgL10
+            : undefined
+        : undefined;
     const biomeTag = op === 2 || op === 3 ? String(op).padStart(2, "0") : "";
     const biomeFar = biomeTag ? this.imgs[`biome${biomeTag}Far`] : undefined;
     const biomeMid = biomeTag ? this.imgs[`biome${biomeTag}Mid`] : undefined;
@@ -3496,7 +3498,7 @@ export class GameEngine {
     ctx.fillRect(0, 0, w, h);
 
     // Layer 1 — stars
-    if (pal.stars && !slotPlate) {
+    if (pal.stars && !slotPlate && !biomeFar) {
       ctx.fillStyle = "#ffffff";
       for (let i = 0; i < 90; i++) {
         const sx = ((i * 97 - camX * 0.04 + t * 2) % (w + 40) + w + 40) % (w + 40) - 20;
@@ -3508,7 +3510,7 @@ export class GameEngine {
     }
 
     // Layer 2 — clouds
-    if (pal.clouds && !slotPlate) {
+    if (pal.clouds && !slotPlate && !biomeFar) {
       for (let i = 0; i < 7; i++) {
         const cx = ((i * 210 - camX * 0.07 + t * 10) % (w + 220) + w + 220) % (w + 220) - 110;
         const cy = 50 + (i % 3) * 36 + Math.sin(t * 0.35 + i) * 7 - camY * 0.03;
@@ -3523,7 +3525,8 @@ export class GameEngine {
     }
 
     // Theme plates already carry their sky. A second sun reads as a zipper.
-    if (!slotPlate) this.drawSkySun(ctx, camX, camY, pal);
+    // Op 3's far plate already paints the golden horizon sun.
+    if (!slotPlate && !biomeFar) this.drawSkySun(ctx, camX, camY, pal);
 
     // Layer 4 — far plate. New theme plates have no baked sun, so keep the room.
     if (slotPlate) {
@@ -3541,9 +3544,21 @@ export class GameEngine {
       );
       if (!sealedCave) this.blendSkyJoin(ctx, farY, pal);
     } else if (biomeFar) {
-      const farY = h * 0.16;
-      this.drawParallaxPlate(ctx, biomeFar, camX * 0.08, camY * 0.02, farY, 0.88, 0.08, 0.78, 12);
-      this.blendSkyJoin(ctx, farY, pal);
+      // Full scenery plate: keep the painted sky and horizon, no crop, no dark wash.
+      const farY = this.portraitCam ? h * 0.06 : h * 0.1;
+      const drawFrac = this.portraitCam ? 0.8 : 0.72;
+      this.drawParallaxPlate(
+        ctx,
+        biomeFar,
+        camX * 0.08,
+        camY * 0.02,
+        farY,
+        1,
+        0,
+        drawFrac,
+        0,
+        true,
+      );
     } else if (dunes && this.imgs.bgFar) {
       const farY = h * 0.28 - 16;
       this.drawParallaxPlate(ctx, this.imgs.bgFar, camX * 0.08, camY * 0.02, farY, 0.8, 0.64);
@@ -3553,34 +3568,47 @@ export class GameEngine {
       this.blendSkyJoin(ctx, h * 0.42, pal);
     }
 
-    // Soft depth fog between far and mid
-    const fog1 = ctx.createLinearGradient(0, h * 0.4, 0, h * 0.68);
-    fog1.addColorStop(0, "rgba(0,0,0,0)");
-    fog1.addColorStop(0.45, pal.haze);
-    fog1.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = fog1;
-    ctx.fillRect(0, h * 0.36, w, h * 0.4);
+    // Soft depth fog between far and mid — skip on scenic biome plates so the art stays clean
+    if (!biomeFar) {
+      const fog1 = ctx.createLinearGradient(0, h * 0.4, 0, h * 0.68);
+      fog1.addColorStop(0, "rgba(0,0,0,0)");
+      fog1.addColorStop(0.45, pal.haze);
+      fog1.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fog1;
+      ctx.fillRect(0, h * 0.36, w, h * 0.4);
+    }
 
     // Layer 5 — mid art plate / mesas
     // Mid plate only when a level has no theme plate, so the new rooms stay visible
     if (biomeMid && !slotPlate) {
       this.drawParallaxPlate(ctx, biomeMid, camX * 0.22, camY * 0.04, h * 0.34, 0.75, 0.22);
-    } else if (slot === 0 && this.imgs.bgMid && !slotPlate) {
+    } else if (slot === 0 && this.imgs.bgMid && !slotPlate && !biomeFar) {
       this.drawParallaxPlate(ctx, this.imgs.bgMid, camX * 0.22, camY * 0.04, h * 0.34, 0.75, 0.22);
-    } else {
+    } else if (!biomeFar) {
       this.drawMesaLayer(ctx, camX * 0.26, h * 0.56, pal.mid, 1.05, 0.72, true, pal.neon);
     }
 
     // Layer 6 — near procedural mesas with neon ridge (always — readable gameplay depth)
-    this.drawMesaLayer(ctx, camX * 0.45, h * 0.64, pal.near, 0.78, 0.92, true, pal.neon);
+    this.drawMesaLayer(
+      ctx,
+      camX * 0.45,
+      h * 0.64,
+      pal.near,
+      0.78,
+      biomeFar ? 0.38 : 0.92,
+      true,
+      pal.neon,
+    );
 
     // Atmospheric ground haze
-    const haze = ctx.createLinearGradient(0, h * 0.5, 0, h * 0.85);
-    haze.addColorStop(0, "rgba(0,0,0,0)");
-    haze.addColorStop(0.4, pal.haze);
-    haze.addColorStop(1, "rgba(20,5,15,0.35)");
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, h * 0.48, w, h * 0.45);
+    if (!biomeFar) {
+      const haze = ctx.createLinearGradient(0, h * 0.5, 0, h * 0.85);
+      haze.addColorStop(0, "rgba(0,0,0,0)");
+      haze.addColorStop(0.4, pal.haze);
+      haze.addColorStop(1, "rgba(20,5,15,0.35)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, h * 0.48, w, h * 0.45);
+    }
 
     // Layer 7 — canyon floor
     this.drawGridFloor(ctx, camX * 0.7, camY * 0.2, pal);
@@ -3679,6 +3707,7 @@ export class GameEngine {
     /** How much of the view the plate fills */
     drawFrac = 0.58,
     meltPx = 16,
+    scenic = false,
   ) {
     const w = VIEW_W;
     const h = VIEW_H;
@@ -3714,11 +3743,13 @@ export class GameEngine {
       b.fillRect(0, drawY, w, meltPx);
     }
     b.restore();
-    const fade = b.createLinearGradient(0, drawY + drawH * 0.5, 0, drawY + drawH);
-    fade.addColorStop(0, "rgba(10,4,18,0)");
-    fade.addColorStop(1, "rgba(10,4,18,0.9)");
-    b.fillStyle = fade;
-    b.fillRect(0, drawY + drawH * 0.5, w, drawH * 0.55);
+    if (!scenic) {
+      const fade = b.createLinearGradient(0, drawY + drawH * 0.5, 0, drawY + drawH);
+      fade.addColorStop(0, "rgba(10,4,18,0)");
+      fade.addColorStop(1, "rgba(10,4,18,0.9)");
+      b.fillStyle = fade;
+      b.fillRect(0, drawY + drawH * 0.5, w, drawH * 0.55);
+    }
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.drawImage(buf, 0, 0);

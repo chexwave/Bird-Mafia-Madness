@@ -9,9 +9,7 @@ export const OP03: OperationDef = {
   biome: "glare",
   signal: "Honey Bun thanks you again. The visor flickers when he does.",
   bgFar: "/sprites/biomes/op03/far.jpg",
-  bgMid: "/sprites/biomes/op03/mid.jpg",
   bgFallbackFar: "/sprites/bg/op1-far.jpg",
-  bgFallbackMid: "/sprites/bg/op1-mid.jpg",
   cagePart: "distributor cap",
   levelNames: [
     ["Glare Flats", "The shades were never just a gift"],
