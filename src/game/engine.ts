@@ -3073,14 +3073,24 @@ export class GameEngine {
     }
   }
 
+  /** Plump sunflower-seed hull: pointed tip, rounded base. Height matches the tuned coin. */
+  private traceSunflowerSeed(ctx: CanvasRenderingContext2D) {
+    ctx.beginPath();
+    ctx.moveTo(0, -11.1);
+    ctx.bezierCurveTo(3.1, -8.4, 6.5, -3.6, 6.7, 1.4);
+    ctx.bezierCurveTo(6.8, 6.2, 4.1, 10.6, 0, 11.1);
+    ctx.bezierCurveTo(-4.1, 10.6, -6.8, 6.2, -6.7, 1.4);
+    ctx.bezierCurveTo(-6.5, -3.6, -3.1, -8.4, 0, -11.1);
+    ctx.closePath();
+  }
+
   private drawCoin(ctx: CanvasRenderingContext2D, c: Coin) {
     const bob = Math.sin(c.bob * 4 + this.time * 2.4) * 4.5;
     const cx = c.x + c.w / 2;
     const cy = c.y + c.h / 2 + bob;
     const spin = Math.abs(Math.sin(c.bob * 5 + this.time * 4));
     const scaleX = 0.36 + spin * 0.64;
-    // ~39% smaller than the old r=18 dinner-plate coins.
-    const r = 11;
+    const tilt = ((12 + Math.sin(c.bob * 2.1 + this.time * 1.6) * 2) * Math.PI) / 180;
     ctx.save();
     const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 17);
     halo.addColorStop(0, "rgba(255, 214, 90, 0.34)");
@@ -3091,34 +3101,44 @@ export class GameEngine {
     ctx.arc(cx, cy, 17, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(cx, cy);
+    ctx.rotate(tilt);
     ctx.scale(scaleX, 1);
-    const metal = ctx.createRadialGradient(-3.2, -3.8, 1, 0, 0, r);
-    metal.addColorStop(0, "#fff4b8");
-    metal.addColorStop(0.32, "#ffd056");
-    metal.addColorStop(0.72, "#f0a820");
-    metal.addColorStop(1, "#c47a12");
-    ctx.fillStyle = metal;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    const hull = ctx.createLinearGradient(-5.5, -8, 6, 10);
+    hull.addColorStop(0, "#ffe875");
+    hull.addColorStop(0.42, "#ffbe2e");
+    hull.addColorStop(1, "#d9820b");
+    this.traceSunflowerSeed(ctx);
+    ctx.fillStyle = hull;
     ctx.fill();
-    ctx.lineWidth = 1.6;
+    ctx.save();
+    this.traceSunflowerSeed(ctx);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(138, 72, 8, 0.78)";
+    ctx.lineWidth = 1.05;
+    ctx.lineCap = "round";
+    for (const x of [-2.5, 0.15, 2.7]) {
+      ctx.beginPath();
+      ctx.moveTo(x * 0.18, -9.4);
+      ctx.quadraticCurveTo(x * 1.05, -1.2, x * 0.72, 9.2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255, 248, 214, 0.88)";
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(-2.3, -7.6);
+    ctx.quadraticCurveTo(-4.3, -1.4, -3.1, 6.4);
+    ctx.stroke();
+    ctx.restore();
+    this.traceSunflowerSeed(ctx);
+    ctx.lineWidth = 1.55;
     ctx.strokeStyle = "#1e0a28";
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255, 236, 170, 0.5)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 2.1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(255, 250, 224, 0.92)";
-    ctx.beginPath();
-    ctx.ellipse(-3.1, -3.5, 3.1, 2.0, -0.55, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
     const twinkle = Math.sin(this.time * 2.7 + c.bob * 1.8);
     if (twinkle > 0.93) {
       ctx.save();
       ctx.globalAlpha = (twinkle - 0.93) / 0.07;
-      ctx.translate(cx + 3.5 * scaleX, cy - 4.5);
+      ctx.translate(cx + 3.2 * scaleX, cy - 5.2);
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = "#fff8dc";
       ctx.fillRect(-0.6, -2.6, 1.2, 5.2);
