@@ -75,7 +75,7 @@ export function cagePartBeat(opId: number): Beat | null {
 export function vanSting(opId: number): Beat[] {
   const next = OP_OPENS[opId + 1];
   if (next) return next;
-  if (opId >= 10) return op10WalkBack();
+  if (opId >= 10) return [];
   return [
     { who: "GOBLIN", text: `Aw man! The birds stole the ${partStolenAfter(opId)}! Quick, let's chase after it!` },
   ];

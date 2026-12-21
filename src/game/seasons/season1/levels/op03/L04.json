@@ -1,0 +1,257 @@
+{
+  "slot": 3,
+  "name": "Prism Gorge",
+  "subtitle": "Every useful drop has a twin trap",
+  "w": 112,
+  "h": 32,
+  "theme": "glare",
+  "spawn": [
+    2,
+    28
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 28,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 12,
+      "y": 24,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 18,
+      "y": 20,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 26,
+      "y": 18,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0.5,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 32,
+      "y": 22,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 36,
+      "y": 16,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 42,
+      "y": 29.45,
+      "w": 6,
+      "h": 0.55,
+      "kind": "hazard",
+      "job": "spike"
+    },
+    {
+      "x": 44,
+      "y": 20,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0.8,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 52,
+      "y": 18,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 62,
+      "y": 10,
+      "w": 3.2,
+      "h": 12,
+      "kind": "updraft",
+      "job": "updraft",
+      "vy": -420
+    },
+    {
+      "x": 68,
+      "y": 14,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 76,
+      "y": 16,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0.2,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 82,
+      "y": 20,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 94,
+      "y": 26,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 104,
+      "y": 28,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 20,
+      "y": 18.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 54,
+      "y": 16.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 84,
+      "y": 18.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 108,
+      "y": 26,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 16,
+      "y": 14,
+      "vx": 55,
+      "hp": 3
+    },
+    {
+      "x": 40,
+      "y": 12,
+      "vx": -60,
+      "hp": 3
+    },
+    {
+      "x": 70,
+      "y": 8,
+      "vx": 50,
+      "hp": 4
+    },
+    {
+      "x": 98,
+      "y": 16,
+      "vx": -55,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 6,
+      "y": 26
+    },
+    {
+      "x": 20,
+      "y": 18
+    },
+    {
+      "x": 38,
+      "y": 14
+    },
+    {
+      "x": 70,
+      "y": 12
+    },
+    {
+      "x": 86,
+      "y": 18
+    }
+  ],
+  "ammo": [
+    {
+      "x": 4,
+      "y": 26,
+      "amount": 12
+    },
+    {
+      "x": 84,
+      "y": 18,
+      "amount": 14
+    }
+  ],
+  "seeds": [
+    {
+      "x": 38,
+      "y": 14,
+      "kind": "health"
+    }
+  ],
+  "chaos": {
+    "x": 70,
+    "y": 12,
+    "id": "lime"
+  }
+}

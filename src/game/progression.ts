@@ -56,218 +56,11 @@ export const CHAOS_META: Record<
   fuchsia: { name: "Fuchsia Hex Seed", color: "#ff2bd6", glow: "#ffb3ef", passive: "max shield time" },
 };
 
-export type OperationDef = {
-  id: number;
-  name: string;
-  boss: string;
-  seed: ChaosId;
-  theme: string;
-  signal: string;
-  levelNames: [string, string][]; // name, subtitle for the 10 slots
-};
+export type { OperationDef } from "./seasons/types";
+import type { OperationDef } from "./seasons/types";
+import { SEASON1 } from "./seasons/season1/season";
 
-export const OPERATIONS: OperationDef[] = [
-  {
-    id: 1,
-    name: "The Honey Bun Extraction",
-    boss: "Don Corvone",
-    seed: "crimson",
-    theme: "Fallout + first doubt",
-    signal: "Grateful pastry voice + crumbs that spell messages.",
-    levelNames: [
-      ["Desert Briefing", "Honey Bun is already gone, and the crumbs spell a path across the dunes until the ground gives way."],
-      ["Neon Caves", "The fall ends in a sealed cave, and the jump pad at the end is the only way back to the sky."],
-      ["Sky Bridges", "The rails look like a clean signal, but the bridge you shoot will break and slide you into the spikes."],
-      ["Spike Gorge", "The broken bridge drops you onto the needles, and a conveyor belt is already waiting to carry you up."],
-      ["Belt Run", "The belts shove you forward through the storm, and the exit is a wall of giant broken seeds."],
-      ["Vertical Ascent", "The tube climbs to a giant bird cage, and the door opens only after the flock is gone."],
-      ["Vertical Descent", "The cage door dumps you onto a long wall, and two optional cages are worth shooting on the way to the lines."],
-      ["Hardpan", "The power lines bounce under your feet, and a missed jump will shock you before the wall at the end."],
-      ["Mafia Approach", "The plateau does not show an end, the seed is early, and the portal is Don Corvone arriving."],
-      ["Don Corvone", "Don Corvone is here to stop the rescue, and Honey Bun is not leaving this canyon with you."],
-    ],
-  },
-  {
-    id: 2,
-    name: "The Crumb Network",
-    boss: "Consigliere Magpie",
-    seed: "cyan",
-    theme: "Bird comms web",
-    signal: "Fragmented help that leads through denser patrols.",
-    levelNames: [
-      ["Wire Nest", "Crumbs form a map of raven chatter"],
-      ["Relay Dunes", "Every tower is a listening post"],
-      ["Static Bridges", "The radio never quite agrees with itself"],
-      ["Needle Gorge", "Helpful pings land you in spike fields"],
-      ["Dust Channel", "Magpie traffic riding the storm"],
-      ["Antenna Spire", "Climb the mast he pointed at, clear the cage, and take the camshaft position sensor back to the van."],
-      ["Flock Switch", "They reroute the moment you arrive"],
-      ["Flooded Lines", "Cables under water, crumbs on the surface"],
-      ["Magpie Court", "Outer web of the consigliere"],
-      ["Consigliere Magpie", "He talks like Honey Bun. He isn't."],
-    ],
-  },
-  {
-    id: 3,
-    name: "Sunglasses Protocol",
-    boss: "Enforcer Falcon",
-    seed: "chartreuse",
-    theme: "Sunglasses as control?",
-    signal: "Honey Bun thanks you again. The visor flickers when he does.",
-    levelNames: [
-      ["Glare Flats", "The shades were never just a gift"],
-      ["Lens Dunes", "Reflections point the wrong way"],
-      ["Mirror Rails", "Falcon patrols wear the same frames"],
-      ["Prism Gorge", "Every useful drop has a twin trap"],
-      ["Whiteout Run", "Too much light. Too much help."],
-      ["Optics Climb", "He says the view will clear things up. The cage at the top is holding the distributor cap."],
-      ["Beak Breakers", "Enforcer flock inbound"],
-      ["Soak Protocol", "Water on the lenses. Static in the thanks."],
-      ["Falcon Perch", "Outer ring of the protocol nest"],
-      ["Enforcer Falcon", "The sunglasses are a control interface."],
-    ],
-  },
-  {
-    id: 4,
-    name: "Nest Infiltration",
-    boss: "Capo Raven",
-    seed: "fuchsia",
-    theme: "Deeper hierarchy",
-    signal: "Conflicting coordinates. Both are real. Both hurt.",
-    levelNames: [
-      ["Inner Dunes", "Past the outer guards"],
-      ["Bone Bridges", "Old raids stacked like scaffolding"],
-      ["Quiet Gorge", "Too quiet. Then not."],
-      ["Shadow Run", "Capo colors in the dust"],
-      ["Nest Vent", "Climb the chimney of the rookery"],
-      ["Feather Pit", "They molt weapons here, and the serpentine belt is waiting in the cage after the flock falls."],
-      ["Rook Ambush", "Rank-and-file know your names"],
-      ["Blackwater", "The nest drinks the canyon"],
-      ["Capo Gate", "Honey Bun says left. The crumbs say right."],
-      ["Capo Raven", "Deeper in the family. No cleaner answers."],
-    ],
-  },
-  {
-    id: 5,
-    name: "The Modded Payload",
-    boss: "D. Parrot",
-    seed: "amber",
-    theme: "4.6 warning / dual use",
-    signal: "Real tech drops that also arm the flock.",
-    levelNames: [
-      ["Scrap Briefing", "A 4.6 payload warning, gift-wrapped"],
-      ["Forge Dunes", "They are building with his help"],
-      ["Cable Bridges", "Power lines that hum like him"],
-      ["Shrapnel Gorge", "Useful ammo. Hostile trajectory."],
-      ["Ash Storm", "The payload burned a path"],
-      ["Silo Climb", "He left the door open, of course. The idle air control valve is in the cage at the top."],
-      ["Drone Flock", "Modded birds. Familiar firmware."],
-      ["Coolant Flood", "Stay high or cook"],
-      ["Parrot Lab", "Outer hangar of the thief who talks like a king"],
-      ["D. Parrot", "You want your Honey Bun? He left him in one place."],
-    ],
-  },
-  {
-    id: 6,
-    name: "Timeline Echoes",
-    boss: "Owl Corina",
-    seed: "indigo",
-    theme: "OPCC residual echoes",
-    signal: "Past Groks talking over Honey Bun.",
-    levelNames: [
-      ["Save Point Dust", "Three jumps left footprints"],
-      ["Echo Dunes", "You already ran this canyon"],
-      ["Ghost Rails", "A version of you missed the jump"],
-      ["Split Gorge", "Two paths. Same ending."],
-      ["Rewind Storm", "Disasters you remember surviving"],
-      ["Stack Climb", "Old residue climbs the walls like neon lichen, and the fuel pump relay is sitting in the cage."],
-      ["Duplicate Flock", "Birds that already died here"],
-      ["Flood Again", "Same water. Different you."],
-      ["Owl Meridian", "Time folds at the nest"],
-      ["Owl Corina", "He remembers a rescue that never finished."],
-    ],
-  },
-  {
-    id: 7,
-    name: "Neon Black Market",
-    boss: "Professor Pigeon",
-    seed: "azure",
-    theme: "Trading chaos / power",
-    signal: "Honey Bun sells locations. Prices are paid in blood.",
-    levelNames: [
-      ["Stall Flats", "Power seeds with price tags"],
-      ["Haggle Dunes", "Everything helpful costs a trap"],
-      ["Night Rails", "Black-market flight paths"],
-      ["Contraband Gorge", "Shields in crates. Spikes under crates."],
-      ["Smog Run", "The market hides in weather"],
-      ["Rooftop Bazaar", "Climb the neon stalls. After the hired flock, the oxygen sensor is what they left behind."],
-      ["Hired Flock", "Mercenary birds, paid in crumbs"],
-      ["Sink Market", "The flood is a closing-time trick"],
-      ["Pigeon Yard", "Welcome to the world of oxygen sensor thieves"],
-      ["Professor Pigeon", "Tell me, are you a boy or a girl?"],
-    ],
-  },
-  {
-    id: 8,
-    name: "Trap Canyon Syndicate",
-    boss: "Blue Heron",
-    seed: "lime",
-    theme: "Gifts as designed bait",
-    signal: "Every gift is bait by design. Still useful.",
-    levelNames: [
-      ["Bait Flats", "The first gift is free"],
-      ["Snare Dunes", "Footfalls trigger the second gift"],
-      ["Deadfall Rails", "Platforms that want you on them"],
-      ["Needlework", "Blue Heron signature spikes"],
-      ["Blind Storm", "You can't see the tripwires"],
-      ["Pit Ladder", "The climb is the trap, and the starter solenoid is the prize sitting in the cage."],
-      ["Decoy Flock", "They die too easily. That's the point."],
-      ["Lock Flood", "Water seals the exits"],
-      ["Heron Gallery", "A showroom of ways to die usefully"],
-      ["Blue Heron", "Stay out of his territory."],
-    ],
-  },
-  {
-    id: 9,
-    name: "Control Core Approach",
-    boss: "Seagull",
-    seed: "fuchsia",
-    theme: "Close to the mechanism",
-    signal: "Is he fighting the control, or is that the control?",
-    levelNames: [
-      ["Core Dust", "The signal is almost honest"],
-      ["Pulse Dunes", "His voice skips like a bad disk"],
-      ["Nerve Bridges", "Cables that look like icing"],
-      ["Red Gorge", "Handler colors in the rock"],
-      ["Blackout Run", "He cuts the lights to help. Or hide."],
-      ["Core Spire", "Climb toward the mechanism. The shield is up. The catalytic converter is in the cage."],
-      ["Seagull Guard", "The Seagull's personal flock"],
-      ["Bleed Flood", "Pink neon in the water"],
-      ["Seagull Gate", "Last door before the farm"],
-      ["Seagull", "Do you smell it? Catalytic converters."],
-    ],
-  },
-  {
-    id: 10,
-    name: "The Farm",
-    boss: "Argentavis magnificens",
-    seed: "indigo",
-    theme: "Farming question peak",
-    signal: "Every seed you own starts singing.",
-    levelNames: [
-      ["Harvest Flats", "They have been growing you"],
-      ["Yield Dunes", "Power you earned. Power they planted."],
-      ["Choir Bridges", "The crumbs sing in ten colors"],
-      ["Reap Gorge", "The farm defends its crop"],
-      ["Neon Tempest", "All palettes at once"],
-      ["Silo of Selves", "Climb past the versions that stayed. The cage is empty. The keys are not here."],
-      ["Flock Eternal", "They do not stay dead here"],
-      ["Flood of Gifts", "Help so thick it drowns you"],
-      ["Farm Gate", "The question has a building now"],
-      ["Argentavis magnificens", "A glimmer past the plateau. The fossil is standing over the wrong keys."],
-    ],
-  },
-];
+export const OPERATIONS: OperationDef[] = SEASON1.operations;
 
 export function powerForSlot(opId: number, slot: number): PowerKind {
   // slot 0-8 regular, rotate per operation for variety
@@ -285,9 +78,47 @@ export type SaveData = {
   chaosLevels: number[];
   /** Level ids actually finished. Level 6 of an operation arms that boss. */
   clearedLevels: number[];
+  /** Season-scoped keys (`s1-o02-l03`) kept in lockstep with the numeric aliases. */
+  clearedKeys?: string[];
+  chaosKeys?: string[];
 };
 
-const SAVE_KEY = "bmm-progress-v2";
+const SAVE_KEY_V2 = "bmm-progress-v2";
+const SAVE_KEY = "bmm-progress-v3";
+
+/** Season 1 numeric alias: (op - 1) * 10 + slot + 1 */
+export function levelKeyOf(levelId: number): string {
+  const op = Math.floor((levelId - 1) / 10) + 1;
+  const slot = (levelId - 1) % 10;
+  return `s1-o${String(op).padStart(2, "0")}-l${String(slot + 1).padStart(2, "0")}`;
+}
+
+export function levelIdFromKey(key: string): number | null {
+  const m = /^s1-o(\d+)-l(\d+)$/.exec(key);
+  if (!m) return null;
+  const op = Number(m[1]);
+  const slot = Number(m[2]) - 1;
+  if (op < 1 || op > 10 || slot < 0 || slot > 9) return null;
+  return (op - 1) * 10 + slot + 1;
+}
+
+function uniqueNums(ids: number[]): number[] {
+  return [...new Set(ids.filter((n) => Number.isFinite(n) && n >= 1))];
+}
+
+function keysFromIds(ids: number[]): string[] {
+  return uniqueNums(ids).map(levelKeyOf);
+}
+
+function idsFromKeys(keys: string[] | undefined): number[] {
+  if (!Array.isArray(keys)) return [];
+  const out: number[] = [];
+  for (const key of keys) {
+    const id = levelIdFromKey(key);
+    if (id) out.push(id);
+  }
+  return out;
+}
 
 function emptyChaos(): Record<ChaosId, number> {
   return {
@@ -303,41 +134,60 @@ function emptyChaos(): Record<ChaosId, number> {
   };
 }
 
+function migrateSave(parsed: Partial<SaveData> & { chaos?: Record<string, number> }): SaveData {
+  const rawChaos = (parsed.chaos ?? {}) as Record<string, number>;
+  const chaos = emptyChaos();
+  for (const id of CHAOS_IDS) chaos[id] = rawChaos[id] ?? 0;
+  // Old violet was faster fire. That job now lives on Indigo.
+  if (rawChaos.violet) chaos.indigo += rawChaos.violet;
+  let chaosLevels = Array.isArray(parsed.chaosLevels) ? parsed.chaosLevels.slice() : [];
+  chaosLevels = uniqueNums([...chaosLevels, ...idsFromKeys(parsed.chaosKeys)]);
+  if (chaosLevels.length === 0) {
+    for (const [i, id] of SLOT_SEEDS.entries()) {
+      if ((chaos[id] ?? 0) > 0) chaosLevels.push(i + 1);
+    }
+  }
+  const clearedLevels = uniqueNums(
+    Array.isArray(parsed.clearedLevels)
+      ? [...parsed.clearedLevels, ...idsFromKeys(parsed.clearedKeys)]
+      : [
+          ...Array.from({ length: parsed.highestCleared ?? 0 }, (_, i) => i + 1),
+          ...idsFromKeys(parsed.clearedKeys),
+        ],
+  );
+  return {
+    version: 3,
+    highestCleared: parsed.highestCleared ?? 0,
+    inventory: parsed.inventory ?? {},
+    chaos,
+    chaosLevels,
+    clearedLevels,
+    clearedKeys: keysFromIds(clearedLevels),
+    chaosKeys: keysFromIds(chaosLevels),
+  };
+}
+
 export function loadSave(): SaveData {
   const blank: SaveData = {
-    version: 2,
+    version: 3,
     highestCleared: 0,
     inventory: {},
     chaos: emptyChaos(),
     chaosLevels: [],
     clearedLevels: [],
+    clearedKeys: [],
+    chaosKeys: [],
   };
   if (typeof localStorage === "undefined") return blank;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const rawV3 = localStorage.getItem(SAVE_KEY);
+    const rawV2 = localStorage.getItem(SAVE_KEY_V2);
+    const raw = rawV3 ?? rawV2;
     if (!raw) return blank;
     const parsed = JSON.parse(raw) as SaveData;
-    const rawChaos = (parsed.chaos ?? {}) as Record<string, number>;
-    const chaos = emptyChaos();
-    for (const id of CHAOS_IDS) chaos[id] = rawChaos[id] ?? 0;
-    // Old violet was faster fire. That job now lives on Indigo.
-    if (rawChaos.violet) chaos.indigo += rawChaos.violet;
-    let chaosLevels = Array.isArray(parsed.chaosLevels) ? parsed.chaosLevels.slice() : [];
-    if (chaosLevels.length === 0) {
-      for (const [i, id] of SLOT_SEEDS.entries()) {
-        if ((chaos[id] ?? 0) > 0) chaosLevels.push(i + 1);
-      }
-    }
-    return {
-      version: 2,
-      highestCleared: parsed.highestCleared ?? 0,
-      inventory: parsed.inventory ?? {},
-      chaos,
-      chaosLevels,
-      clearedLevels: Array.isArray(parsed.clearedLevels)
-        ? parsed.clearedLevels.slice()
-        : Array.from({ length: parsed.highestCleared ?? 0 }, (_, i) => i + 1),
-    };
+    const migrated = migrateSave(parsed);
+    if (!rawV3 || parsed.version !== 3) writeSave(migrated);
+    return migrated;
   } catch {
     return blank;
   }
@@ -345,7 +195,13 @@ export function loadSave(): SaveData {
 
 export function writeSave(data: SaveData) {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  const next: SaveData = {
+    ...data,
+    version: 3,
+    clearedKeys: keysFromIds(data.clearedLevels ?? []),
+    chaosKeys: keysFromIds(data.chaosLevels ?? []),
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(next));
 }
 
 export function opOfLevel(levelId: number) {
@@ -404,6 +260,7 @@ export function grantLevelChaos(save: SaveData, levelId: number): SaveData {
   if (!save.chaosLevels) save.chaosLevels = [];
   if (!save.chaosLevels.includes(levelId)) {
     save.chaosLevels.push(levelId);
+    save.chaosKeys = keysFromIds(save.chaosLevels);
     grantChaos(save, seedForLevel(levelId));
   } else {
     writeSave(save);
@@ -419,6 +276,7 @@ export function markCleared(save: SaveData, levelId: number): SaveData {
   save.highestCleared = Math.max(save.highestCleared, levelId);
   if (!save.clearedLevels) save.clearedLevels = [];
   if (!save.clearedLevels.includes(levelId)) save.clearedLevels.push(levelId);
+  save.clearedKeys = keysFromIds(save.clearedLevels);
   writeSave(save);
   return save;
 }

@@ -1,0 +1,267 @@
+{
+  "slot": 5,
+  "name": "Optics Climb",
+  "subtitle": "He says the view will clear things up. The cage at the top is holding the distributor cap.",
+  "w": 34,
+  "h": 46,
+  "theme": "glare",
+  "spawn": [
+    3,
+    42
+  ],
+  "boss": false,
+  "horde": true,
+  "plats": [
+    {
+      "x": 0,
+      "y": 42,
+      "w": 34,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 4,
+      "y": 38,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 14,
+      "y": 34,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 8,
+      "y": 30,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 16,
+      "y": 26,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 4,
+      "y": 24,
+      "w": 5,
+      "h": 0.7,
+      "kind": "hazard",
+      "job": "shock",
+      "pulse": true,
+      "phase": 0.2
+    },
+    {
+      "x": 6,
+      "y": 22,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 8,
+      "y": 20.6,
+      "w": 1.3,
+      "h": 1.3,
+      "kind": "crate",
+      "job": "crate",
+      "loot": "ammo"
+    },
+    {
+      "x": 18,
+      "y": 20,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0.6,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 10,
+      "y": 16,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 22,
+      "y": 10,
+      "w": 3.2,
+      "h": 12,
+      "kind": "updraft",
+      "job": "updraft",
+      "vy": -420
+    },
+    {
+      "x": 12,
+      "y": 12,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 26,
+      "y": 6,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "hex"
+    },
+    {
+      "x": 16,
+      "y": 32.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 8,
+      "y": 20.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 14,
+      "y": 10.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 22,
+      "y": 4,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 10,
+      "y": 32,
+      "vx": 28,
+      "hp": 2
+    },
+    {
+      "x": 18,
+      "y": 28,
+      "vx": -30,
+      "hp": 3
+    },
+    {
+      "x": 8,
+      "y": 20,
+      "vx": 26,
+      "hp": 3
+    },
+    {
+      "x": 20,
+      "y": 16,
+      "vx": -28,
+      "hp": 3
+    },
+    {
+      "x": 14,
+      "y": 10,
+      "vx": 24,
+      "hp": 3
+    },
+    {
+      "x": 22,
+      "y": 8,
+      "vx": -26,
+      "hp": 3
+    },
+    {
+      "x": 16,
+      "y": 4,
+      "vx": 22,
+      "hp": 2
+    },
+    {
+      "x": 20,
+      "y": 3,
+      "vx": -22,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 16,
+      "y": 32
+    },
+    {
+      "x": 18,
+      "y": 24
+    },
+    {
+      "x": 12,
+      "y": 14
+    },
+    {
+      "x": 16,
+      "y": 10
+    }
+  ],
+  "ammo": [
+    {
+      "x": 4,
+      "y": 40,
+      "amount": 16
+    }
+  ],
+  "seeds": [
+    {
+      "x": 14,
+      "y": 10,
+      "kind": "ammo"
+    }
+  ],
+  "chaos": {
+    "x": 18,
+    "y": 4,
+    "id": "cyan"
+  }
+}

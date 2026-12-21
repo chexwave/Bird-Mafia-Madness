@@ -13,7 +13,9 @@ export type RockThemeKey =
   | "hq"
   | "boss"
   | "cave"
-  | "hardpan";
+  | "hardpan"
+  | "radio"
+  | "glare";
 
 export type RockPalette = {
   crust0: string;
@@ -287,6 +289,60 @@ const ROCK: Record<RockThemeKey, RockPalette> = {
     hazard: "#ffcc66",
     underglow: "#ff9f43",
   },
+  radio: {
+    crust0: "#ffd0ea",
+    crust1: "#e070b0",
+    crust2: "#a03878",
+    crustSeam: "#601848",
+    body0: "#8a2858",
+    body1: "#5a1840",
+    body2: "#301028",
+    body3: "#140814",
+    facetHi: "rgba(255,160,210,0.16)",
+    facetLo: "rgba(16,4,16,0.32)",
+    strata: "rgba(255,140,200,0.14)",
+    strataDark: "rgba(16,4,16,0.16)",
+    crack: "rgba(12,2,12,0.72)",
+    energy: "#ff4ad2",
+    rim: "#ffe0f4",
+    lip: "rgba(12,2,12,0.55)",
+    scrub: "#201018",
+    leftLit: "rgba(255,170,220,0.14)",
+    rightShade: "rgba(12,2,12,0.34)",
+    steel0: "#6a4860",
+    steel1: "#3a2438",
+    steel2: "#181018",
+    steelHi: "#ffe8f8",
+    hazard: "#ff4ad2",
+    underglow: "#ff2bd6",
+  },
+  glare: {
+    crust0: "#fff4c0",
+    crust1: "#f0d060",
+    crust2: "#d0a020",
+    crustSeam: "#806010",
+    body0: "#3aa8c8",
+    body1: "#207090",
+    body2: "#104058",
+    body3: "#081828",
+    facetHi: "rgba(180,250,255,0.18)",
+    facetLo: "rgba(4,12,24,0.32)",
+    strata: "rgba(160,240,255,0.14)",
+    strataDark: "rgba(4,16,28,0.16)",
+    crack: "rgba(4,10,18,0.7)",
+    energy: "#ffe066",
+    rim: "#fff8d8",
+    lip: "rgba(4,10,20,0.55)",
+    scrub: "#102030",
+    leftLit: "rgba(255,240,160,0.16)",
+    rightShade: "rgba(4,10,20,0.34)",
+    steel0: "#4a7890",
+    steel1: "#244858",
+    steel2: "#101820",
+    steelHi: "#f8ffff",
+    hazard: "#ffe066",
+    underglow: "#00f0ff",
+  },
 };
 
 export function resolveRockTheme(
@@ -296,6 +352,8 @@ export function resolveRockTheme(
 ): RockThemeKey {
   if (operation === 1 && levelId === 2) return "cave";
   if (operation === 1 && levelId === 8) return "hardpan";
+  if (operation === 2) return "radio";
+  if (operation === 3) return "glare";
   if (theme && theme in ROCK) return theme as RockThemeKey;
   return "dunes";
 }
@@ -994,4 +1052,115 @@ export function mesaVisualHeight(
   if (grounded) visH = Math.max(visH, floorY + 22 - y);
   if (h >= 180) visH = Math.max(visH, h + 8);
   return visH;
+}
+
+export function drawBlinkLedge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  pal: RockPalette,
+  solid: boolean,
+  telegraph: boolean,
+  time: number,
+) {
+  ctx.save();
+  const flash = telegraph ? 0.45 + Math.sin(time * 22) * 0.45 : 1;
+  ctx.globalAlpha = solid ? (telegraph ? 0.55 + flash * 0.35 : 1) : 0.18;
+  const steel = ctx.createLinearGradient(x, y, x, y + 28);
+  steel.addColorStop(0, pal.steel0);
+  steel.addColorStop(1, pal.steel2);
+  ctx.fillStyle = steel;
+  ctx.fillRect(x, y, w, 28);
+  ctx.strokeStyle = telegraph ? "#ffe066" : pal.underglow;
+  ctx.lineWidth = telegraph ? 3 : 2;
+  ctx.shadowColor = telegraph ? "#ffe066" : pal.underglow;
+  ctx.shadowBlur = telegraph ? 16 : 8;
+  ctx.strokeRect(x, y, w, 28);
+  ctx.fillStyle = pal.steelHi;
+  ctx.fillRect(x, y, w, 4);
+  ctx.restore();
+}
+
+export function drawUpdraftColumn(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  time: number,
+  neon: string,
+) {
+  ctx.save();
+  const g = ctx.createLinearGradient(x, y + h, x, y);
+  g.addColorStop(0, "rgba(0,240,255,0.04)");
+  g.addColorStop(0.5, "rgba(126,249,255,0.16)");
+  g.addColorStop(1, "rgba(255,255,255,0.08)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = neon;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+  ctx.globalAlpha = 0.85;
+  for (let i = 0; i < 10; i++) {
+    const px = x + 8 + ((i * 37) % Math.max(12, w - 16));
+    const py = y + h - ((time * 90 + i * 46) % h);
+    ctx.fillStyle = i % 2 ? "#ffffff" : neon;
+    ctx.beginPath();
+    ctx.moveTo(px, py + 10);
+    ctx.lineTo(px + 4, py);
+    ctx.lineTo(px + 8, py + 10);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawCrateCover(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pal: RockPalette,
+) {
+  ctx.save();
+  ctx.fillStyle = pal.steel1;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = pal.hazard;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  ctx.strokeStyle = pal.steelHi;
+  ctx.beginPath();
+  ctx.moveTo(x + 6, y + 6);
+  ctx.lineTo(x + w - 6, y + h - 6);
+  ctx.moveTo(x + w - 6, y + 6);
+  ctx.lineTo(x + 6, y + h - 6);
+  ctx.stroke();
+  ctx.fillStyle = pal.steelHi;
+  ctx.fillRect(x, y, w, 4);
+  ctx.restore();
+}
+
+export function drawPerchSwitch(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  active: boolean,
+) {
+  ctx.save();
+  ctx.fillStyle = active ? "#143820" : "#071820";
+  ctx.strokeStyle = active ? "#39ff9a" : "#00f0ff";
+  ctx.lineWidth = 2;
+  ctx.shadowColor = ctx.strokeStyle;
+  ctx.shadowBlur = 12;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.font = "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(active ? "LIVE" : "SHOOT", x + w * 0.5, y + h * 0.68);
+  ctx.restore();
 }

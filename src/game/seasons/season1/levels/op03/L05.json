@@ -1,0 +1,275 @@
+{
+  "slot": 4,
+  "name": "Whiteout Run",
+  "subtitle": "Too much light. Too much help.",
+  "w": 176,
+  "h": 22,
+  "theme": "glare",
+  "spawn": [
+    2,
+    18
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 18,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 14,
+      "y": 16,
+      "w": 8,
+      "h": 0.85,
+      "kind": "conveyor",
+      "form": "belt",
+      "vx": 120
+    },
+    {
+      "x": 24,
+      "y": 18,
+      "w": 6,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 32,
+      "y": 17.2,
+      "w": 5,
+      "h": 0.7,
+      "kind": "hazard",
+      "job": "shock",
+      "pulse": true,
+      "phase": 0
+    },
+    {
+      "x": 40,
+      "y": 16,
+      "w": 8,
+      "h": 0.85,
+      "kind": "conveyor",
+      "form": "belt",
+      "vx": -110
+    },
+    {
+      "x": 50,
+      "y": 18,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 52,
+      "y": 16.6,
+      "w": 1.3,
+      "h": 1.3,
+      "kind": "crate",
+      "job": "crate",
+      "loot": "ammo"
+    },
+    {
+      "x": 60,
+      "y": 15,
+      "w": 10,
+      "h": 0.85,
+      "kind": "conveyor",
+      "form": "belt",
+      "vx": 130
+    },
+    {
+      "x": 72,
+      "y": 17.2,
+      "w": 6,
+      "h": 0.7,
+      "kind": "hazard",
+      "job": "shock",
+      "pulse": true,
+      "phase": 0.7
+    },
+    {
+      "x": 80,
+      "y": 18,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 90,
+      "y": 15,
+      "w": 4,
+      "h": 0.7,
+      "kind": "blink",
+      "job": "blink",
+      "form": "deck",
+      "phase": 0.4,
+      "onTime": 1.7,
+      "offTime": 1.15
+    },
+    {
+      "x": 96,
+      "y": 16,
+      "w": 8,
+      "h": 0.85,
+      "kind": "conveyor",
+      "form": "belt",
+      "vx": 100
+    },
+    {
+      "x": 106,
+      "y": 18,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 116,
+      "y": 17.2,
+      "w": 6,
+      "h": 0.7,
+      "kind": "hazard",
+      "job": "shock",
+      "pulse": true,
+      "phase": 1.2
+    },
+    {
+      "x": 124,
+      "y": 18,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 138,
+      "y": 18,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 154,
+      "y": 18,
+      "w": 22,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 26,
+      "y": 16.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 82,
+      "y": 16.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 140,
+      "y": 16.5,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 170,
+      "y": 16,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 22,
+      "y": 10,
+      "vx": 80,
+      "hp": 3
+    },
+    {
+      "x": 58,
+      "y": 9,
+      "vx": -85,
+      "hp": 3
+    },
+    {
+      "x": 100,
+      "y": 10,
+      "vx": 75,
+      "hp": 4
+    },
+    {
+      "x": 150,
+      "y": 10,
+      "vx": -80,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 16,
+      "y": 14
+    },
+    {
+      "x": 44,
+      "y": 14
+    },
+    {
+      "x": 64,
+      "y": 13
+    },
+    {
+      "x": 92,
+      "y": 13
+    },
+    {
+      "x": 128,
+      "y": 16
+    },
+    {
+      "x": 160,
+      "y": 16
+    }
+  ],
+  "ammo": [
+    {
+      "x": 6,
+      "y": 16,
+      "amount": 12
+    },
+    {
+      "x": 108,
+      "y": 16,
+      "amount": 16
+    }
+  ],
+  "seeds": [
+    {
+      "x": 54,
+      "y": 15,
+      "kind": "stamina"
+    }
+  ],
+  "chaos": {
+    "x": 126,
+    "y": 16,
+    "id": "viridian"
+  }
+}
