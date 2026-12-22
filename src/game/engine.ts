@@ -4263,12 +4263,15 @@ export class GameEngine {
     grade.addColorStop(1, "#3a1208");
     ctx.fillStyle = grade;
     ctx.fillRect(0, 0, w, h);
-    ctx.globalCompositeOperation = "screen";
-    ctx.globalAlpha = 0.07;
-    ctx.fillStyle = "#00f0ff";
-    ctx.fillRect(0, 0, w, h * 0.35);
-    ctx.fillStyle = "#ff2bd6";
-    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    // Hard 35% / 72% screen bands print a seam across painted canyon plates.
+    if (!this.biomePlateActive()) {
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.07;
+      ctx.fillStyle = "#00f0ff";
+      ctx.fillRect(0, 0, w, h * 0.35);
+      ctx.fillStyle = "#ff2bd6";
+      ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    }
     ctx.restore();
 
     // Fine scanlines. Step with the raster scale so a tall phone view
@@ -4313,13 +4316,48 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // Cinematic letterbox — stronger in slow-mo / boss
-    const box = this.slowMo > 0 ? 28 : this.level?.boss ? 16 : 8;
+    // Cinematic letterbox — stronger in slow-mo / boss. Painted plates stay edge-to-edge.
+    const box = this.biomePlateActive()
+      ? 0
+      : this.slowMo > 0
+        ? 28
+        : this.level?.boss
+          ? 16
+          : 8;
     if (box > 0) {
       ctx.fillStyle = "rgba(6,2,14,0.82)";
       ctx.fillRect(0, 0, w, box);
       ctx.fillRect(0, h - box, w, box);
     }
+  }
+
+  private biomePlateActive() {
+    const op = this.level?.operation ?? 1;
+    if (op < 2 || op > 7) return false;
+    const tag = String(op).padStart(2, "0");
+    return !!this.imgs[`biome${tag}Far`];
+  }
+
+  /** Cover-scale a painted far plate so it fills the view with no top gap or hard edge. */
+  private drawBiomeCover(
+    ctx: CanvasRenderingContext2D,
+    img: HTMLImageElement | HTMLCanvasElement,
+    camX: number,
+    camY: number,
+  ) {
+    const w = VIEW_W;
+    const h = VIEW_H;
+    const scale = Math.max(w / Math.max(1, img.width), h / Math.max(1, img.height)) * 1.06;
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+    const maxShiftX = Math.max(0, (drawW - w) / 2);
+    const maxShiftY = Math.max(0, (drawH - h) / 2);
+    const shiftX = Math.max(-maxShiftX, Math.min(maxShiftX, camX * 0.06));
+    const shiftY = Math.max(-maxShiftY, Math.min(maxShiftY, camY * 0.015));
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, (w - drawW) / 2 - shiftX, (h - drawH) / 2 - shiftY, drawW, drawH);
+    ctx.restore();
   }
 
   private themePalette() {
@@ -4622,21 +4660,8 @@ export class GameEngine {
       );
       if (!sealedCave) this.blendSkyJoin(ctx, farY, pal);
     } else if (biomeFar) {
-      // Full scenery plate: keep the painted sky and horizon, no crop, no dark wash.
-      const farY = this.portraitCam ? h * 0.06 : h * 0.1;
-      const drawFrac = this.portraitCam ? 0.8 : 0.72;
-      this.drawParallaxPlate(
-        ctx,
-        biomeFar,
-        camX * 0.08,
-        camY * 0.02,
-        farY,
-        1,
-        0,
-        drawFrac,
-        0,
-        true,
-      );
+      // Cover the whole view so the painted canyon has no letterbox gap or plate edge.
+      this.drawBiomeCover(ctx, biomeFar, camX, camY);
     } else if (dunes && this.imgs.bgFar) {
       const farY = h * 0.28 - 16;
       this.drawParallaxPlate(ctx, this.imgs.bgFar, camX * 0.08, camY * 0.02, farY, 0.8, 0.64);
@@ -4666,17 +4691,11 @@ export class GameEngine {
       this.drawMesaLayer(ctx, camX * 0.26, h * 0.56, pal.mid, 1.05, 0.72, true, pal.neon);
     }
 
-    // Layer 6 — near procedural mesas with neon ridge (always — readable gameplay depth)
-    this.drawMesaLayer(
-      ctx,
-      camX * 0.45,
-      h * 0.64,
-      pal.near,
-      0.78,
-      biomeFar ? 0.38 : 0.92,
-      true,
-      pal.neon,
-    );
+    // Layer 6 — near procedural mesas. Painted biome plates already carry the canyon,
+    // so skip the translucent trapezoids that otherwise stamp boxes over the art.
+    if (!biomeFar) {
+      this.drawMesaLayer(ctx, camX * 0.45, h * 0.64, pal.near, 0.78, 0.92, true, pal.neon);
+    }
 
     // Atmospheric ground haze
     if (!biomeFar) {
@@ -4688,11 +4707,11 @@ export class GameEngine {
       ctx.fillRect(0, h * 0.48, w, h * 0.45);
     }
 
-    // Layer 7 — canyon floor
-    this.drawGridFloor(ctx, camX * 0.7, camY * 0.2, pal);
+    // Layer 7 — canyon floor. Painted plates already include the gorge floor.
+    if (!biomeFar) this.drawGridFloor(ctx, camX * 0.7, camY * 0.2, pal);
 
     // Heat shimmer bands (dunes)
-    if (dunes) {
+    if (dunes && !biomeFar) {
       ctx.save();
       ctx.globalAlpha = 0.06;
       for (let i = 0; i < 5; i++) {
