@@ -221,7 +221,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     if (!src.startsWith("blob:")) img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = reject;
-    img.src = src.startsWith("/sprites") ? asset(src) : src;
+    img.src = src.startsWith("/sprites") || src.startsWith("/assets") ? asset(src) : src;
   });
 }
 
@@ -662,11 +662,23 @@ export class GameEngine {
         /* plate optional */
       }
     }
-    for (const op of [2, 3]) {
+    for (const op of [2, 3, 4, 5, 6, 7]) {
       const tag = String(op).padStart(2, "0");
-      try {
-        this.imgs[`biome${tag}Far`] = await loadImage(`/sprites/biomes/op${tag}/far.jpg`);
-      } catch {
+      const candidates =
+        op <= 3
+          ? [`/sprites/biomes/op${tag}/far.jpg`]
+          : [`/assets/biomes/op${tag}/far.jpg`, `/sprites/biomes/op${tag}/far.jpg`];
+      let loaded = false;
+      for (const src of candidates) {
+        try {
+          this.imgs[`biome${tag}Far`] = await loadImage(src);
+          loaded = true;
+          break;
+        } catch {
+          /* try the next shipped path */
+        }
+      }
+      if (!loaded) {
         try {
           this.imgs[`biome${tag}Far`] = await loadImage("/sprites/bg/op1-far.jpg");
         } catch {
@@ -675,8 +687,6 @@ export class GameEngine {
       }
       /* mid plates are optional and not shipped yet — skip the request so preview stays clean */
     }
-    /* Ops 4–7 plates: /assets/biomes/op04..07 and /sprites/biomes/op04..07.
-       Skip fetching until a plate is actually shipped so preview stays clean. */
     this.ready = true;
   }
 
