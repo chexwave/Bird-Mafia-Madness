@@ -416,7 +416,7 @@ export class ParticleSystem {
   }
 
   jetpack(x: number, y: number, facing = 1) {
-    // Trail backward from the boot heel, continuing the baked flame instead of a center cone.
+    // Trail backward from the live boot-sole flame instead of a center cone.
     const back = facing < 0 ? 1 : -1;
     if (Math.random() < 0.85) {
       this.spawn({
