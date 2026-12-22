@@ -25,7 +25,24 @@ export type PlatformKind =
   | "goal"
   | "updraft"
   | "blink"
-  | "crate";
+  | "crate"
+  | "prismBounce"
+  | "honeyGlaze"
+  | "zipCable"
+  | "eqBar"
+  | "mirrorSlab"
+  | "holoBridge";
+
+/** Wave A Platform Lab kinds — reusable by later seasons and Waves B/C. */
+export const WAVE_A_KINDS = [
+  "prismBounce",
+  "honeyGlaze",
+  "zipCable",
+  "eqBar",
+  "mirrorSlab",
+  "holoBridge",
+] as const;
+export type WaveAKind = (typeof WAVE_A_KINDS)[number];
 
 /** Visual silhouette — collision stays the AABB. */
 export type PlatformForm =
@@ -97,6 +114,30 @@ export type Platform = Rect & {
   /** Runtime rider carry — not authored. */
   vxCarry?: number;
   vyCarry?: number;
+  /** Prism-Bounce Rail charge 0–2. Runtime; authored start is usually 0. */
+  charge?: number;
+  /** Seconds until prism charge decays to 0. */
+  chargeTimer?: number;
+  /** Honey-Glaze remaining caramel seconds. 0 = raw sticky glaze. */
+  caramel?: number;
+  /** Honey speed-ramp / zip grind facing: +1 right, −1 left. */
+  dir?: 1 | -1;
+  /** Zip-cable endpoints in world pixels (also used as authored tile coords before load). */
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+  /** EQ bar BPM. Default 128. */
+  bpm?: number;
+  /** EQ bar collapsed / extended heights in world pixels. */
+  minH?: number;
+  maxH?: number;
+  /** Mirror facet: +1 banks shots upward, −1 banks shots downward. */
+  reflect?: 1 | -1;
+  /** Hologram Phase Bridge remaining solid seconds. */
+  solidT?: number;
+  /** True when a honey slab is a vertical wall rather than a floor. */
+  wall?: boolean;
 };
 
 export type Coin = Rect & { collected: boolean; bob: number };
@@ -149,6 +190,8 @@ export type Laser = Rect & {
   fromPlayer: boolean;
   homing?: boolean;
   bounces?: number;
+  /** Mirror-slab ricochets already taken by this bolt. */
+  ricochets?: number;
   nova?: boolean;
   pierce?: boolean;
   /** Downward acceleration for lobbed bombs. */

@@ -18,7 +18,19 @@ try {
   const CAMPAIGN = mod.CAMPAIGN;
   const errors = [];
   const notes = [];
-  const SUPPORT = new Set(["solid", "oneway", "moving", "conveyor", "blink", "crate"]);
+  const SUPPORT = new Set([
+    "solid",
+    "oneway",
+    "moving",
+    "conveyor",
+    "blink",
+    "crate",
+    "prismBounce",
+    "honeyGlaze",
+    "eqBar",
+    "mirrorSlab",
+  ]);
+  const WAVE_A = ["prismBounce", "honeyGlaze", "zipCable", "eqBar", "mirrorSlab", "holoBridge"];
 
   if (!Array.isArray(CAMPAIGN) || CAMPAIGN.length !== 100) {
     errors.push(`expected 100 campaign levels, got ${CAMPAIGN?.length}`);
@@ -101,6 +113,47 @@ try {
   need(3, (p) => p.kind === "blink", "blink ledges");
   need(3, (p) => p.kind === "oneway", "drop-through catwalks");
   need(3, (p) => p.job === "shock" && p.pulse, "timed shock gauntlets");
+
+  const hasKind = (level, kind) => level.platforms.some((p) => p.kind === kind);
+  const op1Showcase = [2, 3, 5, 7, 8, 9];
+  for (const slot of op1Showcase) {
+    const level = CAMPAIGN[slot - 1];
+    if (!level) continue;
+    if (!hasKind(level, "prismBounce") && !hasKind(level, "honeyGlaze")) {
+      errors.push(`${level.key}: Op 1 showcase level missing Prism-Bounce or Honey-Glaze`);
+    }
+  }
+  if (CAMPAIGN[0] && WAVE_A.some((k) => hasKind(CAMPAIGN[0], k))) {
+    errors.push("Operation 1 L1 should stay welcoming (no Wave A platforms)");
+  }
+  for (let i = 1; i <= 8; i++) {
+    const level = CAMPAIGN[i];
+    if (!level) continue;
+    if (i >= 1 && !hasKind(level, "prismBounce") && !hasKind(level, "honeyGlaze")) {
+      errors.push(`${level.key}: Op 1 L2–L9 should introduce Wave A canyon toys`);
+    }
+  }
+  for (let slot = 0; slot < 9; slot++) {
+    const op2 = CAMPAIGN[10 + slot];
+    const op3 = CAMPAIGN[20 + slot];
+    if (op2 && (!hasKind(op2, "zipCable") || !hasKind(op2, "eqBar"))) {
+      errors.push(`${op2.key}: Op 2 L1–L9 needs zipCable and eqBar`);
+    }
+    if (op3 && (!hasKind(op3, "mirrorSlab") || !hasKind(op3, "holoBridge"))) {
+      errors.push(`${op3.key}: Op 3 L1–L9 needs mirrorSlab and holoBridge`);
+    }
+  }
+  for (const level of CAMPAIGN) {
+    for (const p of level.platforms) {
+      if (!WAVE_A.includes(p.kind)) continue;
+      if (p.kind === "zipCable") {
+        if (p.x1 == null || p.y1 == null || p.x2 == null || p.y2 == null) {
+          errors.push(`${level.key}: zipCable missing endpoints`);
+        }
+      }
+      if (!(p.w > 0) || !(p.h > 0)) errors.push(`${level.key}: ${p.kind} has empty bounds`);
+    }
+  }
 
   const l1 = CAMPAIGN[0];
   if (l1?.birds?.some((b) => b.kind && b.kind !== "pigeon")) {

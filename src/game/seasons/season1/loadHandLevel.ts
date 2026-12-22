@@ -27,6 +27,15 @@ export type RawPlat = {
   loot?: "ammo" | "coin";
   onTime?: number;
   offTime?: number;
+  dir?: 1 | -1;
+  reflect?: 1 | -1;
+  bpm?: number;
+  minH?: number;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+  wall?: boolean;
 };
 
 export type RawLevel = {
@@ -79,6 +88,10 @@ function mapPlat(p: RawPlat): Platform {
     onTime: p.onTime,
     offTime: p.offTime,
     crumble: p.crumble,
+    dir: p.dir,
+    reflect: p.reflect,
+    bpm: p.bpm,
+    wall: p.wall,
   };
   if (p.kind === "moving" || job === "moving") {
     plat.kind = "moving";
@@ -92,6 +105,22 @@ function mapPlat(p: RawPlat): Platform {
   }
   if (p.kind === "conveyor") plat.vx = p.vx ?? 80;
   if (p.kind === "updraft") plat.vy = p.vy ?? -420;
+  if (p.kind === "zipCable") {
+    plat.x1 = px(p.x1 ?? p.x);
+    plat.y1 = px(p.y1 ?? p.y);
+    plat.x2 = px(p.x2 ?? p.x + p.w);
+    plat.y2 = px(p.y2 ?? p.y);
+  }
+  if (p.kind === "eqBar") {
+    plat.minH = px(p.minH ?? 0.9);
+    plat.maxH = plat.h + px(p.rangeY ?? 3);
+    plat.originY = plat.y;
+    plat.originX = plat.x;
+    plat.bpm = p.bpm ?? 128;
+  }
+  if (p.kind === "prismBounce") plat.charge = 0;
+  if (p.kind === "honeyGlaze") plat.caramel = 0;
+  if (p.kind === "holoBridge") plat.solidT = 0;
   if (job === "crumble") plat.crumble = p.crumble ?? 0.7;
   if (job === "span") {
     plat.active = false;
