@@ -77,9 +77,12 @@ import {
   eqWave,
   holoSolid,
   honeyCaramelized,
+  SLOPE_STEP,
   isHoneyWall,
+  isSlopeKind,
   nearRect,
   prismBounceVy,
+  waveASurfaceY,
   reflectShot,
   zipLength,
   zipPoint,
@@ -1179,6 +1182,7 @@ export class GameEngine {
     this.grounded = false;
     this.standHoney = null;
     this.resolveY();
+    this.stickWaveASlope();
     this.tryGrabZip();
     this.tryDropThrough();
     }
@@ -1702,6 +1706,11 @@ export class GameEngine {
       if (p.kind === "oneway" || p.kind === "spring" || p.kind === "conveyor" || p.kind === "blink") continue;
       if (p.kind === "prismBounce" || p.kind === "holoBridge" || p.kind === "zipCable") continue;
       if (p.kind === "honeyGlaze" && !isHoneyWall(p)) continue;
+      if (p.kind === "mirrorSlab") {
+        const feet = this.py + PLAYER_H;
+        const surf = waveASurfaceY(p, this.px + PLAYER_W * 0.5);
+        if (feet <= surf + SLOPE_STEP) continue;
+      }
       if (p.h >= 180) continue; // sealed floor is a walk plane, not a wall
       if (!aabb(box, p)) continue;
       if (this.pvx > 0) {
@@ -1714,6 +1723,25 @@ export class GameEngine {
       box.x = this.px + HIT_OX;
     }
     this.px = Math.max(-20, Math.min(this.level.width - PLAYER_W + 10, this.px));
+  }
+
+  /** Keep boots glued to prism/mirror contours while walking up or down the slope. */
+  private stickWaveASlope() {
+    if (this.springLock > 0 || this.pvy < -40) return;
+    const footX = this.px + PLAYER_W * 0.5;
+    const feet = this.py + PLAYER_H;
+    for (const p of this.platforms) {
+      if (!isSlopeKind(p.kind) || p.gone) continue;
+      if (footX < p.x - 1 || footX > p.x + p.w + 1) continue;
+      const surf = waveASurfaceY(p, footX);
+      const delta = feet - surf;
+      if (delta < -GROUND_SKIN || delta > SLOPE_STEP) continue;
+      if (!this.grounded && !this.wasGrounded && this.pvy < 0) continue;
+      this.py = surf - PLAYER_H;
+      this.pvy = 0;
+      this.grounded = true;
+      return;
+    }
   }
 
   private resolveY() {
@@ -1767,30 +1795,32 @@ export class GameEngine {
 
         const feet = box.y + box.h;
         const prevFeet = feet - this.pvy * FIXED_DT;
+        const slope = isSlopeKind(p.kind);
+        const surf = slope ? waveASurfaceY(p, this.px + PLAYER_W * 0.5) : p.y;
 
         if (!solid) {
           // One-way / spring: only from above while falling
-          if (this.pvy < 0 || prevFeet > p.y + 8) continue;
+          if (this.pvy < 0 || prevFeet > surf + 8) continue;
         }
 
         // Ground contact: feet at or slightly above platform, or just crossed it
         const onTop =
           this.pvy >= 0 &&
-          feet >= p.y - GROUND_SKIN &&
-          prevFeet <= p.y + 12 &&
-          box.y < p.y; // not fully below platform
+          feet >= surf - GROUND_SKIN &&
+          prevFeet <= surf + 12 &&
+          box.y < surf; // not fully below platform
 
-        if (onTop || (solid && aabb(box, p) && this.pvy >= 0 && prevFeet <= p.y + 12 && box.y < p.y)) {
+        if (onTop || (solid && aabb(box, p) && this.pvy >= 0 && prevFeet <= surf + 12 && box.y < surf)) {
           const fallSpeed = this.pvy;
-          // Snap sprite feet flush to platform top (hitbox bottom matches)
-          this.py = p.y - PLAYER_H;
+          // Snap sprite feet flush to platform / slope surface
+          this.py = surf - PLAYER_H;
           this.pvy = 0;
           this.grounded = true;
           box.y = this.py + HIT_OY;
 
           // Landing dust — only when arriving from air
           if (!this.wasGrounded) {
-            this.fx.land(this.px + PLAYER_W * 0.5, p.y, fallSpeed);
+            this.fx.land(this.px + PLAYER_W * 0.5, surf, fallSpeed);
             this.landSquash = Math.min(0.38, 0.08 + fallSpeed / 1400);
             this.landRing = Math.min(1, fallSpeed / 520);
             this.landPoseT = 0.16;
@@ -6258,7 +6288,7 @@ export class GameEngine {
           this.followZip(0);
         } else {
           this.px = plat.x + plat.w * 0.5 - PLAYER_W * 0.5;
-          this.py = plat.y - PLAYER_H;
+          this.py = waveASurfaceY(plat, this.px + PLAYER_W * 0.5) - PLAYER_H;
           this.pvx = 0;
           this.pvy = 0;
           this.grounded = true;

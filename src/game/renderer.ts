@@ -16,6 +16,8 @@ import {
   holoSolid,
   honeyCaramelized,
   isHoneyWall,
+  mirrorTops,
+  prismContour,
   zipPoint,
 } from "./waveA";
 
@@ -72,34 +74,65 @@ function drawPrismBounce(ctx: CanvasRenderingContext2D, p: Platform, time: numbe
   const charge = Math.max(0, Math.min(2, p.charge ?? 0));
   const flash = (p.timer ?? 0) > 0;
   const cx = p.x + p.w * 0.5;
-  const deckH = Math.max(10, Math.min(14, p.h));
+  const c = prismContour(p);
+  const baseY = Math.max(p.y + p.h, c.edgeY + 16);
   ctx.save();
 
-  // Dark steel base sits under the standable deck.
+  // Dark steel base rails under the crystal.
   ctx.fillStyle = "#141820";
-  ctx.fillRect(p.x, p.y + deckH - 2, p.w, Math.max(8, p.h - deckH + 6));
+  ctx.fillRect(p.x, c.edgeY + 6, p.w, Math.max(10, baseY - c.edgeY - 4));
   ctx.fillStyle = "#2a3340";
-  ctx.fillRect(p.x + 4, p.y + deckH + 2, p.w - 8, Math.max(4, p.h - deckH));
-  inkRect(ctx, p.x, p.y + deckH - 2, p.w, Math.max(8, p.h - deckH + 6), 3);
+  ctx.fillRect(p.x + 5, c.edgeY + 10, p.w - 10, Math.max(6, baseY - c.edgeY - 12));
+  inkRect(ctx, p.x, c.edgeY + 6, p.w, Math.max(10, baseY - c.edgeY - 4), 3);
 
-  // Flat-topped bounce rail: glowing deck top is exactly collision y, full width.
+  // Faceted crystal: left ramp → central crest → right ramp. Top edge is surfaceY(x).
   const crystal = charge >= 2 ? WAVE_A_MAGENTA : charge >= 1 ? WAVE_A_CYAN : "#3a6a88";
   ctx.shadowColor = crystal;
   ctx.shadowBlur = flash ? 22 : 10 + charge * 6;
+  ctx.beginPath();
+  ctx.moveTo(p.x, c.edgeY);
+  ctx.lineTo(c.leftCrestX, c.crestY);
+  ctx.lineTo(c.rightCrestX, c.crestY);
+  ctx.lineTo(p.x + p.w, c.edgeY);
+  ctx.lineTo(p.x + p.w, c.edgeY + 14);
+  ctx.lineTo(p.x, c.edgeY + 14);
+  ctx.closePath();
   ctx.fillStyle = crystal;
-  ctx.fillRect(p.x, p.y, p.w, deckH);
+  ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "rgba(255,255,255,0.38)";
-  ctx.fillRect(p.x + 4, p.y + 2, p.w - 8, 3);
-  // Side bevels stay below the standable top so edge standing stays flush.
-  ctx.fillStyle = "rgba(30,10,40,0.35)";
-  ctx.fillRect(p.x, p.y + deckH - 3, p.w, 3);
-  inkRect(ctx, p.x, p.y, p.w, deckH, 3);
 
-  // Charge rings float above the deck, never through the stand surface.
+  // Inner facet shades
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
+  ctx.beginPath();
+  ctx.moveTo(c.leftCrestX, c.crestY);
+  ctx.lineTo(cx, c.crestY + 7);
+  ctx.lineTo(c.rightCrestX, c.crestY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(30,10,40,0.28)";
+  ctx.beginPath();
+  ctx.moveTo(p.x, c.edgeY);
+  ctx.lineTo(c.leftCrestX, c.crestY);
+  ctx.lineTo(c.leftCrestX, c.edgeY + 10);
+  ctx.lineTo(p.x, c.edgeY + 12);
+  ctx.closePath();
+  ctx.fill();
+
+  inkStroke(ctx, 3);
+  ctx.beginPath();
+  ctx.moveTo(p.x, c.edgeY);
+  ctx.lineTo(c.leftCrestX, c.crestY);
+  ctx.lineTo(c.rightCrestX, c.crestY);
+  ctx.lineTo(p.x + p.w, c.edgeY);
+  ctx.lineTo(p.x + p.w, c.edgeY + 14);
+  ctx.lineTo(p.x, c.edgeY + 14);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Charge rings float above the crest.
   for (let i = 0; i < 2; i++) {
     const on = charge > i;
-    const ry = p.y - 18 - i * 16;
+    const ry = c.crestY - 18 - i * 16;
     const pulse = 0.7 + Math.sin(time * (on ? 8 : 2) + i) * 0.3;
     ctx.beginPath();
     ctx.ellipse(cx, ry, p.w * (0.28 + i * 0.1) * pulse, 6 + i * 2, 0, 0, Math.PI * 2);
@@ -115,7 +148,7 @@ function drawPrismBounce(ctx: CanvasRenderingContext2D, p: Platform, time: numbe
     for (let s = 0; s < 5; s++) {
       const a = time * 9 + s * 1.3;
       const sx = cx + Math.cos(a) * (10 + s * 3);
-      const sy = p.y - 28 + Math.sin(a * 1.7) * 8;
+      const sy = c.crestY - 28 + Math.sin(a * 1.7) * 8;
       ctx.fillStyle = s % 2 ? WAVE_A_GOLD : WAVE_A_MAGENTA;
       ctx.fillRect(sx, sy, 2, 2);
     }
@@ -285,51 +318,49 @@ function drawEqBar(ctx: CanvasRenderingContext2D, p: Platform, time: number) {
 }
 
 function drawMirrorSlab(ctx: CanvasRenderingContext2D, p: Platform, time: number) {
-  const up = (p.reflect ?? 1) >= 0;
-  const railH = 8;
+  const { yLeft, yRight } = mirrorTops(p);
+  const baseY = p.y + p.h;
   ctx.save();
 
-  // Flat standable pedestal: top rail is level with collision y across the full width.
-  ctx.fillStyle = "#163848";
-  ctx.fillRect(p.x, p.y, p.w, p.h);
-  ctx.fillStyle = "#d8fbff";
-  ctx.fillRect(p.x, p.y, p.w, railH);
-
-  // Angled reflective crystal sits recessed under the rail so feet stay flush.
-  ctx.save();
   ctx.beginPath();
-  ctx.rect(p.x + 3, p.y + railH, p.w - 6, Math.max(4, p.h - railH - 3));
-  ctx.clip();
-  ctx.beginPath();
-  if (up) {
-    ctx.moveTo(p.x + 4, p.y + p.h - 4);
-    ctx.lineTo(p.x + 4, p.y + railH + 10);
-    ctx.lineTo(p.x + p.w - 4, p.y + railH + 2);
-    ctx.lineTo(p.x + p.w - 4, p.y + p.h - 4);
-  } else {
-    ctx.moveTo(p.x + 4, p.y + railH + 2);
-    ctx.lineTo(p.x + p.w - 4, p.y + railH + 10);
-    ctx.lineTo(p.x + p.w - 4, p.y + p.h - 4);
-    ctx.lineTo(p.x + 4, p.y + p.h - 4);
-  }
+  ctx.moveTo(p.x, yLeft);
+  ctx.lineTo(p.x + p.w, yRight);
+  ctx.lineTo(p.x + p.w, baseY);
+  ctx.lineTo(p.x, baseY);
   ctx.closePath();
-  const g = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+  const g = ctx.createLinearGradient(p.x, Math.min(yLeft, yRight), p.x + p.w, baseY);
   g.addColorStop(0, "#e8ffff");
-  g.addColorStop(0.45, "#7ef9ff");
+  g.addColorStop(0.4, "#7ef9ff");
   g.addColorStop(1, "#1a6a88");
   ctx.fillStyle = g;
   ctx.fill();
-  ctx.restore();
 
-  ctx.globalAlpha = 0.5 + Math.sin(time * 3) * 0.15;
+  // Beveled neon glass rim along the standable slope.
+  ctx.strokeStyle = "#d8fbff";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(p.x + 2, yLeft);
+  ctx.lineTo(p.x + p.w - 2, yRight);
+  ctx.stroke();
+
+  // Specular diagonal reflection
+  ctx.globalAlpha = 0.45 + Math.sin(time * 3) * 0.15;
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(p.x + 8, p.y + 3);
-  ctx.lineTo(p.x + p.w - 8, p.y + 3);
+  ctx.moveTo(p.x + p.w * 0.18, yLeft + (yRight - yLeft) * 0.18 + 8);
+  ctx.lineTo(p.x + p.w * 0.72, yLeft + (yRight - yLeft) * 0.72 + 4);
   ctx.stroke();
   ctx.globalAlpha = 1;
-  inkRect(ctx, p.x, p.y, p.w, p.h, 3);
+
+  inkStroke(ctx, 3);
+  ctx.beginPath();
+  ctx.moveTo(p.x, yLeft);
+  ctx.lineTo(p.x + p.w, yRight);
+  ctx.lineTo(p.x + p.w, baseY);
+  ctx.lineTo(p.x, baseY);
+  ctx.closePath();
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -51,6 +51,63 @@ export function prismBounceVy(charge: number, springVy: number): number {
   return springVy * 0.48;
 }
 
+/** Sleek mirror ramp, ~15° so both boots stay planted on the glass. */
+export const MIRROR_SLOPE_DEG = 15;
+export const PRISM_BEVEL = 12;
+export const SLOPE_STEP = 44;
+
+export function isSlopeKind(kind: string): boolean {
+  return kind === "mirrorSlab" || kind === "prismBounce";
+}
+
+export function mirrorRise(p: Platform): number {
+  const rise = p.w * Math.tan((MIRROR_SLOPE_DEG * Math.PI) / 180);
+  return Math.max(16, Math.min(p.h - 10, rise));
+}
+
+export function mirrorTops(p: Platform): { yLeft: number; yRight: number } {
+  const rise = mirrorRise(p);
+  if ((p.reflect ?? 1) >= 0) return { yLeft: p.y + rise, yRight: p.y };
+  return { yLeft: p.y, yRight: p.y + rise };
+}
+
+export function prismContour(p: Platform): {
+  crestY: number;
+  edgeY: number;
+  leftCrestX: number;
+  rightCrestX: number;
+} {
+  const bevel = Math.min(PRISM_BEVEL, Math.max(8, p.h * 0.35));
+  return {
+    crestY: p.y,
+    edgeY: p.y + bevel,
+    leftCrestX: p.x + p.w * 0.22,
+    rightCrestX: p.x + p.w * 0.78,
+  };
+}
+
+/** Drawn top-edge height at world x. Shared by render + slope physics. */
+export function waveASurfaceY(p: Platform, x: number): number {
+  if (p.kind === "mirrorSlab") {
+    const { yLeft, yRight } = mirrorTops(p);
+    const t = Math.max(0, Math.min(1, (x - p.x) / Math.max(1, p.w)));
+    return yLeft + (yRight - yLeft) * t;
+  }
+  if (p.kind === "prismBounce") {
+    const c = prismContour(p);
+    if (x <= c.leftCrestX) {
+      const t = Math.max(0, Math.min(1, (x - p.x) / Math.max(1, c.leftCrestX - p.x)));
+      return c.edgeY + (c.crestY - c.edgeY) * t;
+    }
+    if (x >= c.rightCrestX) {
+      const t = Math.max(0, Math.min(1, (x - c.rightCrestX) / Math.max(1, p.x + p.w - c.rightCrestX)));
+      return c.crestY + (c.edgeY - c.crestY) * t;
+    }
+    return c.crestY;
+  }
+  return p.y;
+}
+
 export function eqWave(time: number, phase: number, bpm = EQ_BPM): number {
   const hz = bpm / 60;
   return 0.5 + 0.5 * Math.sin((time * hz + phase) * Math.PI * 2);
