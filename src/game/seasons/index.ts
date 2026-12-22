@@ -5,6 +5,7 @@ import { levelKeyOf } from "../progression";
 import type { LevelDef } from "../types";
 import { loadHandLevel, type RawLevel } from "./season1/loadHandLevel";
 import { SEASON1 } from "./season1/season";
+import { applyWaveA } from "./season1/waveA";
 import type { SeasonDef } from "./types";
 
 import op02L01 from "./season1/levels/op02/L01.json";
@@ -48,9 +49,13 @@ function polishLevel(level: LevelDef): LevelDef {
 
 export function buildSeason1Campaign(generated: (opIdx: number, slot: number) => LevelDef): LevelDef[] {
   const out: LevelDef[] = [];
-  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(buildOp1FromPack(slot)));
-  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(loadHandLevel(SEASON1.operations[1]!, OP2_RAW[slot]!)));
-  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(loadHandLevel(SEASON1.operations[2]!, OP3_RAW[slot]!)));
+  for (let slot = 0; slot < 10; slot++) out.push(polishLevel(applyWaveA(buildOp1FromPack(slot))));
+  for (let slot = 0; slot < 10; slot++) {
+    out.push(polishLevel(applyWaveA(loadHandLevel(SEASON1.operations[1]!, OP2_RAW[slot]!))));
+  }
+  for (let slot = 0; slot < 10; slot++) {
+    out.push(polishLevel(applyWaveA(loadHandLevel(SEASON1.operations[2]!, OP3_RAW[slot]!))));
+  }
   for (let op = 3; op < 10; op++) {
     for (let slot = 0; slot < 10; slot++) {
       // generated() already finalizes; polish again is safe only if roster assignment is not repeated.
