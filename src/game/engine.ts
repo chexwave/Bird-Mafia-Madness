@@ -61,6 +61,7 @@ import {
 } from "./platformArt";
 import { SEED_SIZE } from "./types";
 import { drawWaveAPlatform } from "./renderer";
+import { drawWaveBPlatform } from "./waveBRender";
 import {
   EQ_BPM,
   HOLO_SHOT_RANGE,
@@ -88,6 +89,24 @@ import {
   zipPoint,
   zipTangent,
 } from "./waveA";
+import {
+  GRAV_FLIP_GRAB,
+  POLARITY_FLIP,
+  POLARITY_SPEED,
+  SEESAW_CATAPULT,
+  SEESAW_MAX,
+  SEESAW_RETURN,
+  SEESAW_TILT_RATE,
+  SLOPE_STEP_B,
+  BARGE_BOB,
+  beltDir,
+  droneWorld,
+  geyserY,
+  isWaveBKind,
+  isWaveBSlopeKind,
+  nearBelt,
+  surfaceY,
+} from "./waveB";
 import type {
   Bird,
   BossState,
@@ -334,6 +353,10 @@ export class GameEngine {
   private honeySlide = 0;
   private honeyWallNx = 0;
   private standHoney: Platform | null = null;
+  /** Wave B: inverted gravity on magnetic catwalks. */
+  private gravFlip = false;
+  private flipRail: Platform | null = null;
+  private shieldWas = false;
 
   /** Phase 3 juice */
   private chromPulse = 0;
@@ -652,6 +675,8 @@ export class GameEngine {
       }
       /* mid plates are optional and not shipped yet — skip the request so preview stays clean */
     }
+    /* Ops 4–7 plates: /assets/biomes/op04..07 and /sprites/biomes/op04..07.
+       Skip fetching until a plate is actually shipped so preview stays clean. */
     this.ready = true;
   }
 
@@ -1080,12 +1105,21 @@ export class GameEngine {
       this.coyote = 0;
       gameAudio.play("jump", { volume: 0.55, rate: 1.08 });
       this.fx.jump(this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 4, "#ffd84d");
+    } else if (this.jumpBuf > 0 && this.springLock <= 0 && this.gravFlip) {
+      this.unflipGravity();
+      this.jumpBuf = 0;
     } else if (this.jumpBuf > 0 && this.springLock <= 0) {
       if (this.grounded || this.coyote > 0) {
         // Ground / coyote jump
         this.jumpsLeft = 1;
         this.airJumpsUsed = 0;
         this.pvy = (this.character === "goblin" ? -520 : -500) * this.passives.jumpMul;
+        const ride = this.ridingId != null ? this.platforms[this.ridingId] : null;
+        if (ride?.kind === "seesawCrane") {
+          const left = this.px + PLAYER_W * 0.5 < ride.x + ride.w * 0.5;
+          const rising = left ? (ride.tiltVel ?? 0) > 0.04 : (ride.tiltVel ?? 0) < -0.04;
+          if (rising) this.pvy -= SEESAW_CATAPULT;
+        }
         this.coyote = 0;
         this.jumpBuf = 0;
         this.grounded = false;
@@ -1139,13 +1173,16 @@ export class GameEngine {
 
     const gravUp = GRAV_UP;
     const gravDown = GRAV_DOWN;
-    if (!this.jetpacking) {
+    if (this.gravFlip) {
+      if (!this.grounded) this.pvy -= (this.pvy > 0 ? gravUp : gravDown) * dt;
+      if (this.pvy < -900) this.pvy = -900;
+    } else if (!this.jetpacking) {
       this.pvy += (this.pvy < 0 ? gravUp : gravDown) * dt;
     } else {
       // light residual gravity so release falls cleanly; lift already applied above
       this.pvy += 20 * dt;
     }
-    if (this.pvy > 900) this.pvy = 900;
+    if (!this.gravFlip && this.pvy > 900) this.pvy = 900;
 
     if (this.hazard?.active) {
       if (this.hazard.kind === "sandstorm") {
@@ -1181,10 +1218,13 @@ export class GameEngine {
     this.wasGrounded = this.grounded;
     this.grounded = false;
     this.standHoney = null;
-    this.resolveY();
+    if (!this.gravFlip) this.resolveY();
     this.stickWaveASlope();
+    this.tryGrabCeiling();
+    this.stickFlipRail();
     this.tryGrabZip();
     this.tryDropThrough();
+    this.tryInvertPad();
     }
     this.updateSetpieces(dt);
 
@@ -1240,7 +1280,7 @@ export class GameEngine {
     this.checkPickups();
     this.checkGoal();
 
-    if (this.py > this.level.height + 80) {
+    if (this.py > this.level.height + 80 || (this.gravFlip && this.py < -80)) {
       if (this.spawnProtect > 0) {
         this.applySpawnPose();
       } else {
@@ -1371,6 +1411,12 @@ export class GameEngine {
         chargeTimer: 0,
         caramel: p.kind === "honeyGlaze" ? 0 : p.caramel,
         solidT: p.kind === "holoBridge" ? 0 : p.solidT,
+        tilt: p.kind === "seesawCrane" || p.kind === "droneBarge" ? 0 : p.tilt,
+        tiltVel: 0,
+        flipT: p.kind === "polarityBelt" ? 0 : p.flipT,
+        cycleT: p.kind === "thermalGeyser" ? 0 : p.cycleT,
+        tetherL: p.kind === "droneBarge" ? true : p.tetherL,
+        tetherR: p.kind === "droneBarge" ? (p.drones ?? 2) === 2 : p.tetherR,
       };
       if (p.job === "span" && cur?.active) {
         next.gone = false;
@@ -1386,6 +1432,7 @@ export class GameEngine {
     if (p.kind === "blink" && !this.blinkSolid(p)) return false;
     if (p.kind === "holoBridge" && !holoSolid(p)) return false;
     if (p.kind === "zipCable") return false;
+    if (p.kind === "gravityCatwalk" && p.ceiling && !this.gravFlip) return false;
     return true;
   }
 
@@ -1441,6 +1488,7 @@ export class GameEngine {
       p.vyCarry = p.y - prevY;
     }
     this.tickWaveA(dt);
+    this.tickWaveB(dt);
   }
 
   private tickWaveA(dt: number) {
@@ -1509,6 +1557,192 @@ export class GameEngine {
     p.caramel = HONEY_CARAMEL;
     gameAudio.play("hit", { volume: 0.4, rate: 0.7 });
     this.fx.sparks(p.x + p.w * 0.5, p.y + 6, "#ffd84d", 14);
+  }
+
+  private tickWaveB(dt: number) {
+    const footX = this.px + PLAYER_W * 0.5;
+    for (const p of this.platforms) {
+      if (p.kind === "seesawCrane") {
+        const prev = p.tilt ?? 0;
+        const on =
+          this.grounded &&
+          !this.gravFlip &&
+          footX >= p.x - 2 &&
+          footX <= p.x + p.w + 2 &&
+          Math.abs(this.py + PLAYER_H - surfaceY(p, footX)) < 18;
+        let target = 0;
+        if (on) {
+          const u = (footX - (p.x + p.w * 0.5)) / Math.max(1, p.w * 0.5);
+          target = Math.max(-SEESAW_MAX, Math.min(SEESAW_MAX, u * SEESAW_MAX));
+        }
+        const rate = on ? SEESAW_TILT_RATE : SEESAW_RETURN;
+        const next = prev + Math.max(-rate * dt, Math.min(rate * dt, target - prev));
+        p.tiltVel = dt > 0 ? (next - prev) / dt : 0;
+        p.tilt = next;
+        const leftY = surfaceY(p, p.x);
+        const rightY = surfaceY(p, p.x + p.w);
+        p.y = Math.min(leftY, rightY, p.originY ?? p.y) - 8;
+        p.h = Math.max(22, Math.abs(rightY - leftY) + 28);
+        p.vyCarry = 0;
+        p.vxCarry = 0;
+      }
+      if (p.kind === "polarityBelt") {
+        if ((p.flipT ?? 0) > 0) p.flipT = Math.max(0, (p.flipT ?? 0) - dt);
+        p.vx = beltDir(p) * POLARITY_SPEED;
+      }
+      if (p.kind === "thermalGeyser") {
+        p.cycleT = (p.cycleT ?? 0) + dt;
+        const prevY = p.y;
+        p.y = geyserY(p);
+        p.vyCarry = p.y - prevY;
+        p.vxCarry = 0;
+      }
+      if (p.kind === "droneBarge") {
+        const prevX = p.x;
+        const prevY = p.y;
+        p.phase = (p.phase ?? 0) + dt;
+        const leftOn = p.tetherL !== false;
+        const rightOn = p.tetherR !== false;
+        const live = (leftOn ? 1 : 0) + (rightOn ? 1 : 0);
+        if (live === 0) {
+          const drop = p.dropY ?? (p.originY ?? p.y) + 180;
+          p.y += Math.max(-220 * dt, Math.min(220 * dt, drop - p.y));
+          p.tilt = 0;
+          p.x = p.originX ?? p.x;
+        } else {
+          const bob = Math.sin((p.phase ?? 0) * 1.6) * BARGE_BOB;
+          p.x = (p.originX ?? p.x) + Math.sin((p.phase ?? 0) * ((p.vx ?? 36) / 40)) * (p.range ?? 0);
+          const rest = p.originY ?? p.y;
+          if (live === 1) {
+            p.tilt = leftOn ? 0.18 : -0.18;
+            p.y = rest + 28 + bob * 0.4;
+          } else {
+            p.tilt = Math.sin((p.phase ?? 0) * 1.1) * 0.04;
+            p.y = rest + bob;
+          }
+        }
+        p.vxCarry = dt > 0 ? (p.x - prevX) / dt : 0;
+        p.vyCarry = p.y - prevY;
+      }
+    }
+    const pulsed = this.shielding && !this.shieldWas;
+    this.shieldWas = this.shielding;
+    if (pulsed) this.flipNearbyBelts();
+  }
+
+  private flipBelt(p: Platform) {
+    if (p.kind !== "polarityBelt") return;
+    p.flipT = POLARITY_FLIP;
+    p.timer = 0.22;
+    gameAudio.play("hit", { volume: 0.4, rate: 1.35 });
+    this.fx.sparks(p.x + p.w * 0.5, p.y, beltDir(p) >= 0 ? "#00f0ff" : "#ff2a85", 14);
+  }
+
+  private flipNearbyBelts() {
+    const cx = this.px + PLAYER_W * 0.5;
+    const cy = this.py + PLAYER_H * 0.5;
+    for (const p of this.platforms) {
+      if (p.kind !== "polarityBelt") continue;
+      if (nearBelt(cx, cy, p, 220)) this.flipBelt(p);
+    }
+  }
+
+  private snapTether(p: Platform, side: "L" | "R") {
+    if (p.kind !== "droneBarge") return;
+    if (side === "L") {
+      if (p.tetherL === false) return;
+      p.tetherL = false;
+    } else {
+      if (p.tetherR === false) return;
+      p.tetherR = false;
+    }
+    gameAudio.play("hit", { volume: 0.55, rate: 0.8 });
+    const d = droneWorld(p, side);
+    this.fx.sparks(d.x + d.w * 0.5, d.y + d.h * 0.5, "#ffd84d", 18);
+    this.fx.sparks(d.x + d.w * 0.5, d.y + d.h * 0.5, "#ff2a85", 10);
+  }
+
+  private attachFlip(rail: Platform) {
+    this.gravFlip = true;
+    this.flipRail = rail;
+    this.pvy = 0;
+    this.grounded = true;
+    this.jetpacking = false;
+    const footX = this.px + PLAYER_W * 0.5;
+    this.py = surfaceY(rail, footX);
+    gameAudio.play("confirm", { volume: 0.4, rate: 1.3 });
+    this.fx.sparks(footX, this.py, "#ff2a85", 12, Math.PI / 2, 1.1);
+  }
+
+  private unflipGravity() {
+    if (!this.gravFlip) return;
+    this.gravFlip = false;
+    this.flipRail = null;
+    this.grounded = false;
+    this.pvy = 180;
+    gameAudio.play("jump", { volume: 0.45, rate: 0.9 });
+  }
+
+  private tryGrabCeiling() {
+    if (this.gravFlip) return;
+    const head = this.py;
+    const cx = this.px + PLAYER_W * 0.5;
+    for (const p of this.platforms) {
+      if (p.kind !== "gravityCatwalk" || !p.ceiling || p.gone) continue;
+      if (cx < p.x - 8 || cx > p.x + p.w + 8) continue;
+      const surf = surfaceY(p, cx);
+      if (head <= surf + GRAV_FLIP_GRAB && head >= surf - 36 && this.pvy <= 40) {
+        this.attachFlip(p);
+        return;
+      }
+    }
+  }
+
+  private tryInvertPad() {
+    if (!this.downHeld || !this.grounded || this.gravFlip) return;
+    const feet = this.py + PLAYER_H;
+    const cx = this.px + PLAYER_W * 0.5;
+    for (const p of this.platforms) {
+      if (p.kind !== "gravityCatwalk" || !p.invertPad || p.ceiling) continue;
+      if (cx < p.x || cx > p.x + p.w) continue;
+      if (Math.abs(feet - surfaceY(p, cx)) > 12) continue;
+      const rail = this.platforms.find(
+        (r) => r.kind === "gravityCatwalk" && r.ceiling && cx >= r.x - 40 && cx <= r.x + r.w + 40,
+      );
+      if (rail) this.attachFlip(rail);
+      else {
+        this.gravFlip = true;
+        this.flipRail = null;
+        this.grounded = false;
+        this.pvy = -220;
+      }
+      return;
+    }
+  }
+
+  private stickFlipRail() {
+    if (!this.gravFlip) return;
+    const cx = this.px + PLAYER_W * 0.5;
+    let rail = this.flipRail;
+    if (!rail || rail.gone || cx < rail.x - 6 || cx > rail.x + rail.w + 6) {
+      rail =
+        this.platforms.find(
+          (p) =>
+            p.kind === "gravityCatwalk" &&
+            p.ceiling &&
+            !p.gone &&
+            cx >= p.x - 4 &&
+            cx <= p.x + p.w + 4,
+        ) ?? null;
+    }
+    if (!rail) {
+      this.unflipGravity();
+      return;
+    }
+    this.flipRail = rail;
+    this.py = surfaceY(rail, cx);
+    this.pvy = 0;
+    this.grounded = true;
   }
 
   private applyHoneyWalls(dt: number) {
@@ -1694,6 +1928,8 @@ export class GameEngine {
     this.grindT = 0;
     this.honeySlide = 0;
     this.standHoney = null;
+    this.gravFlip = false;
+    this.flipRail = null;
   }
 
   private resolveX() {
@@ -1706,6 +1942,7 @@ export class GameEngine {
       if (p.kind === "oneway" || p.kind === "spring" || p.kind === "conveyor" || p.kind === "blink") continue;
       if (p.kind === "prismBounce" || p.kind === "holoBridge" || p.kind === "zipCable") continue;
       if (p.kind === "honeyGlaze" && !isHoneyWall(p)) continue;
+      if (isWaveBKind(p.kind)) continue;
       if (p.kind === "mirrorSlab") {
         const feet = this.py + PLAYER_H;
         const surf = waveASurfaceY(p, this.px + PLAYER_W * 0.5);
@@ -1725,21 +1962,29 @@ export class GameEngine {
     this.px = Math.max(-20, Math.min(this.level.width - PLAYER_W + 10, this.px));
   }
 
-  /** Keep boots glued to prism/mirror contours while walking up or down the slope. */
+  /** Keep boots glued to prism/mirror/Wave B contours while walking the slope. */
   private stickWaveASlope() {
+    if (this.gravFlip) return;
     if (this.springLock > 0 || this.pvy < -40) return;
     const footX = this.px + PLAYER_W * 0.5;
     const feet = this.py + PLAYER_H;
     for (const p of this.platforms) {
-      if (!isSlopeKind(p.kind) || p.gone) continue;
+      const slope = isSlopeKind(p.kind) || isWaveBSlopeKind(p.kind);
+      if (!slope || p.gone) continue;
+      if (p.kind === "gravityCatwalk" && p.ceiling) continue;
       if (footX < p.x - 1 || footX > p.x + p.w + 1) continue;
-      const surf = waveASurfaceY(p, footX);
+      const surf = surfaceY(p, footX);
+      const step = isWaveBSlopeKind(p.kind) ? SLOPE_STEP_B : SLOPE_STEP;
       const delta = feet - surf;
-      if (delta < -GROUND_SKIN || delta > SLOPE_STEP) continue;
+      if (delta < -GROUND_SKIN || delta > step) continue;
       if (!this.grounded && !this.wasGrounded && this.pvy < 0) continue;
       this.py = surf - PLAYER_H;
       this.pvy = 0;
       this.grounded = true;
+      if (p.kind === "thermalGeyser" || p.kind === "droneBarge") {
+        this.platformRideVx = p.vxCarry ?? 0;
+        this.platformRideVy = p.vyCarry ?? 0;
+      }
       return;
     }
   }
@@ -1754,6 +1999,7 @@ export class GameEngine {
       if (p.kind === "holoBridge" && !holoSolid(p)) continue;
       if (p.kind === "zipCable") continue;
       if (p.kind === "honeyGlaze" && isHoneyWall(p)) continue;
+      if (p.kind === "gravityCatwalk" && p.ceiling) continue;
       if (p.job === "span" && !p.active) continue;
 
       if (p.kind === "hazard") {
@@ -1777,7 +2023,12 @@ export class GameEngine {
         p.kind === "honeyGlaze" ||
         p.kind === "eqBar" ||
         p.kind === "mirrorSlab" ||
-        p.kind === "holoBridge"
+        p.kind === "holoBridge" ||
+        p.kind === "seesawCrane" ||
+        p.kind === "polarityBelt" ||
+        p.kind === "thermalGeyser" ||
+        p.kind === "droneBarge" ||
+        (p.kind === "gravityCatwalk" && !p.ceiling)
       ) {
         const solid =
           p.kind === "solid" ||
@@ -1787,6 +2038,11 @@ export class GameEngine {
           p.kind === "eqBar" ||
           p.kind === "mirrorSlab" ||
           p.kind === "holoBridge" ||
+          p.kind === "seesawCrane" ||
+          p.kind === "polarityBelt" ||
+          p.kind === "thermalGeyser" ||
+          p.kind === "droneBarge" ||
+          (p.kind === "gravityCatwalk" && !p.ceiling) ||
           (p.kind === "honeyGlaze" && !isHoneyWall(p));
         if ((p.kind === "oneway" || p.kind === "blink") && this.dropLock > 0) continue;
 
@@ -1795,8 +2051,8 @@ export class GameEngine {
 
         const feet = box.y + box.h;
         const prevFeet = feet - this.pvy * FIXED_DT;
-        const slope = isSlopeKind(p.kind);
-        const surf = slope ? waveASurfaceY(p, this.px + PLAYER_W * 0.5) : p.y;
+        const slope = isSlopeKind(p.kind) || isWaveBSlopeKind(p.kind);
+        const surf = slope ? surfaceY(p, this.px + PLAYER_W * 0.5) : p.y;
 
         if (!solid) {
           // One-way / spring: only from above while falling
@@ -1867,6 +2123,17 @@ export class GameEngine {
           }
           if (p.kind === "conveyor") {
             this.platformRideVx = p.vx ?? 80;
+          }
+          if (p.kind === "polarityBelt") {
+            this.platformRideVx = p.vx ?? beltDir(p) * POLARITY_SPEED;
+          }
+          if (p.kind === "thermalGeyser" || p.kind === "droneBarge") {
+            this.platformRideVx = p.vxCarry ?? 0;
+            this.platformRideVy = p.vyCarry ?? 0;
+            this.ridingId = this.platforms.indexOf(p);
+          }
+          if (p.kind === "seesawCrane") {
+            this.ridingId = this.platforms.indexOf(p);
           }
           if (p.kind === "honeyGlaze" && !isHoneyWall(p)) {
             this.standHoney = p;
@@ -2469,6 +2736,26 @@ export class GameEngine {
             }
             continue;
           }
+          if (p.kind === "polarityBelt" && aabb(l, p)) {
+            this.flipBelt(p);
+            if (!l.nova && !l.pierce) l.life = 0;
+            continue;
+          }
+          if (p.kind === "droneBarge") {
+            const two = (p.drones ?? 2) === 2;
+            const left = droneWorld(p, "L");
+            const right = droneWorld(p, "R");
+            if (p.tetherL !== false && aabb(l, left)) {
+              this.snapTether(p, "L");
+              if (!l.nova && !l.pierce) l.life = 0;
+              continue;
+            }
+            if (two && p.tetherR !== false && aabb(l, right)) {
+              this.snapTether(p, "R");
+              if (!l.nova && !l.pierce) l.life = 0;
+              continue;
+            }
+          }
           const shootable =
             p.job === "bridge" ||
             p.job === "cheer" ||
@@ -3040,9 +3327,10 @@ export class GameEngine {
     ctx.translate(-cx + shx, -cy + shy);
 
     this.drawCanyonDecor(ctx);
-    const biomeTag = this.level?.operation === 2 || this.level?.operation === 3
-      ? String(this.level.operation).padStart(2, "0")
-      : "";
+    const biomeTag =
+      (this.level?.operation ?? 0) >= 2 && (this.level?.operation ?? 0) <= 7
+        ? String(this.level.operation).padStart(2, "0")
+        : "";
     if (!biomeTag || !this.imgs[`biome${biomeTag}Far`]) this.drawBiomeProps(ctx);
 
     for (const p of this.platforms) {
@@ -4180,6 +4468,66 @@ export class GameEngine {
         stars: false,
         clouds: true,
       },
+      clockwork: {
+        sky: ["#14081c", "#3a1848", "#8a3860", "#e09070"],
+        sun: ["#ffd0a0", "#ff6a90"],
+        far: "#2a1438",
+        mid: "#4a2048",
+        near: "#6a3050",
+        haze: "rgba(255,120,160,0.16)",
+        floorA: "rgba(255,180,80,0.12)",
+        floorB: "rgba(20,8,24,0.7)",
+        grid: "rgba(255,200,90,0.24)",
+        decor: "#3a1838",
+        neon: "#ffb347",
+        stars: true,
+        clouds: false,
+      },
+      geyser: {
+        sky: ["#081828", "#184868", "#e07040", "#ffd090"],
+        sun: ["#ffe8b0", "#ff7a40"],
+        far: "#1a3048",
+        mid: "#2a4860",
+        near: "#3a6070",
+        haze: "rgba(255,140,70,0.18)",
+        floorA: "rgba(0,240,255,0.12)",
+        floorB: "rgba(12,16,28,0.7)",
+        grid: "rgba(0,240,255,0.22)",
+        decor: "#203848",
+        neon: "#00f0ff",
+        stars: true,
+        clouds: true,
+      },
+      magtemple: {
+        sky: ["#100828", "#281858", "#6040a0", "#c090e0"],
+        sun: ["#f0e0ff", "#c77dff"],
+        far: "#201848",
+        mid: "#382868",
+        near: "#503888",
+        haze: "rgba(180,120,255,0.16)",
+        floorA: "rgba(255,42,133,0.12)",
+        floorB: "rgba(16,8,32,0.72)",
+        grid: "rgba(199,125,255,0.26)",
+        decor: "#281848",
+        neon: "#c77dff",
+        stars: true,
+        clouds: false,
+      },
+      synthlab: {
+        sky: ["#081018", "#103048", "#20a090", "#f0d060"],
+        sun: ["#e8fff8", "#39ff88"],
+        far: "#102830",
+        mid: "#184048",
+        near: "#205860",
+        haze: "rgba(57,255,136,0.14)",
+        floorA: "rgba(0,240,255,0.14)",
+        floorB: "rgba(8,16,20,0.72)",
+        grid: "rgba(57,255,136,0.24)",
+        decor: "#143038",
+        neon: "#39ff88",
+        stars: true,
+        clouds: false,
+      },
     };
     return map[theme] ?? map.dunes!;
   }
@@ -4201,7 +4549,7 @@ export class GameEngine {
             ? this.imgs.bgL10
             : undefined
         : undefined;
-    const biomeTag = op === 2 || op === 3 ? String(op).padStart(2, "0") : "";
+    const biomeTag = op >= 2 && op <= 7 ? String(op).padStart(2, "0") : "";
     const biomeFar = biomeTag ? this.imgs[`biome${biomeTag}Far`] : undefined;
     const biomeMid = biomeTag ? this.imgs[`biome${biomeTag}Mid`] : undefined;
     const sealedCave = this.level?.id === 2;
@@ -4858,6 +5206,7 @@ export class GameEngine {
   private drawPlatform(ctx: CanvasRenderingContext2D, p: Platform) {
     if (p.gone) return;
     if (drawWaveAPlatform(ctx, p, this.time)) return;
+    if (drawWaveBPlatform(ctx, p, this.time)) return;
     if (p.job === "seed") {
       this.drawSeedBlock(ctx, p);
       return;
@@ -6149,6 +6498,14 @@ export class GameEngine {
 
     if (this.hurtFlash <= 0 || Math.floor(this.time * 20) % 2 === 0) {
       const jumping = this.currentHeroAction() === "jump" || Math.abs(this.jumpTilt) > 0.001;
+      ctx.save();
+      if (this.gravFlip) {
+        const icx = dx + dw * 0.5;
+        const icy = dy + dh * 0.5;
+        ctx.translate(icx, icy);
+        ctx.scale(1, -1);
+        ctx.translate(-icx, -icy);
+      }
       this.drawHeroSprite(
         ctx,
         this.currentHeroSheet(),
@@ -6160,8 +6517,23 @@ export class GameEngine {
         this.facing < 0,
         0,
         jumping ? this.jumpTilt : 0,
-        jumping && this.character === "grok",
+        jumping && this.character === "grok" && !this.gravFlip,
       );
+      ctx.restore();
+      if (this.gravFlip) {
+        ctx.save();
+        ctx.strokeStyle = "#ff2a85";
+        ctx.shadowColor = "#ff2a85";
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx - 14, this.py + 6, 10, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx + 14, this.py + 6, 10, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Muzzle flash cone
@@ -6272,6 +6644,38 @@ export class GameEngine {
           platY: cp.y,
         };
       },
+      poseWaveB: (kind: string) => {
+        const plat = this.platforms.find((p) => p.kind === kind);
+        if (!plat) throw new Error("no " + kind);
+        if (kind === "polarityBelt") plat.flipT = 0;
+        if (kind === "thermalGeyser") {
+          plat.cycleT = 0;
+          plat.y = plat.restY ?? plat.originY ?? plat.y;
+        }
+        if (kind === "seesawCrane") plat.tilt = 0.12;
+        if (kind === "droneBarge") plat.tilt = 0.04;
+        if (kind === "gravityCatwalk" && plat.ceiling) {
+          this.px = plat.x + plat.w * 0.5 - PLAYER_W * 0.5;
+          this.attachFlip(plat);
+        } else {
+          this.px = plat.x + plat.w * 0.5 - PLAYER_W * 0.5;
+          this.py = surfaceY(plat, this.px + PLAYER_W * 0.5) - PLAYER_H;
+          this.pvx = 0;
+          this.pvy = 0;
+          this.grounded = true;
+          this.gravFlip = false;
+        }
+        this.camX = Math.max(0, this.px - 70);
+        this.camY = this.py - 300;
+        this.paused = true;
+        return {
+          x: plat.x,
+          y: plat.y,
+          kind,
+          feet: this.py + PLAYER_H,
+          surf: surfaceY(plat, this.px + PLAYER_W * 0.5),
+        };
+      },
       poseWaveA: (kind: string) => {
         const plat = this.platforms.find((p) => p.kind === kind);
         if (!plat) throw new Error("no " + kind);
@@ -6334,6 +6738,11 @@ export class GameEngine {
         this.camY = Math.max(minCamY, Math.min(maxCamY, this.camY));
         return { x: this.px, y: this.py, camX: this.camX, camY: this.camY };
       },
+      nudgeCam: (dx: number, dy: number) => {
+        this.camX = Math.max(0, this.camX + dx);
+        this.camY = this.camY + dy;
+        return { camX: this.camX, camY: this.camY };
+      },
       wound: () => {
         this.health = Math.max(1, this.health - 45);
       },
@@ -6378,6 +6787,7 @@ declare global {
       respawn: () => void;
       armCheckpoint: () => { id: string | null; spawnX: number; spawnY: number; platY: number };
       poseWaveA: (kind: string) => { x: number; y: number; kind: string };
+      poseWaveB: (kind: string) => { x: number; y: number; kind: string; feet: number; surf: number };
       standOnSpring: () => { x: number; y: number; springY: number };
       goToSeed: () => { x: number; y: number; w: number; h: number; kind: string };
       lookAt: (x: number, y: number) => { x: number; y: number; camX: number; camY: number };
@@ -6388,6 +6798,7 @@ declare global {
         pads: { kind: string; x: number; y: number; ready: boolean }[];
         coins: { x: number; y: number }[];
       };
+      nudgeCam: (dx: number, dy: number) => { camX: number; camY: number };
       wound: () => void;
       setKeys: (codes: string[]) => void;
       assertLeft: () => boolean;

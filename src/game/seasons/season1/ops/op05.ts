@@ -6,8 +6,10 @@ export const OP05: OperationDef = {
   boss: "D. Parrot",
   seed: "amber",
   theme: "4.6 warning / dual use",
-  biome: "storm",
+  biome: "geyser",
   signal: "Real tech drops that also arm the flock.",
+  bgFar: "/assets/biomes/op05/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: "idle air control valve",
   levelNames: [
     ["Scrap Briefing", "A 4.6 payload warning, gift-wrapped"],

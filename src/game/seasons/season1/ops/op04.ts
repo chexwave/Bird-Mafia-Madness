@@ -6,8 +6,10 @@ export const OP04: OperationDef = {
   boss: "Allan Raven",
   seed: "fuchsia",
   theme: "Deeper hierarchy",
-  biome: "hq",
+  biome: "clockwork",
   signal: "Conflicting coordinates. Both are real. Both hurt.",
+  bgFar: "/assets/biomes/op04/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: "serpentine belt",
   levelNames: [
     ["Inner Dunes", "Past the outer guards"],

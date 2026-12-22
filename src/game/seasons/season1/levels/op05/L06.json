@@ -1,0 +1,204 @@
+{
+  "slot": 5,
+  "name": "Silo Climb",
+  "subtitle": "Ride the geyser to the silo cage",
+  "w": 34,
+  "h": 56,
+  "theme": "geyser",
+  "spawn": [
+    3,
+    52
+  ],
+  "boss": false,
+  "horde": true,
+  "plats": [
+    {
+      "x": 0,
+      "y": 52,
+      "w": 34,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 8,
+      "y": 48.4,
+      "w": 6.4,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 8,
+      "phase": 0
+    },
+    {
+      "x": 16,
+      "y": 42,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 38.2,
+      "w": 10,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 18,
+      "y": 34.4,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 7,
+      "phase": 0.3
+    },
+    {
+      "x": 8,
+      "y": 28,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 18,
+      "y": 24.2,
+      "w": 9,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 18.2,
+      "y1": 26.4,
+      "x2": 26.4,
+      "y2": 22.2
+    },
+    {
+      "x": 10,
+      "y": 18,
+      "w": 14,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 26,
+      "y": 10,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 8,
+      "y": 10,
+      "w": 18,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 12,
+      "y": 50.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 12,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 16,
+      "y": 8.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 24,
+      "y": 7.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 12,
+      "y": 40,
+      "vx": 26,
+      "hp": 2
+    },
+    {
+      "x": 20,
+      "y": 30,
+      "vx": -28,
+      "hp": 3
+    },
+    {
+      "x": 14,
+      "y": 20,
+      "vx": 24,
+      "hp": 3
+    },
+    {
+      "x": 18,
+      "y": 12,
+      "vx": -22,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 12,
+      "y": 46
+    },
+    {
+      "x": 18,
+      "y": 36
+    },
+    {
+      "x": 14,
+      "y": 24
+    },
+    {
+      "x": 16,
+      "y": 14
+    }
+  ],
+  "ammo": [
+    {
+      "x": 4,
+      "y": 50,
+      "amount": 16
+    }
+  ],
+  "seeds": [
+    {
+      "x": 16,
+      "y": 16,
+      "kind": "slowmo"
+    }
+  ],
+  "chaos": {
+    "x": 20,
+    "y": 8,
+    "id": "cyan"
+  }
+}

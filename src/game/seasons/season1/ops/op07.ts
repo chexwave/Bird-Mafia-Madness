@@ -6,8 +6,10 @@ export const OP07: OperationDef = {
   boss: "Professor Pigeon",
   seed: "azure",
   theme: "Trading chaos / power",
-  biome: "hq",
+  biome: "synthlab",
   signal: "Honey Bun sells locations. Prices are paid in blood.",
+  bgFar: "/assets/biomes/op07/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: "oxygen sensor",
   levelNames: [
     ["Stall Flats", "Power seeds with price tags"],

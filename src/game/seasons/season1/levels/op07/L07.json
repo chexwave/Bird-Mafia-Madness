@@ -1,0 +1,251 @@
+{
+  "slot": 6,
+  "name": "Hired Flock",
+  "subtitle": "Synth-lab mag-track",
+  "w": 144,
+  "h": 34,
+  "theme": "synthlab",
+  "spawn": [
+    2,
+    30
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 30,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 29.3,
+      "w": 8.4,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 22.2,
+      "y": 27.6,
+      "w": 7.4,
+      "h": 0.85,
+      "kind": "droneBarge",
+      "vx": 26,
+      "range": 2.2,
+      "drones": 2,
+      "dropY": 29
+    },
+    {
+      "x": 30.4,
+      "y": 26.8,
+      "w": 8.2,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 39.2,
+      "y": 27.8,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 5,
+      "phase": 0.48
+    },
+    {
+      "x": 46.2,
+      "y": 26.6,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 46.2,
+      "y": 19.8,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 59,
+      "y": 26,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 68.2,
+      "y": 25.4,
+      "w": 8.6,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 78,
+      "y": 24,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 87.2,
+      "y": 25.6,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 6,
+      "phase": 0.48
+    },
+    {
+      "x": 95,
+      "y": 22,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 104.2,
+      "y": 21.3,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 104.2,
+      "y": 14.8,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 128,
+      "y": 30,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 48,
+      "y": 19,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 28.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 62,
+      "y": 24.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 98,
+      "y": 20.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 138,
+      "y": 27.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 22,
+      "y": 22,
+      "vx": -46,
+      "hp": 2
+    },
+    {
+      "x": 50,
+      "y": 20,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 76,
+      "y": 18,
+      "vx": -48,
+      "hp": 3
+    },
+    {
+      "x": 102,
+      "y": 20,
+      "vx": 44,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 28
+    },
+    {
+      "x": 28,
+      "y": 26
+    },
+    {
+      "x": 58,
+      "y": 24
+    },
+    {
+      "x": 84,
+      "y": 20
+    },
+    {
+      "x": 104,
+      "y": 24
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 28,
+      "amount": 12
+    },
+    {
+      "x": 80,
+      "y": 20,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 98,
+      "y": 19,
+      "kind": "rapid"
+    }
+  ],
+  "chaos": {
+    "x": 98,
+    "y": 19,
+    "id": "azure"
+  }
+}

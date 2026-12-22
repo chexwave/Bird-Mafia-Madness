@@ -31,7 +31,12 @@ export type PlatformKind =
   | "zipCable"
   | "eqBar"
   | "mirrorSlab"
-  | "holoBridge";
+  | "holoBridge"
+  | "seesawCrane"
+  | "polarityBelt"
+  | "thermalGeyser"
+  | "droneBarge"
+  | "gravityCatwalk";
 
 /** Wave A Platform Lab kinds — reusable by later seasons and Waves B/C. */
 export const WAVE_A_KINDS = [
@@ -43,6 +48,16 @@ export const WAVE_A_KINDS = [
   "holoBridge",
 ] as const;
 export type WaveAKind = (typeof WAVE_A_KINDS)[number];
+
+/** Wave B Platform Lab kinds — reusable by later seasons and Wave C. */
+export const WAVE_B_KINDS = [
+  "seesawCrane",
+  "polarityBelt",
+  "thermalGeyser",
+  "droneBarge",
+  "gravityCatwalk",
+] as const;
+export type WaveBKind = (typeof WAVE_B_KINDS)[number];
 
 /** Visual silhouette — collision stays the AABB. */
 export type PlatformForm =
@@ -138,6 +153,29 @@ export type Platform = Rect & {
   solidT?: number;
   /** True when a honey slab is a vertical wall rather than a floor. */
   wall?: boolean;
+  /** Seesaw / barge tilt in radians. Runtime; authored rest is 0. */
+  tilt?: number;
+  /** Angular velocity of a tilting deck. Runtime. */
+  tiltVel?: number;
+  /** Polarity belt remaining reverse seconds. */
+  flipT?: number;
+  /** Authored belt polarity: +1 pushes right (cyan), −1 pushes left (magenta). */
+  polarity?: 1 | -1;
+  /** Thermal geyser cycle clock. Runtime. */
+  cycleT?: number;
+  /** Geyser rest / high perch world Y. */
+  restY?: number;
+  highY?: number;
+  /** Drone barge remaining tether drones. */
+  tetherL?: boolean;
+  tetherR?: boolean;
+  drones?: 1 | 2;
+  /** World Y the barge drops to after a tether snap. */
+  dropY?: number;
+  /** Overhead magnetic rail. */
+  ceiling?: boolean;
+  /** Floor magnetic pad that flips gravity on DROP. */
+  invertPad?: boolean;
 };
 
 export type Coin = Rect & { collected: boolean; bob: number };
@@ -239,7 +277,11 @@ export type LevelTheme =
   | "hq"
   | "boss"
   | "radio"
-  | "glare";
+  | "glare"
+  | "clockwork"
+  | "geyser"
+  | "magtemple"
+  | "synthlab";
 
 export type LevelDef = {
   id: number;

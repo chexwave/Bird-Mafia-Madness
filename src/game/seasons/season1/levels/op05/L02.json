@@ -1,0 +1,229 @@
+{
+  "slot": 1,
+  "name": "Forge Dunes",
+  "subtitle": "Geyser sky-dock and canyon harbor",
+  "w": 119,
+  "h": 33,
+  "theme": "geyser",
+  "spawn": [
+    2,
+    29
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 29,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.4,
+      "y": 25.4,
+      "w": 6.4,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 7,
+      "phase": 0.07
+    },
+    {
+      "x": 20.4,
+      "y": 24.7,
+      "w": 9.2,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 30.4,
+      "y": 23,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 41.2,
+      "y": 22.3,
+      "w": 11,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 46,
+      "y": 23,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 57.4,
+      "y": 24.8,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 7,
+      "phase": 0.25
+    },
+    {
+      "x": 66,
+      "y": 19,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "wreck"
+    },
+    {
+      "x": 77,
+      "y": 21,
+      "w": 8.4,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 77.2,
+      "y1": 22.8,
+      "x2": 86.4,
+      "y2": 18.6
+    },
+    {
+      "x": 88,
+      "y": 21,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 99.2,
+      "y": 20.3,
+      "w": 10,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 103,
+      "y": 29,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 40,
+      "y": 17,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 27.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 50,
+      "y": 21.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 92,
+      "y": 19.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 113,
+      "y": 26.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 24,
+      "y": 17,
+      "vx": -46,
+      "hp": 2
+    },
+    {
+      "x": 50,
+      "y": 17,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 72,
+      "y": 15,
+      "vx": -48,
+      "hp": 3
+    },
+    {
+      "x": 100,
+      "y": 17,
+      "vx": 44,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 27
+    },
+    {
+      "x": 26,
+      "y": 19
+    },
+    {
+      "x": 50,
+      "y": 21
+    },
+    {
+      "x": 80,
+      "y": 17
+    },
+    {
+      "x": 104,
+      "y": 19
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 27,
+      "amount": 12
+    },
+    {
+      "x": 70,
+      "y": 17,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 70,
+      "y": 16,
+      "kind": "homing"
+    }
+  ],
+  "chaos": {
+    "x": 92,
+    "y": 18,
+    "id": "amber"
+  }
+}

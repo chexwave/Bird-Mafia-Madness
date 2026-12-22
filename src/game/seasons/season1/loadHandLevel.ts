@@ -36,6 +36,12 @@ export type RawPlat = {
   x2?: number;
   y2?: number;
   wall?: boolean;
+  polarity?: 1 | -1;
+  ceiling?: boolean;
+  invertPad?: boolean;
+  drones?: 1 | 2;
+  dropY?: number;
+  highY?: number;
 };
 
 export type RawLevel = {
@@ -92,6 +98,10 @@ function mapPlat(p: RawPlat): Platform {
     reflect: p.reflect,
     bpm: p.bpm,
     wall: p.wall,
+    polarity: p.polarity ?? p.dir,
+    ceiling: p.ceiling,
+    invertPad: p.invertPad,
+    drones: p.drones,
   };
   if (p.kind === "moving" || job === "moving") {
     plat.kind = "moving";
@@ -121,6 +131,42 @@ function mapPlat(p: RawPlat): Platform {
   if (p.kind === "prismBounce") plat.charge = 0;
   if (p.kind === "honeyGlaze") plat.caramel = 0;
   if (p.kind === "holoBridge") plat.solidT = 0;
+  if (p.kind === "seesawCrane") {
+    plat.tilt = 0;
+    plat.tiltVel = 0;
+    plat.originY = plat.y;
+    plat.originX = plat.x;
+  }
+  if (p.kind === "polarityBelt") {
+    plat.flipT = 0;
+    plat.dir = (p.polarity ?? p.dir ?? 1) >= 0 ? 1 : -1;
+    plat.polarity = plat.dir;
+    plat.vx = (plat.dir ?? 1) * 168;
+  }
+  if (p.kind === "thermalGeyser") {
+    plat.originY = plat.y;
+    plat.restY = plat.y;
+    plat.rangeY = p.rangeY != null ? px(p.rangeY) : 160;
+    plat.highY = p.highY != null ? px(p.highY) : plat.y - plat.rangeY;
+    plat.cycleT = 0;
+    plat.phase = p.phase ?? 0;
+  }
+  if (p.kind === "droneBarge") {
+    plat.originX = plat.x;
+    plat.originY = plat.y;
+    plat.vx = p.vx ?? 36;
+    plat.range = px(p.range ?? 4);
+    plat.tilt = 0;
+    plat.drones = p.drones ?? 2;
+    plat.tetherL = true;
+    plat.tetherR = (plat.drones ?? 2) === 2;
+    plat.dropY = p.dropY != null ? px(p.dropY) : plat.y + px(p.rangeY ?? 5);
+    plat.phase = p.phase ?? 0;
+  }
+  if (p.kind === "gravityCatwalk") {
+    plat.ceiling = !!p.ceiling;
+    plat.invertPad = !!p.invertPad;
+  }
   if (job === "crumble") plat.crumble = p.crumble ?? 0.7;
   if (job === "span") {
     plat.active = false;
