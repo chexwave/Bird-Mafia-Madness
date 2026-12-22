@@ -1575,7 +1575,7 @@ export class GameEngine {
     if (this.grindT <= 0 || this.grindT >= 1) {
       const end = zipPoint(p, this.grindT <= 0 ? 0 : 1);
       this.px = end.x - PLAYER_W * 0.5;
-      this.py = end.y - PLAYER_H + 8;
+      this.py = end.y - PLAYER_H;
       this.pvx = this.grindDir * ZIP_SPEED * 0.72;
       this.pvy = -80;
       this.grindId = null;
@@ -1583,11 +1583,12 @@ export class GameEngine {
     }
     const pt = zipPoint(p, this.grindT);
     this.px = pt.x - PLAYER_W * 0.5;
-    this.py = pt.y - PLAYER_H + 10;
+    // Boot soles sit on the cable ride line (player.y + PLAYER_H === cable y).
+    this.py = pt.y - PLAYER_H;
     this.pvy = 0;
     this.grounded = false;
     if (Math.random() < 0.85) {
-      this.fx.sparks(pt.x, pt.y + 6, Math.random() < 0.5 ? "#ffd84d" : "#00f0ff", 4, Math.PI / 2, 0.8);
+      this.fx.sparks(pt.x, pt.y + 4, Math.random() < 0.5 ? "#ffd84d" : "#00f0ff", 4, Math.PI / 2, 0.8);
     }
   }
 
@@ -1832,8 +1833,7 @@ export class GameEngine {
           if (p.kind === "eqBar") {
             this.platformRideVy = p.vyCarry ?? 0;
             this.ridingId = this.platforms.indexOf(p);
-            // Rising bars carry the rider; never crush from below.
-            if ((p.vyCarry ?? 0) < 0) this.py += p.vyCarry ?? 0;
+            // Snap already placed feet on the live top; do not apply vyCarry twice.
           }
           if (p.kind === "conveyor") {
             this.platformRideVx = p.vx ?? 80;
@@ -6256,15 +6256,9 @@ export class GameEngine {
           this.grindT = 0.42;
           this.grindDir = 1;
           this.followZip(0);
-        } else if (kind === "prismBounce" || kind === "honeyGlaze") {
-          this.px = plat.x - PLAYER_W * 0.35;
-          this.py = plat.y - PLAYER_H - 2;
-          this.pvx = 0;
-          this.pvy = 0;
-          this.grounded = true;
         } else {
           this.px = plat.x + plat.w * 0.5 - PLAYER_W * 0.5;
-          this.py = plat.y - PLAYER_H - 2;
+          this.py = plat.y - PLAYER_H;
           this.pvx = 0;
           this.pvy = 0;
           this.grounded = true;

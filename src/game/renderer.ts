@@ -26,6 +26,19 @@ function inkStroke(ctx: CanvasRenderingContext2D, width = 3) {
   ctx.lineCap = "round";
 }
 
+/** Stroke fully inside the collision box so the outer ink edge sits on x/y/w/h. */
+function inkRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  width = 3,
+) {
+  inkStroke(ctx, width);
+  ctx.strokeRect(x + width * 0.5, y + width * 0.5, Math.max(0, w - width), Math.max(0, h - width));
+}
+
 export function drawWaveAPlatform(
   ctx: CanvasRenderingContext2D,
   p: Platform,
@@ -59,42 +72,31 @@ function drawPrismBounce(ctx: CanvasRenderingContext2D, p: Platform, time: numbe
   const charge = Math.max(0, Math.min(2, p.charge ?? 0));
   const flash = (p.timer ?? 0) > 0;
   const cx = p.x + p.w * 0.5;
-  const baseY = p.y + p.h;
+  const deckH = Math.max(10, Math.min(14, p.h));
   ctx.save();
 
-  // Dark steel base
+  // Dark steel base sits under the standable deck.
   ctx.fillStyle = "#141820";
-  ctx.fillRect(p.x, p.y + p.h * 0.42, p.w, p.h * 0.58);
+  ctx.fillRect(p.x, p.y + deckH - 2, p.w, Math.max(8, p.h - deckH + 6));
   ctx.fillStyle = "#2a3340";
-  ctx.fillRect(p.x + 3, p.y + p.h * 0.5, p.w - 6, p.h * 0.28);
-  inkStroke(ctx, 3);
-  ctx.strokeRect(p.x, p.y + p.h * 0.42, p.w, p.h * 0.58);
+  ctx.fillRect(p.x + 4, p.y + deckH + 2, p.w - 8, Math.max(4, p.h - deckH));
+  inkRect(ctx, p.x, p.y + deckH - 2, p.w, Math.max(8, p.h - deckH + 6), 3);
 
-  // Crystal pad
+  // Flat-topped bounce rail: glowing deck top is exactly collision y, full width.
   const crystal = charge >= 2 ? WAVE_A_MAGENTA : charge >= 1 ? WAVE_A_CYAN : "#3a6a88";
   ctx.shadowColor = crystal;
   ctx.shadowBlur = flash ? 22 : 10 + charge * 6;
   ctx.fillStyle = crystal;
-  ctx.beginPath();
-  ctx.moveTo(p.x + 6, p.y + p.h * 0.5);
-  ctx.lineTo(cx, p.y - 4);
-  ctx.lineTo(p.x + p.w - 6, p.y + p.h * 0.5);
-  ctx.closePath();
-  ctx.fill();
-  inkStroke(ctx, 3);
-  ctx.stroke();
+  ctx.fillRect(p.x, p.y, p.w, deckH);
   ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255,255,255,0.38)";
+  ctx.fillRect(p.x + 4, p.y + 2, p.w - 8, 3);
+  // Side bevels stay below the standable top so edge standing stays flush.
+  ctx.fillStyle = "rgba(30,10,40,0.35)";
+  ctx.fillRect(p.x, p.y + deckH - 3, p.w, 3);
+  inkRect(ctx, p.x, p.y, p.w, deckH, 3);
 
-  // Facet highlight
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  ctx.beginPath();
-  ctx.moveTo(cx - 6, p.y + 8);
-  ctx.lineTo(cx, p.y);
-  ctx.lineTo(cx + 4, p.y + 10);
-  ctx.closePath();
-  ctx.fill();
-
-  // Charge rings
+  // Charge rings float above the deck, never through the stand surface.
   for (let i = 0; i < 2; i++) {
     const on = charge > i;
     const ry = p.y - 18 - i * 16;
@@ -118,9 +120,6 @@ function drawPrismBounce(ctx: CanvasRenderingContext2D, p: Platform, time: numbe
       ctx.fillRect(sx, sy, 2, 2);
     }
   }
-
-  ctx.fillStyle = WAVE_A_INK;
-  ctx.fillRect(p.x + 4, baseY - 4, p.w - 8, 3);
   ctx.restore();
 }
 
@@ -136,56 +135,52 @@ function drawHoneyGlaze(ctx: CanvasRenderingContext2D, p: Platform, time: number
     g.addColorStop(1, hot ? "#c43a10" : "#c47818");
     ctx.fillStyle = g;
     ctx.fillRect(p.x, p.y, p.w, p.h);
-    inkStroke(ctx, 3);
-    ctx.strokeRect(p.x, p.y, p.w, p.h);
-    // Drips
+    inkRect(ctx, p.x, p.y, p.w, p.h, 3);
     ctx.fillStyle = hot ? "#ffb347" : "#ffe08a";
     for (let i = 0; i < Math.max(2, Math.floor(p.h / 28)); i++) {
-      const dy = p.y + 10 + i * 28 + Math.sin(time * 2 + i) * 3;
+      const dy = p.y + 12 + i * 28 + Math.sin(time * 2 + i) * 3;
       ctx.beginPath();
-      ctx.ellipse(p.x + p.w * 0.5, dy, p.w * 0.28, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x + p.w * 0.5, dy, Math.min(p.w * 0.28, p.w * 0.5 - 3), 8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
-    // Sandstone body under glaze
+    const bodyH = Math.max(p.h, 16);
     ctx.fillStyle = "#8a4a22";
-    ctx.fillRect(p.x, p.y + 8, p.w, Math.max(10, p.h));
-    const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + 16);
+    ctx.fillRect(p.x, p.y, p.w, bodyH);
+    const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + 14);
     g.addColorStop(0, hot ? "#ffb347" : "#ffe08a");
     g.addColorStop(0.45, hot ? "#ff7a22" : WAVE_A_GOLD);
     g.addColorStop(1, hot ? "#d24a12" : "#f5a623");
     ctx.fillStyle = g;
-    ctx.fillRect(p.x, p.y, p.w, 14);
-    inkStroke(ctx, 3);
-    ctx.strokeRect(p.x, p.y, p.w, Math.max(14, p.h));
+    ctx.fillRect(p.x, p.y, p.w, Math.min(14, bodyH));
+    inkRect(ctx, p.x, p.y, p.w, bodyH, 3);
 
-    // Gloss drips
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.x, p.y, p.w, bodyH);
+    ctx.clip();
     ctx.fillStyle = hot ? "rgba(255,180,70,0.9)" : "rgba(255,224,138,0.92)";
     const drips = Math.max(2, Math.floor(p.w / 22));
     for (let i = 0; i < drips; i++) {
       const dx = p.x + 10 + i * (p.w / drips);
-      const len = 10 + ((i * 7) % 12) + Math.sin(time * 1.6 + i) * 2;
+      const len = 8 + ((i * 7) % 10) + Math.sin(time * 1.6 + i) * 2;
       ctx.beginPath();
       ctx.moveTo(dx, p.y + 10);
-      ctx.quadraticCurveTo(dx + 5, p.y + 10 + len, dx, p.y + 14 + len);
+      ctx.quadraticCurveTo(dx + 5, p.y + 10 + len, dx, p.y + 12 + len);
       ctx.quadraticCurveTo(dx - 5, p.y + 10 + len, dx, p.y + 10);
       ctx.fill();
     }
-
     if (hot) {
-      ctx.shadowColor = "#ff7a22";
-      ctx.shadowBlur = 14;
       ctx.fillStyle = WAVE_A_GOLD;
-      ctx.font = "bold 16px sans-serif";
+      ctx.font = "bold 14px sans-serif";
       ctx.textAlign = "center";
       const dir = p.dir ?? 1;
-      const chev = dir > 0 ? ">>>" : "<<<";
-      const slide = ((time * 80) % 28) * dir;
-      ctx.fillText(chev, p.x + p.w * 0.5 + slide * 0.15, p.y + 12);
+      ctx.fillText(dir > 0 ? ">>>" : "<<<", p.x + p.w * 0.5, p.y + 12);
     } else {
       ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.fillRect(p.x + 6, p.y + 2, p.w * 0.35, 3);
+      ctx.fillRect(p.x + 6, p.y + 3, p.w * 0.35, 3);
     }
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -198,12 +193,12 @@ function drawZipCable(ctx: CanvasRenderingContext2D, p: Platform, time: number) 
   ctx.save();
 
   const pylon = (x: number, y: number) => {
+    // Cap center sits on the cable endpoint so the post lines up with x1/y1 and x2/y2.
     ctx.fillStyle = "#1a2230";
     ctx.fillRect(x - 7, y, 14, 78);
     ctx.fillStyle = "#2a3340";
     ctx.fillRect(x - 4, y + 6, 8, 66);
-    inkStroke(ctx, 3);
-    ctx.strokeRect(x - 7, y, 14, 78);
+    inkRect(ctx, x - 7, y, 14, 78, 3);
     ctx.fillStyle = WAVE_A_GOLD;
     ctx.beginPath();
     ctx.arc(x, y, 6, 0, Math.PI * 2);
@@ -215,19 +210,20 @@ function drawZipCable(ctx: CanvasRenderingContext2D, p: Platform, time: number) 
   pylon(x1, y1);
   pylon(x2, y2);
 
+  // Ride line is the top of the gold cable; cyan core sits just under it.
   ctx.shadowColor = WAVE_A_CYAN;
   ctx.shadowBlur = 14;
   ctx.strokeStyle = WAVE_A_GOLD;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  ctx.moveTo(x1, y1 + 2);
+  ctx.lineTo(x2, y2 + 2);
   ctx.stroke();
   ctx.strokeStyle = WAVE_A_CYAN;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(x1, y1 - 2);
-  ctx.lineTo(x2, y2 - 2);
+  ctx.moveTo(x1, y1 + 2);
+  ctx.lineTo(x2, y2 + 2);
   ctx.stroke();
 
   // Traveling voltage bead
@@ -237,7 +233,7 @@ function drawZipCable(ctx: CanvasRenderingContext2D, p: Platform, time: number) 
   ctx.shadowColor = WAVE_A_CYAN;
   ctx.shadowBlur = 16;
   ctx.beginPath();
-  ctx.arc(bead.x, bead.y, 4, 0, Math.PI * 2);
+  ctx.arc(bead.x, bead.y + 2, 4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -247,32 +243,36 @@ function drawEqBar(ctx: CanvasRenderingContext2D, p: Platform, time: number) {
   const col = pal[Math.abs(Math.floor((p.phase ?? 0) * 3)) % pal.length]!;
   const minH = p.minH ?? 36;
   const maxH = p.maxH ?? Math.max(minH + 40, p.h);
+  // Collision top/height are authoritative — draw from the live AABB, not a second wave sample.
+  const top = p.y;
+  const h = p.h;
+  const base = top + h;
   const wave = eqWave(time, p.phase ?? 0, p.bpm ?? EQ_BPM);
-  const h = minH + (maxH - minH) * wave;
-  const top = (p.originY ?? p.y) - (h - minH);
-  const base = (p.originY ?? p.y) + minH;
   ctx.save();
 
-  // Dashed max-height preview
   ctx.setLineDash([5, 5]);
   ctx.strokeStyle = col + "88";
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(p.x, (p.originY ?? p.y) - (maxH - minH), p.w, maxH);
+  const previewTop = (p.originY ?? p.y) - (maxH - minH);
+  ctx.strokeRect(p.x, previewTop, p.w, maxH);
   ctx.setLineDash([]);
 
+  ctx.fillStyle = "#1a1224";
+  ctx.fillRect(p.x, top, p.w, h);
   const segs = Math.max(3, Math.floor(h / 14));
   for (let i = 0; i < segs; i++) {
     const sy = base - ((i + 1) * h) / segs;
     const lit = i / segs < wave + 0.08;
     ctx.fillStyle = lit ? col : "#1a1224";
     ctx.globalAlpha = lit ? 0.92 : 0.55;
-    ctx.fillRect(p.x + 3, sy + 1, p.w - 6, h / segs - 2);
+    ctx.fillRect(p.x + 3, sy + 1, p.w - 6, Math.max(2, h / segs - 2));
   }
   ctx.globalAlpha = 1;
-  inkStroke(ctx, 3);
-  ctx.strokeRect(p.x, top, p.w, h);
+  // Solid neon cap whose top edge is exactly the standable collision y.
+  ctx.fillStyle = col;
+  ctx.fillRect(p.x, top, p.w, 6);
+  inkRect(ctx, p.x, top, p.w, h, 3);
 
-  // Beat ring at base
   const beat = 0.55 + Math.sin(time * ((p.bpm ?? EQ_BPM) / 60) * Math.PI * 2) * 0.45;
   ctx.beginPath();
   ctx.ellipse(p.x + p.w * 0.5, base + 4, p.w * 0.42 * beat, 6, 0, 0, Math.PI * 2);
@@ -286,38 +286,50 @@ function drawEqBar(ctx: CanvasRenderingContext2D, p: Platform, time: number) {
 
 function drawMirrorSlab(ctx: CanvasRenderingContext2D, p: Platform, time: number) {
   const up = (p.reflect ?? 1) >= 0;
-  const rise = Math.max(18, p.h * 0.85);
+  const railH = 8;
+  ctx.save();
+
+  // Flat standable pedestal: top rail is level with collision y across the full width.
+  ctx.fillStyle = "#163848";
+  ctx.fillRect(p.x, p.y, p.w, p.h);
+  ctx.fillStyle = "#d8fbff";
+  ctx.fillRect(p.x, p.y, p.w, railH);
+
+  // Angled reflective crystal sits recessed under the rail so feet stay flush.
   ctx.save();
   ctx.beginPath();
+  ctx.rect(p.x + 3, p.y + railH, p.w - 6, Math.max(4, p.h - railH - 3));
+  ctx.clip();
+  ctx.beginPath();
   if (up) {
-    ctx.moveTo(p.x, p.y + p.h);
-    ctx.lineTo(p.x, p.y + rise * 0.35);
-    ctx.lineTo(p.x + p.w, p.y - rise * 0.15);
-    ctx.lineTo(p.x + p.w, p.y + p.h);
+    ctx.moveTo(p.x + 4, p.y + p.h - 4);
+    ctx.lineTo(p.x + 4, p.y + railH + 10);
+    ctx.lineTo(p.x + p.w - 4, p.y + railH + 2);
+    ctx.lineTo(p.x + p.w - 4, p.y + p.h - 4);
   } else {
-    ctx.moveTo(p.x, p.y - rise * 0.15);
-    ctx.lineTo(p.x + p.w, p.y + rise * 0.35);
-    ctx.lineTo(p.x + p.w, p.y + p.h);
-    ctx.lineTo(p.x, p.y + p.h);
+    ctx.moveTo(p.x + 4, p.y + railH + 2);
+    ctx.lineTo(p.x + p.w - 4, p.y + railH + 10);
+    ctx.lineTo(p.x + p.w - 4, p.y + p.h - 4);
+    ctx.lineTo(p.x + 4, p.y + p.h - 4);
   }
   ctx.closePath();
   const g = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
-  g.addColorStop(0, "#d8fbff");
-  g.addColorStop(0.4, "#7ef9ff");
+  g.addColorStop(0, "#e8ffff");
+  g.addColorStop(0.45, "#7ef9ff");
   g.addColorStop(1, "#1a6a88");
   ctx.fillStyle = g;
   ctx.fill();
-  inkStroke(ctx, 3);
-  ctx.stroke();
+  ctx.restore();
 
-  // Sheen
-  ctx.globalAlpha = 0.45 + Math.sin(time * 3) * 0.15;
+  ctx.globalAlpha = 0.5 + Math.sin(time * 3) * 0.15;
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(p.x + 8, p.y + (up ? 12 : 6));
-  ctx.lineTo(p.x + p.w - 10, p.y + (up ? 4 : 14));
+  ctx.moveTo(p.x + 8, p.y + 3);
+  ctx.lineTo(p.x + p.w - 8, p.y + 3);
   ctx.stroke();
+  ctx.globalAlpha = 1;
+  inkRect(ctx, p.x, p.y, p.w, p.h, 3);
   ctx.restore();
 }
 
@@ -330,33 +342,39 @@ function drawHoloBridge(ctx: CanvasRenderingContext2D, p: Platform, time: number
     ctx.setLineDash([7, 6]);
     ctx.strokeStyle = WAVE_A_CYAN;
     ctx.lineWidth = 2;
-    ctx.strokeRect(p.x, p.y, p.w, Math.max(10, p.h));
+    ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
     ctx.setLineDash([]);
     ctx.fillStyle = "rgba(0,240,255,0.08)";
-    ctx.fillRect(p.x, p.y, p.w, Math.max(10, p.h));
+    ctx.fillRect(p.x, p.y, p.w, p.h);
   } else {
     const fade = flicker ? 0.45 + Math.sin(time * 28) * 0.35 : 0.92;
     ctx.globalAlpha = fade;
-    const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + Math.max(16, p.h));
+    const g = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
     g.addColorStop(0, "rgba(220,255,255,0.95)");
     g.addColorStop(1, "rgba(0,200,240,0.62)");
     ctx.fillStyle = g;
-    ctx.fillRect(p.x, p.y, p.w, Math.max(16, p.h));
+    ctx.fillRect(p.x, p.y, p.w, p.h);
     ctx.shadowColor = WAVE_A_CYAN;
     ctx.shadowBlur = 16;
-    inkStroke(ctx, 3);
-    ctx.strokeStyle = WAVE_A_INK;
-    ctx.strokeRect(p.x, p.y, p.w, Math.max(12, p.h));
+    inkRect(ctx, p.x, p.y, p.w, p.h, 3);
+    ctx.shadowBlur = 0;
     ctx.strokeStyle = WAVE_A_CYAN;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(p.x + 3, p.y + 3, p.w - 6, Math.max(6, p.h - 6));
-    // Shatter-in shards
+    ctx.strokeRect(p.x + 4, p.y + 4, Math.max(0, p.w - 8), Math.max(0, p.h - 8));
     if ((p.solidT ?? 0) > HOLO_FLICKER && (p.timer ?? 0) > 0) {
       ctx.fillStyle = "#ffffff";
       for (let i = 0; i < 6; i++) {
-        ctx.fillRect(p.x + 8 + i * (p.w / 6), p.y - 4 - (p.timer ?? 0) * 20, 3, 6);
+        ctx.fillRect(p.x + 8 + i * (p.w / 6), p.y + 2, 3, 5);
       }
     }
   }
+  // Emitter posts sit on the collision left/right edges, tops flush with y.
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = WAVE_A_INK;
+  ctx.fillRect(p.x, p.y, 5, p.h);
+  ctx.fillRect(p.x + p.w - 5, p.y, 5, p.h);
+  ctx.fillStyle = WAVE_A_CYAN;
+  ctx.fillRect(p.x + 1, p.y, 3, 4);
+  ctx.fillRect(p.x + p.w - 4, p.y, 3, 4);
   ctx.restore();
 }
