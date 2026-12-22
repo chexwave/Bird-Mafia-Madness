@@ -29,8 +29,14 @@ try {
     "honeyGlaze",
     "eqBar",
     "mirrorSlab",
+    "seesawCrane",
+    "polarityBelt",
+    "thermalGeyser",
+    "droneBarge",
+    "gravityCatwalk",
   ]);
   const WAVE_A = ["prismBounce", "honeyGlaze", "zipCable", "eqBar", "mirrorSlab", "holoBridge"];
+  const WAVE_B = ["seesawCrane", "polarityBelt", "thermalGeyser", "droneBarge", "gravityCatwalk"];
 
   if (!Array.isArray(CAMPAIGN) || CAMPAIGN.length !== 100) {
     errors.push(`expected 100 campaign levels, got ${CAMPAIGN?.length}`);
@@ -102,6 +108,10 @@ try {
   const dims = (list) => new Set(list.map((L) => `${L.width}x${L.height}`));
   if (dims(op2).size < 6) errors.push(`Op 2 levels are too samey (${dims(op2).size} unique sizes)`);
   if (dims(op3).size < 6) errors.push(`Op 3 levels are too samey (${dims(op3).size} unique sizes)`);
+  for (const op of [4, 5, 6, 7]) {
+    const list = CAMPAIGN.filter((L) => L.operation === op);
+    if (dims(list).size < 6) errors.push(`Op ${op} levels are too samey (${dims(list).size} unique sizes)`);
+  }
 
   const need = (op, pred, label) => {
     const hit = CAMPAIGN.filter((L) => L.operation === op).some((L) => L.platforms.some(pred));
@@ -143,8 +153,37 @@ try {
       errors.push(`${op3.key}: Op 3 L1–L9 needs mirrorSlab and holoBridge`);
     }
   }
+  const needB = (op, kind) => {
+    const hit = CAMPAIGN.filter((L) => L.operation === op).some((L) => L.platforms.some((p) => p.kind === kind));
+    if (!hit) errors.push(`Op ${op} missing ${kind}`);
+  };
+  needB(4, "seesawCrane");
+  needB(5, "thermalGeyser");
+  needB(5, "polarityBelt");
+  needB(6, "gravityCatwalk");
+  needB(6, "droneBarge");
+  for (const kind of WAVE_B) needB(7, kind);
+  for (let slot = 0; slot < 9; slot++) {
+    const op4 = CAMPAIGN[30 + slot];
+    const op5 = CAMPAIGN[40 + slot];
+    const op6 = CAMPAIGN[50 + slot];
+    const op7 = CAMPAIGN[60 + slot];
+    if (op4 && !hasKind(op4, "seesawCrane")) errors.push(`${op4.key}: Op 4 L1–L9 needs seesawCrane`);
+    if (op5 && (!hasKind(op5, "thermalGeyser") || !hasKind(op5, "polarityBelt"))) {
+      errors.push(`${op5.key}: Op 5 L1–L9 needs thermalGeyser and polarityBelt`);
+    }
+    if (op6 && (!hasKind(op6, "gravityCatwalk") || !hasKind(op6, "droneBarge"))) {
+      errors.push(`${op6.key}: Op 6 L1–L9 needs gravityCatwalk and droneBarge`);
+    }
+    if (op7 && WAVE_B.some((k) => !hasKind(op7, k))) {
+      errors.push(`${op7.key}: Op 7 L1–L9 needs all five Wave B mechanics`);
+    }
+  }
   for (const level of CAMPAIGN) {
     for (const p of level.platforms) {
+      if (WAVE_B.includes(p.kind) && (!(p.w > 0) || !(p.h > 0))) {
+        errors.push(`${level.key}: ${p.kind} has empty bounds`);
+      }
       if (!WAVE_A.includes(p.kind)) continue;
       if (p.kind === "zipCable") {
         if (p.x1 == null || p.y1 == null || p.x2 == null || p.y2 == null) {

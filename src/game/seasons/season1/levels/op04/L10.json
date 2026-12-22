@@ -1,0 +1,145 @@
+{
+  "slot": 9,
+  "name": "Allan Raven",
+  "subtitle": "Deeper in the family. No cleaner answers.",
+  "w": 60,
+  "h": 32,
+  "theme": "boss",
+  "spawn": [
+    4,
+    28
+  ],
+  "boss": true,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 28,
+      "w": 60,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 4,
+      "y": 22,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 14,
+      "y": 20,
+      "w": 9,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 26,
+      "y": 18,
+      "w": 8,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 36,
+      "y": 20,
+      "w": 9,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 48,
+      "y": 22,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 12,
+      "y": 16,
+      "w": 8,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 12.2,
+      "y1": 18.2,
+      "x2": 22.4,
+      "y2": 15.6
+    },
+    {
+      "x": 8,
+      "y": 26.6,
+      "w": 1.3,
+      "h": 1.3,
+      "kind": "crate",
+      "job": "crate",
+      "loot": "ammo"
+    },
+    {
+      "x": 48,
+      "y": 26.6,
+      "w": 1.3,
+      "h": 1.3,
+      "kind": "crate",
+      "job": "crate",
+      "loot": "coin"
+    },
+    {
+      "x": 3,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp_boss"
+    },
+    {
+      "x": 54,
+      "y": 25.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [],
+  "coins": [
+    {
+      "x": 10,
+      "y": 20
+    },
+    {
+      "x": 30,
+      "y": 16
+    },
+    {
+      "x": 50,
+      "y": 20
+    }
+  ],
+  "ammo": [
+    {
+      "x": 6,
+      "y": 26,
+      "amount": 20
+    },
+    {
+      "x": 30,
+      "y": 26,
+      "amount": 16
+    },
+    {
+      "x": 52,
+      "y": 26,
+      "amount": 20
+    }
+  ],
+  "seeds": [],
+  "chaos": {
+    "x": 30,
+    "y": 12,
+    "id": "indigo"
+  }
+}

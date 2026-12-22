@@ -6,8 +6,10 @@ export const OP06: OperationDef = {
   boss: "Owl Corina",
   seed: "indigo",
   theme: "OPCC residual echoes",
-  biome: "vertical",
+  biome: "magtemple",
   signal: "Past Groks talking over Honey Bun.",
+  bgFar: "/assets/biomes/op06/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: "fuel pump relay",
   levelNames: [
     ["Save Point Dust", "Three jumps left footprints"],
