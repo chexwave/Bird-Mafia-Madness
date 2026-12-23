@@ -1286,12 +1286,6 @@
 .op-hex-slot.is-got .op-hex-slot-label {
   color: var(--color-fg);
 }
-.op-hex-status {
-  margin: 0.35rem 0 0;
-  color: var(--color-muted);
-  font-size: 0.62rem;
-  line-height: 1.35;
-}
 .level-list {
   display: flex;
   flex: 1 1 auto;

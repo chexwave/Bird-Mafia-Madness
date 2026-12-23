@@ -1124,11 +1124,6 @@ function LevelSelect({
               );
             })}
           </div>
-          <p className="op-hex-status">
-            {opSeedsReady
-              ? "All 9 found — L10 Neon Chaos Seed armed!"
-              : "Find 1 Hex Seed in each level (L1–L9) to arm the L10 Neon Chaos Seed"}
-          </p>
         </div>
       </div>
       <div className="level-list">
