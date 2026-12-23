@@ -1,0 +1,222 @@
+{
+  "slot": 2,
+  "name": "Deadfall Rails",
+  "subtitle": "Platforms that want you on them",
+  "w": 112,
+  "h": 36,
+  "theme": "alkali",
+  "spawn": [
+    2,
+    32
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 32,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 12.8,
+      "y": 31.2,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 24.6,
+      "y": 28.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 28.4,
+      "y": 28,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 40,
+      "y": 25,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 46.2,
+      "y": 24.2,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 58,
+      "y": 26,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 59.2,
+      "y": 25.2,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 72,
+      "y": 24,
+      "w": 11,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 83.6,
+      "y": 23.2,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pC1",
+      "link": "pC2",
+      "pair": 3
+    },
+    {
+      "x": 94.2,
+      "y": 29.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pC2",
+      "link": "pC1",
+      "pair": 3
+    },
+    {
+      "x": 96,
+      "y": 32,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 30.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 32,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 76,
+      "y": 22.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 106,
+      "y": 29.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 32,
+      "y": 22,
+      "vx": -50,
+      "hp": 3
+    },
+    {
+      "x": 62,
+      "y": 20,
+      "vx": 48,
+      "hp": 3
+    },
+    {
+      "x": 78,
+      "y": 18,
+      "vx": -46,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 30
+    },
+    {
+      "x": 32,
+      "y": 26
+    },
+    {
+      "x": 62,
+      "y": 23
+    },
+    {
+      "x": 76,
+      "y": 21
+    },
+    {
+      "x": 100,
+      "y": 30
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 30,
+      "amount": 12
+    },
+    {
+      "x": 74,
+      "y": 22,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 76,
+      "y": 21,
+      "kind": "overload"
+    }
+  ],
+  "chaos": {
+    "x": 76,
+    "y": 21,
+    "id": "chartreuse"
+  }
+}

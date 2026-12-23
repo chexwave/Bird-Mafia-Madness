@@ -1,5 +1,4 @@
 import { buildOp1FromPack } from "../op1Levels";
-import { ensureThreeCheckpoints } from "../levelRules";
 import { finalizeLevel } from "../levelGen";
 import { levelKeyOf } from "../progression";
 import type { LevelDef } from "../types";
@@ -68,6 +67,36 @@ import op07L07 from "./season1/levels/op07/L07.json";
 import op07L08 from "./season1/levels/op07/L08.json";
 import op07L09 from "./season1/levels/op07/L09.json";
 import op07L10 from "./season1/levels/op07/L10.json";
+import op08L01 from "./season1/levels/op08/L01.json";
+import op08L02 from "./season1/levels/op08/L02.json";
+import op08L03 from "./season1/levels/op08/L03.json";
+import op08L04 from "./season1/levels/op08/L04.json";
+import op08L05 from "./season1/levels/op08/L05.json";
+import op08L06 from "./season1/levels/op08/L06.json";
+import op08L07 from "./season1/levels/op08/L07.json";
+import op08L08 from "./season1/levels/op08/L08.json";
+import op08L09 from "./season1/levels/op08/L09.json";
+import op08L10 from "./season1/levels/op08/L10.json";
+import op09L01 from "./season1/levels/op09/L01.json";
+import op09L02 from "./season1/levels/op09/L02.json";
+import op09L03 from "./season1/levels/op09/L03.json";
+import op09L04 from "./season1/levels/op09/L04.json";
+import op09L05 from "./season1/levels/op09/L05.json";
+import op09L06 from "./season1/levels/op09/L06.json";
+import op09L07 from "./season1/levels/op09/L07.json";
+import op09L08 from "./season1/levels/op09/L08.json";
+import op09L09 from "./season1/levels/op09/L09.json";
+import op09L10 from "./season1/levels/op09/L10.json";
+import op10L01 from "./season1/levels/op10/L01.json";
+import op10L02 from "./season1/levels/op10/L02.json";
+import op10L03 from "./season1/levels/op10/L03.json";
+import op10L04 from "./season1/levels/op10/L04.json";
+import op10L05 from "./season1/levels/op10/L05.json";
+import op10L06 from "./season1/levels/op10/L06.json";
+import op10L07 from "./season1/levels/op10/L07.json";
+import op10L08 from "./season1/levels/op10/L08.json";
+import op10L09 from "./season1/levels/op10/L09.json";
+import op10L10 from "./season1/levels/op10/L10.json";
 
 export type { OperationDef, SeasonDef, SeasonId } from "./types";
 
@@ -81,6 +110,9 @@ const OP4_RAW = [op04L01, op04L02, op04L03, op04L04, op04L05, op04L06, op04L07, 
 const OP5_RAW = [op05L01, op05L02, op05L03, op05L04, op05L05, op05L06, op05L07, op05L08, op05L09, op05L10] as RawLevel[];
 const OP6_RAW = [op06L01, op06L02, op06L03, op06L04, op06L05, op06L06, op06L07, op06L08, op06L09, op06L10] as RawLevel[];
 const OP7_RAW = [op07L01, op07L02, op07L03, op07L04, op07L05, op07L06, op07L07, op07L08, op07L09, op07L10] as RawLevel[];
+const OP8_RAW = [op08L01, op08L02, op08L03, op08L04, op08L05, op08L06, op08L07, op08L08, op08L09, op08L10] as RawLevel[];
+const OP9_RAW = [op09L01, op09L02, op09L03, op09L04, op09L05, op09L06, op09L07, op09L08, op09L09, op09L10] as RawLevel[];
+const OP10_RAW = [op10L01, op10L02, op10L03, op10L04, op10L05, op10L06, op10L07, op10L08, op10L09, op10L10] as RawLevel[];
 
 function stampKey(level: LevelDef): LevelDef {
   return { ...level, key: level.key ?? levelKeyOf(level.id) };
@@ -112,11 +144,15 @@ export function buildSeason1Campaign(generated: (opIdx: number, slot: number) =>
   for (let slot = 0; slot < 10; slot++) {
     out.push(polishLevel(loadHandLevel(SEASON1.operations[6]!, OP7_RAW[slot]!)));
   }
-  for (let op = 7; op < 10; op++) {
-    for (let slot = 0; slot < 10; slot++) {
-      // generated() already finalizes; polish again is safe only if roster assignment is not repeated.
-      out.push(stampKey(ensureThreeCheckpoints(generated(op, slot))));
-    }
+  for (let slot = 0; slot < 10; slot++) {
+    out.push(polishLevel(loadHandLevel(SEASON1.operations[7]!, OP8_RAW[slot]!)));
   }
+  for (let slot = 0; slot < 10; slot++) {
+    out.push(polishLevel(loadHandLevel(SEASON1.operations[8]!, OP9_RAW[slot]!)));
+  }
+  for (let slot = 0; slot < 10; slot++) {
+    out.push(polishLevel(loadHandLevel(SEASON1.operations[9]!, OP10_RAW[slot]!)));
+  }
+  void generated;
   return out;
 }

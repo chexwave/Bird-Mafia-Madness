@@ -62,6 +62,7 @@ import {
 import { SEED_SIZE } from "./types";
 import { drawWaveAPlatform } from "./renderer";
 import { drawWaveBPlatform } from "./waveBRender";
+import { drawWaveCPlatform, drawWarpTethers } from "./waveCRender";
 import {
   EQ_BPM,
   HOLO_SHOT_RANGE,
@@ -107,6 +108,16 @@ import {
   nearBelt,
   surfaceY,
 } from "./waveB";
+import {
+  SLOPE_STEP_C,
+  WARP_COOLDOWN,
+  findPortalPartner,
+  isWaveCKind,
+  isWaveCSlopeKind,
+  portalColor,
+  portalPairValid,
+  warpExitPose,
+} from "./waveC";
 import type {
   Bird,
   BossState,
@@ -223,6 +234,25 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = reject;
     img.src = src.startsWith("/sprites") || src.startsWith("/assets") ? asset(src) : src;
   });
+}
+
+/** Probe first so a missing Wave C plate does not spam the console with 404s. */
+async function loadImageIfPresent(src: string): Promise<HTMLImageElement | null> {
+  const url = src.startsWith("/sprites") || src.startsWith("/assets") ? asset(src) : src;
+  try {
+    const res = await fetch(url, { method: "GET" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (blob.size < 32) return null;
+    const obj = URL.createObjectURL(blob);
+    try {
+      return await loadImage(obj);
+    } finally {
+      URL.revokeObjectURL(obj);
+    }
+  } catch {
+    return null;
+  }
 }
 
 function isStudioChroma(r: number, g: number, b: number, a: number) {
@@ -357,6 +387,8 @@ export class GameEngine {
   private gravFlip = false;
   private flipRail: Platform | null = null;
   private shieldWas = false;
+  /** Wave C: remaining seconds before a Warp-Portal rim can fire again. */
+  private warpCd = 0;
 
   /** Phase 3 juice */
   private chromPulse = 0;
@@ -662,20 +694,35 @@ export class GameEngine {
         /* plate optional */
       }
     }
-    for (const op of [2, 3, 4, 5, 6, 7]) {
+    for (const op of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const tag = String(op).padStart(2, "0");
       const candidates =
         op <= 3
           ? [`/sprites/biomes/op${tag}/far.jpg`]
           : [`/assets/biomes/op${tag}/far.jpg`, `/sprites/biomes/op${tag}/far.jpg`];
       let loaded = false;
-      for (const src of candidates) {
+      let allow = true;
+      if (op >= 8) {
         try {
-          this.imgs[`biome${tag}Far`] = await loadImage(src);
-          loaded = true;
-          break;
+          const man = await fetch(asset("/assets/biomes/manifest.json"));
+          if (man.ok) {
+            const data = (await man.json()) as { far?: string[] };
+            allow = Array.isArray(data.far) && data.far.includes(tag);
+          } else {
+            allow = false;
+          }
         } catch {
-          /* try the next shipped path */
+          allow = false;
+        }
+      }
+      if (allow) {
+        for (const src of candidates) {
+          const img = op >= 8 ? await loadImageIfPresent(src) : await loadImage(src).catch(() => null);
+          if (img) {
+            this.imgs[`biome${tag}Far`] = img;
+            loaded = true;
+            break;
+          }
         }
       }
       if (!loaded) {
@@ -874,6 +921,7 @@ export class GameEngine {
     }
     this.shake = 0;
     this.time = 0;
+    this.warpCd = 0;
     this.beamActive = 0;
     this.shield = this.maxShield;
     this.shielding = false;
@@ -1235,6 +1283,7 @@ export class GameEngine {
     this.tryGrabZip();
     this.tryDropThrough();
     this.tryInvertPad();
+    this.tryWarpPortal();
     }
     this.updateSetpieces(dt);
 
@@ -1499,6 +1548,47 @@ export class GameEngine {
     }
     this.tickWaveA(dt);
     this.tickWaveB(dt);
+    this.tickWaveC(dt);
+  }
+
+  private tickWaveC(dt: number) {
+    if (this.warpCd > 0) this.warpCd = Math.max(0, this.warpCd - dt);
+    for (const p of this.platforms) {
+      if (p.kind !== "warpPortal") continue;
+      if ((p.timer ?? 0) > 0) p.timer = Math.max(0, (p.timer ?? 0) - dt);
+    }
+  }
+
+  private tryWarpPortal() {
+    if (this.warpCd > 0 || this.gravFlip || this.grindId != null) return;
+    if (!this.grounded) return;
+    const footX = this.px + PLAYER_W * 0.5;
+    const feet = this.py + PLAYER_H;
+    for (const p of this.platforms) {
+      if (p.kind !== "warpPortal" || p.gone) continue;
+      if (footX < p.x - 2 || footX > p.x + p.w + 2) continue;
+      if (Math.abs(feet - surfaceY(p, footX)) > 16) continue;
+      const partner = findPortalPartner(this.platforms, p);
+      if (!portalPairValid(p, partner) || !partner) continue;
+      const pose = warpExitPose(partner, PLAYER_W, PLAYER_H, this.pvx);
+      const fromX = this.px + PLAYER_W * 0.5;
+      const fromY = this.py + PLAYER_H * 0.45;
+      this.fx.sparks(fromX, fromY, portalColor(p), 18, -Math.PI / 2, 1.4);
+      this.px = pose.x;
+      this.py = pose.y;
+      this.pvx = pose.vx;
+      this.pvy = pose.vy;
+      this.grounded = true;
+      this.coyote = 0.08;
+      this.warpCd = WARP_COOLDOWN;
+      p.timer = 0.28;
+      partner.timer = 0.28;
+      this.facing = this.pvx === 0 ? this.facing : this.pvx > 0 ? 1 : -1;
+      gameAudio.play("confirm", { volume: 0.5, rate: 1.35 });
+      this.fx.sparks(this.px + PLAYER_W * 0.5, this.py + PLAYER_H * 0.45, portalColor(partner), 18, -Math.PI / 2, 1.4);
+      this.camX = Math.max(0, Math.min(Math.max(0, this.level.width - VIEW_W), this.px - VIEW_W * 0.32));
+      return;
+    }
   }
 
   private tickWaveA(dt: number) {
@@ -1952,7 +2042,7 @@ export class GameEngine {
       if (p.kind === "oneway" || p.kind === "spring" || p.kind === "conveyor" || p.kind === "blink") continue;
       if (p.kind === "prismBounce" || p.kind === "holoBridge" || p.kind === "zipCable") continue;
       if (p.kind === "honeyGlaze" && !isHoneyWall(p)) continue;
-      if (isWaveBKind(p.kind)) continue;
+      if (isWaveBKind(p.kind) || isWaveCKind(p.kind)) continue;
       if (p.kind === "mirrorSlab") {
         const feet = this.py + PLAYER_H;
         const surf = waveASurfaceY(p, this.px + PLAYER_W * 0.5);
@@ -1979,12 +2069,12 @@ export class GameEngine {
     const footX = this.px + PLAYER_W * 0.5;
     const feet = this.py + PLAYER_H;
     for (const p of this.platforms) {
-      const slope = isSlopeKind(p.kind) || isWaveBSlopeKind(p.kind);
+      const slope = isSlopeKind(p.kind) || isWaveBSlopeKind(p.kind) || isWaveCSlopeKind(p.kind);
       if (!slope || p.gone) continue;
       if (p.kind === "gravityCatwalk" && p.ceiling) continue;
       if (footX < p.x - 1 || footX > p.x + p.w + 1) continue;
       const surf = surfaceY(p, footX);
-      const step = isWaveBSlopeKind(p.kind) ? SLOPE_STEP_B : SLOPE_STEP;
+      const step = isWaveCSlopeKind(p.kind) ? SLOPE_STEP_C : isWaveBSlopeKind(p.kind) ? SLOPE_STEP_B : SLOPE_STEP;
       const delta = feet - surf;
       if (delta < -GROUND_SKIN || delta > step) continue;
       if (!this.grounded && !this.wasGrounded && this.pvy < 0) continue;
@@ -2038,7 +2128,8 @@ export class GameEngine {
         p.kind === "polarityBelt" ||
         p.kind === "thermalGeyser" ||
         p.kind === "droneBarge" ||
-        (p.kind === "gravityCatwalk" && !p.ceiling)
+        (p.kind === "gravityCatwalk" && !p.ceiling) ||
+        p.kind === "warpPortal"
       ) {
         const solid =
           p.kind === "solid" ||
@@ -2053,6 +2144,7 @@ export class GameEngine {
           p.kind === "thermalGeyser" ||
           p.kind === "droneBarge" ||
           (p.kind === "gravityCatwalk" && !p.ceiling) ||
+          p.kind === "warpPortal" ||
           (p.kind === "honeyGlaze" && !isHoneyWall(p));
         if ((p.kind === "oneway" || p.kind === "blink") && this.dropLock > 0) continue;
 
@@ -2061,7 +2153,7 @@ export class GameEngine {
 
         const feet = box.y + box.h;
         const prevFeet = feet - this.pvy * FIXED_DT;
-        const slope = isSlopeKind(p.kind) || isWaveBSlopeKind(p.kind);
+        const slope = isSlopeKind(p.kind) || isWaveBSlopeKind(p.kind) || isWaveCSlopeKind(p.kind);
         const surf = slope ? surfaceY(p, this.px + PLAYER_W * 0.5) : p.y;
 
         if (!solid) {
@@ -3338,7 +3430,7 @@ export class GameEngine {
 
     this.drawCanyonDecor(ctx);
     const biomeTag =
-      (this.level?.operation ?? 0) >= 2 && (this.level?.operation ?? 0) <= 7
+      (this.level?.operation ?? 0) >= 2 && (this.level?.operation ?? 0) <= 10
         ? String(this.level.operation).padStart(2, "0")
         : "";
     if (!biomeTag || !this.imgs[`biome${biomeTag}Far`]) this.drawBiomeProps(ctx);
@@ -3347,6 +3439,7 @@ export class GameEngine {
       if (p.x + p.w < cx - 80 || p.x > cx + VIEW_W + 80) continue;
       this.drawPlatform(ctx, p);
     }
+    drawWarpTethers(ctx, this.platforms, this.time);
 
     // Setpiece ambient FX — altars, skybridge cables, spike-pit warnings, spring auras
     this.drawSetpieceFX(ctx);
@@ -3389,7 +3482,7 @@ export class GameEngine {
       ctx.globalAlpha = 0.35;
       ctx.fillStyle = "#ff2bd6";
       ctx.font = "bold 18px sans-serif";
-      ctx.fillText("DON CORVONE DEFEATED", this.level.width * 0.5 - 120, 80);
+      ctx.fillText(`${(this.level.bossName ?? "BOSS").toUpperCase()} DEFEATED`, this.level.width * 0.5 - 120, 80);
       ctx.restore();
     }
 
@@ -4333,7 +4426,7 @@ export class GameEngine {
 
   private biomePlateActive() {
     const op = this.level?.operation ?? 1;
-    if (op < 2 || op > 7) return false;
+    if (op < 2 || op > 10) return false;
     const tag = String(op).padStart(2, "0");
     return !!this.imgs[`biome${tag}Far`];
   }
@@ -4561,6 +4654,51 @@ export class GameEngine {
         stars: true,
         clouds: false,
       },
+      alkali: {
+        sky: ["#1a2810", "#4a6830", "#c4a050", "#f0d090"],
+        sun: ["#fff0b0", "#7ad060"],
+        far: "#3a4a28",
+        mid: "#5a6840",
+        near: "#7a7850",
+        haze: "rgba(180,220,90,0.16)",
+        floorA: "rgba(0,240,255,0.12)",
+        floorB: "rgba(18,22,12,0.7)",
+        grid: "rgba(122,208,96,0.24)",
+        decor: "#2a3820",
+        neon: "#7ad060",
+        stars: false,
+        clouds: true,
+      },
+      saltflat: {
+        sky: ["#3a1848", "#c06080", "#f0a070", "#ffe0c0"],
+        sun: ["#ffe8d0", "#ff7aa0"],
+        far: "#8a6878",
+        mid: "#c0a090",
+        near: "#e0d0c0",
+        haze: "rgba(255,160,180,0.18)",
+        floorA: "rgba(255,42,133,0.12)",
+        floorB: "rgba(40,24,28,0.62)",
+        grid: "rgba(255,180,200,0.26)",
+        decor: "#6a4858",
+        neon: "#ff7aa0",
+        stars: false,
+        clouds: true,
+      },
+      chasm: {
+        sky: ["#2a0810", "#8a2030", "#e06030", "#ffd080"],
+        sun: ["#fff0b0", "#ff6030"],
+        far: "#5a1820",
+        mid: "#8a2830",
+        near: "#b03828",
+        haze: "rgba(255,120,60,0.2)",
+        floorA: "rgba(255,180,60,0.14)",
+        floorB: "rgba(28,8,10,0.72)",
+        grid: "rgba(255,140,50,0.24)",
+        decor: "#4a1418",
+        neon: "#ffb347",
+        stars: true,
+        clouds: true,
+      },
       synthlab: {
         sky: ["#081018", "#103048", "#20a090", "#f0d060"],
         sun: ["#e8fff8", "#39ff88"],
@@ -4597,7 +4735,7 @@ export class GameEngine {
             ? this.imgs.bgL10
             : undefined
         : undefined;
-    const biomeTag = op >= 2 && op <= 7 ? String(op).padStart(2, "0") : "";
+    const biomeTag = op >= 2 && op <= 10 ? String(op).padStart(2, "0") : "";
     const biomeFar = biomeTag ? this.imgs[`biome${biomeTag}Far`] : undefined;
     const biomeMid = biomeTag ? this.imgs[`biome${biomeTag}Mid`] : undefined;
     const sealedCave = this.level?.id === 2;
@@ -5236,6 +5374,7 @@ export class GameEngine {
     if (p.gone) return;
     if (drawWaveAPlatform(ctx, p, this.time)) return;
     if (drawWaveBPlatform(ctx, p, this.time)) return;
+    if (drawWaveCPlatform(ctx, p, this.time, this.platforms)) return;
     if (p.job === "seed") {
       this.drawSeedBlock(ctx, p);
       return;
@@ -6075,7 +6214,7 @@ export class GameEngine {
     ctx.fillStyle = "#f4e8ff";
     ctx.font = "bold 11px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`DON CORVONE · P${b.phase}`, cx, b.y - 24);
+    ctx.fillText(`${(this.level.bossName ?? "BOSS").toUpperCase()} · P${b.phase}`, cx, b.y - 24);
     if (this.level.operation === 1) this.drawHoneyBun(ctx, b.x + b.w - 6, b.y + 16);
     ctx.restore();
   }
@@ -6673,6 +6812,46 @@ export class GameEngine {
           platY: cp.y,
         };
       },
+      poseWaveC: (kind = "warpPortal") => {
+        const plat = this.platforms.find((p) => p.kind === kind);
+        if (!plat) throw new Error("no " + kind);
+        this.px = plat.x + plat.w * 0.5 - PLAYER_W * 0.5;
+        this.py = surfaceY(plat, this.px + PLAYER_W * 0.5) - PLAYER_H;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.grounded = true;
+        this.gravFlip = false;
+        this.warpCd = WARP_COOLDOWN;
+        const partner = findPortalPartner(this.platforms, plat);
+        const toward = partner && partner.x >= plat.x ? 1 : -1;
+        this.camX = Math.max(
+          0,
+          Math.min(Math.max(0, this.level.width - VIEW_W), this.px - VIEW_W * (toward > 0 ? 0.22 : 0.62)),
+        );
+        this.camY = plat.y - 300;
+        this.paused = true;
+        return {
+          x: plat.x,
+          y: plat.y,
+          kind,
+          feet: this.py + PLAYER_H,
+          surf: surfaceY(plat, this.px + PLAYER_W * 0.5),
+        };
+      },
+      armWarp: () => {
+        this.warpCd = 0;
+        this.paused = false;
+        return { warpCd: this.warpCd, x: this.px, y: this.py };
+      },
+      frameCam: (x: number, y: number) => {
+        this.camX = Math.max(0, Math.min(Math.max(0, this.level.width - VIEW_W), x - VIEW_W * 0.42));
+        this.camY = y - VIEW_H * 0.42;
+        const maxCamY = this.level.height - VIEW_H;
+        const minCamY = Math.min(0, maxCamY);
+        this.camY = Math.max(minCamY, Math.min(maxCamY, this.camY));
+        this.paused = true;
+        return { camX: this.camX, camY: this.camY };
+      },
       poseWaveB: (kind: string) => {
         const plat = this.platforms.find((p) => p.kind === kind);
         if (!plat) throw new Error("no " + kind);
@@ -6817,6 +6996,9 @@ declare global {
       armCheckpoint: () => { id: string | null; spawnX: number; spawnY: number; platY: number };
       poseWaveA: (kind: string) => { x: number; y: number; kind: string };
       poseWaveB: (kind: string) => { x: number; y: number; kind: string; feet: number; surf: number };
+      poseWaveC: (kind?: string) => { x: number; y: number; kind: string; feet: number; surf: number };
+      armWarp: () => { warpCd: number; x: number; y: number };
+      frameCam: (x: number, y: number) => { camX: number; camY: number };
       standOnSpring: () => { x: number; y: number; springY: number };
       goToSeed: () => { x: number; y: number; w: number; h: number; kind: string };
       lookAt: (x: number, y: number) => { x: number; y: number; camX: number; camY: number };

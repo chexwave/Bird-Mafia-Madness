@@ -49,6 +49,9 @@ export function stampForm(p: Platform, theme: Theme): Platform {
     geyser: "mesa",
     magtemple: "panel",
     synthlab: "hex",
+    alkali: "mesa",
+    saltflat: "deck",
+    chasm: "mesa",
   };
   return { ...p, form: map[theme] ?? "slab" };
 }

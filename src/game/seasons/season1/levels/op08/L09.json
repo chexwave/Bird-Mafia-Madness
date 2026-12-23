@@ -1,0 +1,266 @@
+{
+  "slot": 8,
+  "name": "Heron Gallery",
+  "subtitle": "A showroom of ways to die usefully",
+  "w": 136,
+  "h": 36,
+  "theme": "alkali",
+  "spawn": [
+    2,
+    32
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 32,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 31.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 17,
+      "y": 29.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 17,
+      "y": 22.2,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 30,
+      "y": 28,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 40,
+      "y": 26.4,
+      "w": 8.2,
+      "h": 0.85,
+      "kind": "droneBarge",
+      "vx": 26,
+      "range": 2.2,
+      "drones": 2,
+      "dropY": 29.599999999999998
+    },
+    {
+      "x": 50,
+      "y": 27,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 59.6,
+      "y": 26.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 71.4,
+      "y": 23.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 75.2,
+      "y": 23,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 86,
+      "y": 24.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 86,
+      "y": 17.2,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 99,
+      "y": 25,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 108.6,
+      "y": 26.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 120,
+      "y": 32,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 114.2,
+      "y": 29.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 78,
+      "y": 19,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 30.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 54,
+      "y": 25.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 103,
+      "y": 23.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 130,
+      "y": 29.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 34,
+      "y": 22,
+      "vx": -48,
+      "hp": 3
+    },
+    {
+      "x": 54,
+      "y": 21,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 80,
+      "y": 17,
+      "vx": -46,
+      "hp": 4
+    },
+    {
+      "x": 104,
+      "y": 19,
+      "vx": 48,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 30
+    },
+    {
+      "x": 34,
+      "y": 25
+    },
+    {
+      "x": 54,
+      "y": 24
+    },
+    {
+      "x": 80,
+      "y": 20
+    },
+    {
+      "x": 124,
+      "y": 30
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 30,
+      "amount": 12
+    },
+    {
+      "x": 101,
+      "y": 23,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 103,
+      "y": 22,
+      "kind": "ammo"
+    }
+  ],
+  "chaos": {
+    "x": 103,
+    "y": 22,
+    "id": "fuchsia"
+  }
+}

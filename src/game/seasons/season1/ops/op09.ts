@@ -6,8 +6,10 @@ export const OP09: OperationDef = {
   boss: "Seagull",
   seed: "fuchsia",
   theme: "Close to the mechanism",
-  biome: "hq",
+  biome: "saltflat",
   signal: "Is he fighting the control, or is that the control?",
+  bgFar: "/assets/biomes/op09/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: "catalytic converter",
   levelNames: [
     ["Core Dust", "The signal is almost honest"],

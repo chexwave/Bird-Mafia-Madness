@@ -1,0 +1,257 @@
+{
+  "slot": 8,
+  "name": "Seagull Gate",
+  "subtitle": "Salt-flat boardwalk gauntlet",
+  "w": 132,
+  "h": 37,
+  "theme": "saltflat",
+  "spawn": [
+    2,
+    33
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 33,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13,
+      "y": 28.8,
+      "w": 9.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 13,
+      "y1": 32.4,
+      "x2": 22.4,
+      "y2": 28.8
+    },
+    {
+      "x": 23,
+      "y": 29,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 33,
+      "y": 28.3,
+      "w": 8.4,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 42.2,
+      "y": 27.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 54,
+      "y": 25,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 55.4,
+      "y": 24.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 64.2,
+      "y": 24.4,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 68,
+      "y": 25.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 68,
+      "y": 18.4,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 81,
+      "y": 27,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 91,
+      "y": 27.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 100,
+      "y": 26.8,
+      "w": 10.400000000000006,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 100,
+      "y1": 26.8,
+      "x2": 110.4,
+      "y2": 29.8
+    },
+    {
+      "x": 111,
+      "y": 30,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 116,
+      "y": 33,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 84,
+      "y": 21,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 31.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 58,
+      "y": 23.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 114,
+      "y": 28.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 126,
+      "y": 30.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 26,
+      "y": 23,
+      "vx": 48,
+      "hp": 4
+    },
+    {
+      "x": 58,
+      "y": 19,
+      "vx": -50,
+      "hp": 4
+    },
+    {
+      "x": 84,
+      "y": 21,
+      "vx": 46,
+      "hp": 4
+    },
+    {
+      "x": 114,
+      "y": 25,
+      "vx": -44,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 31
+    },
+    {
+      "x": 26,
+      "y": 26
+    },
+    {
+      "x": 58,
+      "y": 22
+    },
+    {
+      "x": 84,
+      "y": 24
+    },
+    {
+      "x": 120,
+      "y": 31
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 31,
+      "amount": 12
+    },
+    {
+      "x": 112,
+      "y": 28,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 114,
+      "y": 27,
+      "kind": "overload"
+    }
+  ],
+  "chaos": {
+    "x": 114,
+    "y": 27,
+    "id": "fuchsia"
+  }
+}

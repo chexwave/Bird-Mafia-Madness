@@ -1,0 +1,252 @@
+{
+  "slot": 3,
+  "name": "Needlework",
+  "subtitle": "Blue Heron signature spikes",
+  "w": 128,
+  "h": 32,
+  "theme": "alkali",
+  "spawn": [
+    2,
+    28
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 28,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 27.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 17,
+      "y": 24,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 23,
+      "y": 26.4,
+      "w": 5,
+      "h": 0.7,
+      "kind": "honeyGlaze"
+    },
+    {
+      "x": 29,
+      "y": 26,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 38.6,
+      "y": 25.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 50.2,
+      "y": 23.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 54,
+      "y": 23,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 65.2,
+      "y": 22.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 69,
+      "y": 19,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 76,
+      "y": 22,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 86.6,
+      "y": 21.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 98.2,
+      "y": 24.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 102,
+      "y": 26,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 112,
+      "y": 28,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 44,
+      "y": 27.4,
+      "w": 3,
+      "h": 0.55,
+      "kind": "hazard"
+    },
+    {
+      "x": 6,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 58,
+      "y": 21.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 106,
+      "y": 24.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 122,
+      "y": 25.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 32,
+      "y": 20,
+      "vx": -48,
+      "hp": 3
+    },
+    {
+      "x": 58,
+      "y": 17,
+      "vx": 52,
+      "hp": 3
+    },
+    {
+      "x": 80,
+      "y": 16,
+      "vx": -50,
+      "hp": 3
+    },
+    {
+      "x": 108,
+      "y": 20,
+      "vx": 44,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 26
+    },
+    {
+      "x": 32,
+      "y": 24
+    },
+    {
+      "x": 58,
+      "y": 20
+    },
+    {
+      "x": 80,
+      "y": 19
+    },
+    {
+      "x": 116,
+      "y": 26
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 26,
+      "amount": 12
+    },
+    {
+      "x": 78,
+      "y": 20,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 80,
+      "y": 19,
+      "kind": "rapid"
+    }
+  ],
+  "chaos": {
+    "x": 80,
+    "y": 19,
+    "id": "lime"
+  }
+}

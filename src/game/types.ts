@@ -36,7 +36,8 @@ export type PlatformKind =
   | "polarityBelt"
   | "thermalGeyser"
   | "droneBarge"
-  | "gravityCatwalk";
+  | "gravityCatwalk"
+  | "warpPortal";
 
 /** Wave A Platform Lab kinds — reusable by later seasons and Waves B/C. */
 export const WAVE_A_KINDS = [
@@ -58,6 +59,10 @@ export const WAVE_B_KINDS = [
   "gravityCatwalk",
 ] as const;
 export type WaveBKind = (typeof WAVE_B_KINDS)[number];
+
+/** Wave C Platform Lab kinds — reusable by later seasons. */
+export const WAVE_C_KINDS = ["warpPortal"] as const;
+export type WaveCKind = (typeof WAVE_C_KINDS)[number];
 
 /** Visual silhouette — collision stays the AABB. */
 export type PlatformForm =
@@ -176,6 +181,8 @@ export type Platform = Rect & {
   ceiling?: boolean;
   /** Floor magnetic pad that flips gravity on DROP. */
   invertPad?: boolean;
+  /** Warp-Portal pair color: 1 cyan, 2 magenta, 3 gold. */
+  pair?: 1 | 2 | 3;
 };
 
 export type Coin = Rect & { collected: boolean; bob: number };
@@ -281,7 +288,10 @@ export type LevelTheme =
   | "clockwork"
   | "geyser"
   | "magtemple"
-  | "synthlab";
+  | "synthlab"
+  | "alkali"
+  | "saltflat"
+  | "chasm";
 
 export type LevelDef = {
   id: number;

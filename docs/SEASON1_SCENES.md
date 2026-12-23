@@ -15,6 +15,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - Human-made and Bird-Mafia structures feel cobbled together out of desert road-trip scrap: rusted radio dishes, timber-and-steel sky-docks, corrugated metal trailers, RV campers, and neon signage.
 - Neon magenta and electric cyan act as crisp synthwave lighting accents against warm canyon rock and twilight skies, keeping foreground characters and platforms effortless to read on a phone.
 - Avoid high-fantasy pyramids, floating magical monoliths, or sleek futuristic glass cities that break the grounded canyon road-trip vibe.
+- Side-scroller plates use broadside horizontal left-to-right parallax vistas (no 1-point center canyon tunnels).
 
 ## Operation-by-Operation Scene Plan
 
@@ -52,7 +53,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Deep indigo-crimson twilight with a low amber moon and gorge mist
 - **Scene:** Tight, towering vertical canyon walls echoing the opening cover art: rickety wooden-and-steel pigeon-coop crane towers, hanging roost lanterns, and dark sandstone perches.
 - **Mechanics:** Pigeon-Coop Seesaw Cranes (+ Prism-Bounce & Zip-Cable)
-- **Backdrop status:** Shipped (grounded canyon plate)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ### Op 5 — Canyon Scrap-Dock & Steam Gorge · D. Parrot
 - **Wave:** B (Ops 4–7)
@@ -61,7 +62,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Coral-orange sunset haze with bright glowing steam plumes
 - **Scene:** A desert canyon scrapyard outpost built into red-rock cliffs: makeshift timber-and-steel sky-docks, tattered skull flags on crane masts, and volcanic steam vents rising from the gorge floor.
 - **Mechanics:** Thermal Geyser Rock-Lifts, Polarity Mag-Belts
-- **Backdrop status:** Shipped (grounded canyon plate)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ### Op 6 — Lost Overlook & Old Rail Gorge · Owl Corina
 - **Wave:** B (Ops 4–7)
@@ -70,7 +71,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Dusty violet-teal twilight with cyan neon trail markers
 - **Scene:** Weathered desert sandstone arches and abandoned canyon trestle girders strung with neon magnetic catwalks and Bird-Mafia drone skiffs — grounded desert ruins, not high-fantasy temples.
 - **Mechanics:** Gravity-Flip Mag-Catwalks, Drone-Tethered Hover Barges
-- **Backdrop status:** Shipped (grounded canyon plate)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ### Op 7 — Roadside Research Outpost · Professor Pigeon
 - **Wave:** B (Ops 4–7)
@@ -79,7 +80,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Crisp desert dusk shifting from deep indigo to electric cyan
 - **Scene:** A gritty red-rock desert field station: corrugated metal research trailers, satellite dishes, neon test tracks, and glowing containment cages built into the canyon rim — not sleek sci-fi glass domes.
 - **Mechanics:** All 5 Wave B mechanics remixed
-- **Backdrop status:** Shipped (grounded canyon plate)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ### Op 8 — Badlands RV & Alkali Mesa · Blue Heron
 - **Wave:** C (Ops 8–10)
@@ -88,7 +89,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Hazy amber-emerald desert sunset with dusty heat shimmer
 - **Scene:** Dry desert alkali flats and red-rock mesas dotted with beat-up desert RV campers, corrugated scrap sheds, and glowing chemical-blue neon rigs.
 - **Mechanics:** Warp-Portal Neon Rims + Wave A/B remix
-- **Backdrop status:** Planned (Wave C)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ### Op 9 — Salt-Flat Boardwalk Gorge · Seagull
 - **Wave:** C (Ops 8–10)
@@ -97,7 +98,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Magenta-peach sunset reflecting off pale cracked salt flats
 - **Scene:** A sun-bleached desert salt basin with weathered wooden pier pilings, roadside bait-shack neon signs, and the glowing synth-wave forcefield guarding the van.
 - **Mechanics:** Warp-Portal Neon Rims + high-speed gauntlet
-- **Backdrop status:** Planned (Wave C)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ### Op 10 — The Deep Chasm Plateau · Argentavis magnificens
 - **Wave:** C (Ops 8–10)
@@ -106,7 +107,7 @@ Every operation backdrop should feel like another mile deeper into this exact re
 - **Sky & light:** Blinding crimson-gold god-rays pouring through colossal canyon cliffs
 - **Scene:** A direct visual callback to the opening Grok & Goblin cover art: sheer towering red-rock gorge walls, swirling orange chasm dust, and the final windswept plateau where the giant fossil bird stands over the decoy keys.
 - **Mechanics:** All-star Season 1 mechanic gauntlet into locked finale
-- **Backdrop status:** Planned (Wave C)
+- **Backdrop status:** Shipped (broadside canyon plate)
 
 ## Locked Van-Part & Boss Progression
 

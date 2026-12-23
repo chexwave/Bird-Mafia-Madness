@@ -1,0 +1,174 @@
+{
+  "slot": 9,
+  "name": "Seagull",
+  "subtitle": "Do you smell it? Catalytic converters.",
+  "w": 68,
+  "h": 34,
+  "theme": "boss",
+  "spawn": [
+    4,
+    30
+  ],
+  "boss": true,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 30,
+      "w": 68,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 8,
+      "y": 26.3,
+      "w": 10,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 20,
+      "y": 23.4,
+      "w": 10.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 20,
+      "y1": 27.2,
+      "x2": 30.4,
+      "y2": 23.4
+    },
+    {
+      "x": 32,
+      "y": 26.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 38,
+      "y": 25.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 38,
+      "y": 18.2,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 12,
+      "y": 22.4,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 52,
+      "y": 22.4,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 24,
+      "y": 21,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 46,
+      "y": 21,
+      "w": 6,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 10,
+      "y": 28.6,
+      "w": 1.3,
+      "h": 1.3,
+      "kind": "crate",
+      "job": "crate",
+      "loot": "ammo"
+    },
+    {
+      "x": 56,
+      "y": 28.6,
+      "w": 1.3,
+      "h": 1.3,
+      "kind": "crate",
+      "job": "crate",
+      "loot": "coin"
+    },
+    {
+      "x": 3,
+      "y": 28.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp_boss"
+    },
+    {
+      "x": 62,
+      "y": 27.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [],
+  "coins": [
+    {
+      "x": 14,
+      "y": 20
+    },
+    {
+      "x": 34,
+      "y": 18
+    },
+    {
+      "x": 54,
+      "y": 20
+    }
+  ],
+  "ammo": [
+    {
+      "x": 6,
+      "y": 28,
+      "amount": 20
+    },
+    {
+      "x": 34,
+      "y": 28,
+      "amount": 16
+    },
+    {
+      "x": 60,
+      "y": 28,
+      "amount": 20
+    }
+  ],
+  "seeds": [],
+  "chaos": {
+    "x": 34,
+    "y": 14,
+    "id": "indigo"
+  }
+}

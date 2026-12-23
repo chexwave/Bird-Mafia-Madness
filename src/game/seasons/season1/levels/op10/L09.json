@@ -1,0 +1,281 @@
+{
+  "slot": 8,
+  "name": "Farm Gate",
+  "subtitle": "Deep chasm plateau gauntlet",
+  "w": 144,
+  "h": 36,
+  "theme": "chasm",
+  "spawn": [
+    2,
+    32
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 32,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 31.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 17,
+      "y": 27.6,
+      "w": 9.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 17,
+      "y1": 30.6,
+      "x2": 26.4,
+      "y2": 27.6
+    },
+    {
+      "x": 27,
+      "y": 28,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 36,
+      "y": 27.4,
+      "w": 8,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 45,
+      "y": 27,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 53.6,
+      "y": 26.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 59,
+      "y": 24.6,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 5.5,
+      "phase": 0
+    },
+    {
+      "x": 67.4,
+      "y": 23.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 71.2,
+      "y": 24,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 81,
+      "y": 24.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 81,
+      "y": 17.4,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 94,
+      "y": 26.4,
+      "w": 8.2,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 103,
+      "y": 25.6,
+      "w": 5,
+      "h": 0.7,
+      "kind": "holoBridge"
+    },
+    {
+      "x": 109,
+      "y": 28,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 117.6,
+      "y": 28.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 128,
+      "y": 32,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 122.2,
+      "y": 29.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 74,
+      "y": 20,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 30.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 49,
+      "y": 25.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 112,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 138,
+      "y": 29.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 30,
+      "y": 22,
+      "vx": 50,
+      "hp": 4
+    },
+    {
+      "x": 74,
+      "y": 18,
+      "vx": -48,
+      "hp": 4
+    },
+    {
+      "x": 98,
+      "y": 21,
+      "vx": 46,
+      "hp": 4
+    },
+    {
+      "x": 112,
+      "y": 22,
+      "vx": -50,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 30
+    },
+    {
+      "x": 30,
+      "y": 25
+    },
+    {
+      "x": 74,
+      "y": 21
+    },
+    {
+      "x": 112,
+      "y": 25
+    },
+    {
+      "x": 132,
+      "y": 30
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 30,
+      "amount": 12
+    },
+    {
+      "x": 110,
+      "y": 26,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 112,
+      "y": 25,
+      "kind": "slowmo"
+    }
+  ],
+  "chaos": {
+    "x": 112,
+    "y": 25,
+    "id": "fuchsia"
+  }
+}

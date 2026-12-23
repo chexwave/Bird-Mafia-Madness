@@ -1,0 +1,243 @@
+{
+  "slot": 5,
+  "name": "Pit Ladder",
+  "subtitle": "The climb is the trap, and the starter solenoid is the prize sitting in the cage.",
+  "w": 34,
+  "h": 56,
+  "theme": "alkali",
+  "spawn": [
+    3,
+    52
+  ],
+  "boss": false,
+  "horde": true,
+  "plats": [
+    {
+      "x": 0,
+      "y": 52,
+      "w": 34,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 8,
+      "y": 48.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 16,
+      "y": 46,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 42,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 18,
+      "y": 38.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 20,
+      "y": 36,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 10,
+      "y": 33.2,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 14,
+      "y": 30,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 8,
+      "y": 26.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 16,
+      "y": 24,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 18,
+      "y": 18.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 8,
+      "y": 14,
+      "w": 18,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 26,
+      "y": 8,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "w": 18,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 10,
+      "y": 50.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 22,
+      "y": 34.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 16,
+      "y": 6.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 24,
+      "y": 5.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 12,
+      "y": 42,
+      "vx": 28,
+      "hp": 2
+    },
+    {
+      "x": 20,
+      "y": 30,
+      "vx": -30,
+      "hp": 3
+    },
+    {
+      "x": 14,
+      "y": 18,
+      "vx": 26,
+      "hp": 3
+    },
+    {
+      "x": 18,
+      "y": 10,
+      "vx": -24,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 12,
+      "y": 46
+    },
+    {
+      "x": 20,
+      "y": 34
+    },
+    {
+      "x": 12,
+      "y": 22
+    },
+    {
+      "x": 16,
+      "y": 12
+    }
+  ],
+  "ammo": [
+    {
+      "x": 4,
+      "y": 50,
+      "amount": 16
+    },
+    {
+      "x": 18,
+      "y": 22,
+      "amount": 14
+    }
+  ],
+  "seeds": [
+    {
+      "x": 16,
+      "y": 12,
+      "kind": "slowmo"
+    }
+  ],
+  "chaos": {
+    "x": 20,
+    "y": 6,
+    "id": "cyan"
+  }
+}

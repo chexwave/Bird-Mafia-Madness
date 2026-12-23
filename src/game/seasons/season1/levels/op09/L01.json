@@ -1,0 +1,224 @@
+{
+  "slot": 0,
+  "name": "Core Dust",
+  "subtitle": "Salt-flat boardwalk gauntlet",
+  "w": 122,
+  "h": 32,
+  "theme": "saltflat",
+  "spawn": [
+    2,
+    28
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 28,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13,
+      "y": 27.3,
+      "w": 8.6,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 23,
+      "y": 27,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 32,
+      "y": 23.6,
+      "w": 9.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 32,
+      "y1": 26.4,
+      "x2": 41.4,
+      "y2": 23.6
+    },
+    {
+      "x": 42,
+      "y": 24,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 51.6,
+      "y": 23.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 63.2,
+      "y": 21.6,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 67,
+      "y": 22,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 78,
+      "y": 21.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 82,
+      "y": 18,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 89,
+      "y": 24,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 100,
+      "y": 25.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 110,
+      "y": 28,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 46,
+      "y": 22.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 93,
+      "y": 22.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 116,
+      "y": 25.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 26,
+      "y": 20,
+      "vx": -52,
+      "hp": 3
+    },
+    {
+      "x": 70,
+      "y": 16,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 94,
+      "y": 18,
+      "vx": -48,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 26
+    },
+    {
+      "x": 26,
+      "y": 24
+    },
+    {
+      "x": 70,
+      "y": 19
+    },
+    {
+      "x": 93,
+      "y": 21
+    },
+    {
+      "x": 114,
+      "y": 26
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 26,
+      "amount": 12
+    },
+    {
+      "x": 91,
+      "y": 22,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 93,
+      "y": 21,
+      "kind": "rapid"
+    }
+  ],
+  "chaos": {
+    "x": 93,
+    "y": 21,
+    "id": "crimson"
+  }
+}

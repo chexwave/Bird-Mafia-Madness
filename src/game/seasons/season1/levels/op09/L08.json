@@ -1,0 +1,273 @@
+{
+  "slot": 7,
+  "name": "Bleed Flood",
+  "subtitle": "Salt-flat boardwalk gauntlet",
+  "w": 140,
+  "h": 35,
+  "theme": "saltflat",
+  "spawn": [
+    2,
+    31
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 31,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 30.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 17,
+      "y": 29,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 26,
+      "y": 28.3,
+      "w": 9,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 36,
+      "y": 24.6,
+      "w": 10.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 36,
+      "y1": 27.8,
+      "x2": 46.4,
+      "y2": 24.6
+    },
+    {
+      "x": 47,
+      "y": 25,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 56.6,
+      "y": 24.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 62,
+      "y": 23.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 62,
+      "y": 16.6,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 74.4,
+      "y": 26.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 78.2,
+      "y": 27,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 89,
+      "y": 27.4,
+      "w": 8.2,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 98.4,
+      "y": 26.4,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 102,
+      "y": 26,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 112.6,
+      "y": 26.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 124,
+      "y": 31,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 118.2,
+      "y": 28.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 81,
+      "y": 21,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 29.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 51,
+      "y": 23.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 106,
+      "y": 24.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 134,
+      "y": 28.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 20,
+      "y": 23,
+      "vx": -50,
+      "hp": 3
+    },
+    {
+      "x": 50,
+      "y": 19,
+      "vx": 48,
+      "hp": 4
+    },
+    {
+      "x": 82,
+      "y": 21,
+      "vx": -46,
+      "hp": 4
+    },
+    {
+      "x": 106,
+      "y": 20,
+      "vx": 50,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 29
+    },
+    {
+      "x": 20,
+      "y": 26
+    },
+    {
+      "x": 50,
+      "y": 22
+    },
+    {
+      "x": 82,
+      "y": 24
+    },
+    {
+      "x": 128,
+      "y": 29
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 29,
+      "amount": 12
+    },
+    {
+      "x": 104,
+      "y": 24,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 106,
+      "y": 23,
+      "kind": "homing"
+    }
+  ],
+  "chaos": {
+    "x": 106,
+    "y": 23,
+    "id": "indigo"
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "slot": 7,
+  "name": "Lock Flood",
+  "subtitle": "Water seals the exits",
+  "w": 130,
+  "h": 35,
+  "theme": "alkali",
+  "spawn": [
+    2,
+    31
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 31,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 29.6,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 5.5,
+      "phase": 0
+    },
+    {
+      "x": 21,
+      "y": 26,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 31,
+      "y": 25.3,
+      "w": 8.4,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 41,
+      "y": 26,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 50.6,
+      "y": 25.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 62.4,
+      "y": 22.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 66.2,
+      "y": 22,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 77.2,
+      "y": 24.6,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 6,
+      "phase": 0.35
+    },
+    {
+      "x": 85,
+      "y": 21,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 95,
+      "y": 22.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 104.2,
+      "y": 24.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 114,
+      "y": 31,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 108.6,
+      "y": 28.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 44,
+      "y": 22,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 29.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 70,
+      "y": 20.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 89,
+      "y": 19.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 124,
+      "y": 28.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 24,
+      "y": 20,
+      "vx": 48,
+      "hp": 3
+    },
+    {
+      "x": 70,
+      "y": 16,
+      "vx": -50,
+      "hp": 3
+    },
+    {
+      "x": 90,
+      "y": 15,
+      "vx": 46,
+      "hp": 4
+    },
+    {
+      "x": 118,
+      "y": 25,
+      "vx": -42,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 29
+    },
+    {
+      "x": 24,
+      "y": 23
+    },
+    {
+      "x": 70,
+      "y": 19
+    },
+    {
+      "x": 89,
+      "y": 18
+    },
+    {
+      "x": 118,
+      "y": 29
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 29,
+      "amount": 12
+    },
+    {
+      "x": 87,
+      "y": 19,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 89,
+      "y": 18,
+      "kind": "stamina"
+    }
+  ],
+  "chaos": {
+    "x": 89,
+    "y": 18,
+    "id": "indigo"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "slot": 0,
+  "name": "Bait Flats",
+  "subtitle": "The first gift is free",
+  "w": 118,
+  "h": 32,
+  "theme": "alkali",
+  "spawn": [
+    2,
+    28
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 28,
+      "w": 13,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.4,
+      "y": 27.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 24.8,
+      "y": 26.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 28.6,
+      "y": 26,
+      "w": 11,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 40.2,
+      "y": 25.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 52.4,
+      "y": 24.6,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 56.2,
+      "y": 24,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 70,
+      "y": 26,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 82,
+      "y": 25,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 102,
+      "y": 28,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 74,
+      "y": 22,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 60,
+      "y": 22.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 86,
+      "y": 23.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 112,
+      "y": 25.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 32,
+      "y": 20,
+      "vx": -46,
+      "hp": 2
+    },
+    {
+      "x": 62,
+      "y": 18,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 88,
+      "y": 19,
+      "vx": -44,
+      "hp": 3
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 26
+    },
+    {
+      "x": 32,
+      "y": 24
+    },
+    {
+      "x": 60,
+      "y": 22
+    },
+    {
+      "x": 86,
+      "y": 23
+    },
+    {
+      "x": 106,
+      "y": 26
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 26,
+      "amount": 12
+    },
+    {
+      "x": 84,
+      "y": 23,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 86,
+      "y": 22,
+      "kind": "shield"
+    }
+  ],
+  "chaos": {
+    "x": 86,
+    "y": 22,
+    "id": "crimson"
+  }
+}
