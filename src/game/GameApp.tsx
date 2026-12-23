@@ -13,7 +13,6 @@ import {
 import { GameEngine } from "./engine";
 import { input } from "./input";
 import {
-  CHAOS_IDS,
   CHAOS_META,
   OPERATIONS,
   POWER_KINDS,
@@ -26,7 +25,6 @@ import {
   opUnlocked,
   seedForLevel,
   totalChaos,
-  type ChaosId,
   type PowerKind,
   type SaveData,
 } from "./progression";
@@ -1060,17 +1058,20 @@ function LevelSelect({
   const op = OPERATIONS[opTab - 1]!;
   const start = (opTab - 1) * 10;
   const levels = CAMPAIGN.slice(start, start + 10);
-  const seeds = CHAOS_IDS.filter((id) => (save.chaos[id] ?? 0) > 0);
+  const opSeedCount = levels
+    .slice(0, SLOT_SEEDS.length)
+    .filter((L) => hasLevelChaos(save, L.id)).length;
+  const opSeedsReady = opSeedCount === SLOT_SEEDS.length;
 
   return (
     <div className="level-screen">
-      <h2 className="mb-1 text-2xl font-bold">Operations</h2>
-      <p className="mb-3 text-center text-sm text-muted">
+      <h2 className="level-screen-title">Operations</h2>
+      <p className="level-screen-meta">
         Running as <span className="text-accent">{character === "grok" ? "Grok" : "Goblin"}</span>
         {" · "}
         {totalChaos(save)} Hex Seeds
       </p>
-      <div className="mb-3 flex w-full flex-wrap justify-center gap-1">
+      <div className="level-op-tabs">
         {OPERATIONS.map((o) => {
           const open = opUnlocked(save, o.id);
           return (
@@ -1082,12 +1083,8 @@ function LevelSelect({
                 onOpTab(o.id);
                 onSelect((o.id - 1) * 10);
               }}
-              className={`min-h-9 rounded-lg border px-2 py-1 text-[11px] font-bold ${
-                opTab === o.id
-                  ? "border-primary bg-primary/25 text-fg"
-                  : open
-                    ? "border-border bg-surface text-muted"
-                    : "cursor-not-allowed border-border/40 bg-surface/40 text-muted/40"
+              className={`level-op-tab ${
+                opTab === o.id ? "is-active" : open ? "" : "is-locked"
               }`}
             >
               {o.id}
@@ -1095,70 +1092,87 @@ function LevelSelect({
           );
         })}
       </div>
-      <div className="mb-3 w-full rounded-xl border border-border bg-surface p-3 text-left">
-        <div className="text-sm font-bold text-accent">{op.name}</div>
-        <div className="text-[11px] text-muted">
-          Boss {op.boss} · {hexesReady(save, op.id) ? "Neon Chaos Seed armed" : "Hex Seeds"} · {op.theme}
+      <div className="level-op-header">
+        <div className="level-op-name">{op.name}</div>
+        <div className="level-op-sub">
+          Boss {op.boss} · {opSeedsReady ? "Neon Chaos Seed armed" : "Hex Seeds"} · {op.theme}
         </div>
-        <p className="mt-1 text-[11px] italic text-accent/80">{op.signal}</p>
+        <p className="level-op-signal">{op.signal}</p>
+        <div className="op-hex-tracker" aria-label={`Operation ${op.id} Hex Seeds ${opSeedCount} of 9`}>
+          <div className="op-hex-tracker-label">
+            OP {op.id} HEX SEEDS · {opSeedCount}/9
+          </div>
+          <div className="op-hex-slots">
+            {SLOT_SEEDS.map((id, slot) => {
+              const levelId = start + slot + 1;
+              const got = hasLevelChaos(save, levelId);
+              const meta = CHAOS_META[id];
+              return (
+                <span
+                  key={id}
+                  className={`op-hex-slot ${got ? "is-got" : "is-missing"}`}
+                  title={`L${slot + 1} ${meta.name} ${got ? "collected" : "still out"}`}
+                >
+                  <HudDiamond
+                    color={got ? meta.color : meta.glow}
+                    filled={got}
+                    size={18}
+                    gid={`op-hex-${op.id}-${slot}`}
+                  />
+                  <span className="op-hex-slot-label">L{slot + 1}</span>
+                </span>
+              );
+            })}
+          </div>
+          <p className="op-hex-status">
+            {opSeedsReady
+              ? "All 9 found — L10 Neon Chaos Seed armed!"
+              : "Find 1 Hex Seed in each level (L1–L9) to arm the L10 Neon Chaos Seed"}
+          </p>
+        </div>
       </div>
-      {seeds.length > 0 && (
-        <div className="mb-3 flex w-full flex-wrap gap-1">
-          {seeds.map((id: ChaosId) => (
-            <span
-              key={id}
-              className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase"
-              style={{ background: CHAOS_META[id].color, color: "#0a0614" }}
-            >
-              {CHAOS_META[id].name} ×{save.chaos[id]}
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="level-list mb-4 flex w-full flex-col gap-1.5 pr-1">
+      <div className="level-list">
         {levels.map((L, i) => {
           const idx = start + i;
           const bossSlot = (L.id - 1) % 10 === 9;
           const seedId = bossSlot ? null : seedForLevel(L.id);
           const seedGot = bossSlot ? hexesReady(save, L.operation ?? 1) : hasLevelChaos(save, L.id);
-          const seedCol = seedId ? CHAOS_META[seedId].color : "#ff2bd6";
+          const seedCol = seedId
+            ? seedGot
+              ? CHAOS_META[seedId].color
+              : CHAOS_META[seedId].glow
+            : "#ff2bd6";
           const seedName = bossSlot ? "Neon Chaos Seed" : CHAOS_META[seedId!].name;
           return (
             <button
               key={L.id}
               type="button"
               onClick={() => onSelect(idx)}
-              className={`min-h-12 rounded-xl border px-3 py-2 text-left ${
-                selected === idx
-                  ? "border-primary bg-primary/20 shadow-[0_0_16px_#ff2bd644]"
-                  : "border-border bg-surface"
-              }`}
+              className={`level-card ${selected === idx ? "is-selected" : ""}`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-bold">
+              <div className="level-card-row">
+                <div className="level-card-copy">
+                  <div className="level-card-title">
                     {L.id}. {L.name}
                     {L.boss ? (
-                      <span className="ml-2 rounded bg-primary/30 px-1.5 py-0.5 text-[10px] text-primary">
+                      <span className="level-card-tag is-boss">
                         {L.operation === 10 || bossArmed(save, L.operation ?? 1) ? "BOSS" : "CAGE FIRST"}
                       </span>
                     ) : L.introPower ? (
-                      <span className="ml-2 text-[10px] text-accent">
-                        {POWER_META[L.introPower].short}
-                      </span>
+                      <span className="level-card-tag">{POWER_META[L.introPower].short}</span>
                     ) : null}
                   </div>
-                  <p className="text-xs text-muted">{L.subtitle}</p>
+                  <p className="level-card-sub">{L.subtitle}</p>
                 </div>
                 <span
                   title={`${seedName} ${seedGot ? (bossSlot ? "armed" : "taken") : bossSlot ? "needs the nine" : "still out"}`}
-                  className="mt-0.5 shrink-0"
+                  className={`level-card-hex ${seedGot ? "is-got" : "is-missing"}`}
                 >
                   <HudDiamond
                     color={seedCol}
                     filled={seedGot}
                     neon={bossSlot}
-                    size={16}
+                    size={18}
                     gid={`hex-${L.id}`}
                   />
                 </span>
@@ -1168,27 +1182,23 @@ function LevelSelect({
         })}
       </div>
       {CAMPAIGN[selected] && (
-        <p className="mb-3 w-full text-left text-[11px] text-muted">
-          <span className="font-bold text-primary">
+        <p className="level-radio">
+          <span className="level-radio-who">
             {missionFor(CAMPAIGN[selected]!).beat.who}
           </span>
           {" · "}
           {missionFor(CAMPAIGN[selected]!).beat.text}
         </p>
       )}
-      <div className="flex w-full gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="min-h-12 flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted"
-        >
+      <div className="level-actions">
+        <button type="button" onClick={onBack} className="level-action is-back">
           Back
         </button>
         <button
           type="button"
           onClick={onPlay}
           disabled={loading}
-          className="min-h-12 flex-1 rounded-xl border border-primary bg-primary/30 px-4 py-3 text-sm font-bold disabled:opacity-50"
+          className="level-action is-drop"
         >
           {loading ? "Booting…" : "Drop In"}
         </button>

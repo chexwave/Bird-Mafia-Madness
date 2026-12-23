@@ -1170,13 +1170,277 @@
   min-height: 0;
   margin: 0 auto;
 }
+.level-screen > :not(.level-list) {
+  flex: 0 0 auto;
+}
+.level-screen-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.level-screen-meta {
+  margin: 0 0 0.55rem;
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.level-op-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 100%;
+  margin-bottom: 0.55rem;
+}
+.level-op-tab {
+  min-width: 2rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.level-op-tab.is-active {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 25%, var(--color-surface));
+  color: var(--color-fg);
+}
+.level-op-tab.is-locked {
+  cursor: not-allowed;
+  border-color: color-mix(in srgb, var(--color-border) 40%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 40%, transparent);
+  color: color-mix(in srgb, var(--color-muted) 40%, transparent);
+}
+.level-op-header {
+  width: 100%;
+  margin-bottom: 0.55rem;
+  padding: 0.7rem 0.75rem 0.65rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  text-align: left;
+}
+.level-op-name {
+  color: var(--color-accent);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.level-op-sub {
+  margin-top: 0.15rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+.level-op-signal {
+  margin: 0.2rem 0 0;
+  color: color-mix(in srgb, var(--color-accent) 80%, transparent);
+  font-size: 0.7rem;
+  font-style: italic;
+  line-height: 1.35;
+}
+.op-hex-tracker {
+  margin-top: 0.55rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+}
+.op-hex-tracker-label {
+  color: var(--color-fg);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+}
+.op-hex-slots {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 0.15rem;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+.op-hex-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.08rem;
+  min-width: 0;
+}
+.op-hex-slot .hud-diamond {
+  margin: 0;
+}
+.op-hex-slot.is-missing {
+  opacity: 0.7;
+}
+.op-hex-slot-label {
+  color: var(--color-muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.op-hex-slot.is-got .op-hex-slot-label {
+  color: var(--color-fg);
+}
+.op-hex-status {
+  margin: 0.35rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.62rem;
+  line-height: 1.35;
+}
 .level-list {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
   min-height: 0;
-  overflow: auto;
+  margin-bottom: 0.55rem;
+  padding-right: 0.15rem;
+  padding-bottom: 0.2rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.level-card {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 0;
+  padding: 0.55rem 0.7rem 0.6rem;
+  overflow: visible;
+  border-radius: 0.85rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  text-align: left;
+}
+.level-card.is-selected {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--color-primary) 27%, transparent);
+}
+.level-card-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.level-card-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.level-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+  color: var(--color-fg);
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.level-card-tag {
+  color: var(--color-accent);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+.level-card-tag.is-boss {
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  color: var(--color-primary);
+}
+.level-card-sub {
+  margin: 0.18rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow: visible;
+  white-space: normal;
+}
+.level-card-hex {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+}
+.level-card-hex.is-missing {
+  opacity: 0.7;
+}
+.level-card-hex .hud-diamond {
+  margin: 0;
+}
+.level-radio {
+  width: 100%;
+  margin: 0 0 0.55rem;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  text-align: left;
+}
+.level-radio-who {
+  color: var(--color-primary);
+  font-weight: 800;
+}
+.level-actions {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+}
+.level-action {
+  flex: 1 1 0;
+  min-height: 3rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.85rem;
+  font-size: 0.875rem;
+}
+.level-action.is-back {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+.level-action.is-drop {
+  border: 1px solid var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 30%, var(--color-surface));
+  color: var(--color-fg);
+  font-weight: 800;
+}
+.level-action.is-drop:disabled {
+  opacity: 0.5;
+}
+
+@media (orientation: portrait) and (max-width: 540px) {
+  .level-screen-title {
+    font-size: 1.35rem;
+  }
+  .level-op-header {
+    padding: 0.6rem 0.65rem 0.55rem;
+  }
+  .level-card {
+    padding: 0.5rem 0.65rem 0.55rem;
+  }
+  .level-card-title {
+    font-size: 0.9rem;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 560px) {
+  .level-op-signal,
+  .op-hex-slot-label {
+    display: none;
+  }
+  .op-hex-tracker {
+    margin-top: 0.35rem;
+    padding-top: 0.3rem;
+  }
+  .level-card-sub {
+    font-size: 0.7rem;
+  }
   .intro-layout {
     flex-direction: row;
     align-items: stretch;
