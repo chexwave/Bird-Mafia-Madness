@@ -6,8 +6,10 @@ export const OP08: OperationDef = {
   boss: "Blue Heron",
   seed: "lime",
   theme: "Gifts as designed bait",
-  biome: "spikes",
+  biome: "alkali",
   signal: "Every gift is bait by design. Still useful.",
+  bgFar: "/assets/biomes/op08/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: "starter solenoid",
   levelNames: [
     ["Bait Flats", "The first gift is free"],

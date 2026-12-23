@@ -1,0 +1,255 @@
+{
+  "slot": 6,
+  "name": "Flock Eternal",
+  "subtitle": "Deep chasm plateau gauntlet",
+  "w": 134,
+  "h": 35,
+  "theme": "chasm",
+  "spawn": [
+    2,
+    31
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 31,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 30.3,
+      "w": 8,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 22,
+      "y": 29,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 31,
+      "y": 27.6,
+      "w": 5,
+      "h": 0.7,
+      "kind": "holoBridge"
+    },
+    {
+      "x": 37,
+      "y": 28,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 46,
+      "y": 27.3,
+      "w": 8.2,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 55.2,
+      "y": 26.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 61,
+      "y": 24.6,
+      "w": 8.2,
+      "h": 0.85,
+      "kind": "droneBarge",
+      "vx": 26,
+      "range": 2.2,
+      "drones": 2,
+      "dropY": 27.8
+    },
+    {
+      "x": 71.4,
+      "y": 27.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 75.2,
+      "y": 28,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 85.2,
+      "y": 27.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 89,
+      "y": 26.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 89,
+      "y": 19.4,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 100,
+      "y": 25.8,
+      "w": 10.200000000000003,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 100,
+      "y1": 25.8,
+      "x2": 110.2,
+      "y2": 28.6
+    },
+    {
+      "x": 111,
+      "y": 29,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 118,
+      "y": 31,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 29.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 41,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 114,
+      "y": 27.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 128,
+      "y": 28.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 24,
+      "y": 23,
+      "vx": 50,
+      "hp": 4
+    },
+    {
+      "x": 58,
+      "y": 21,
+      "vx": -48,
+      "hp": 4
+    },
+    {
+      "x": 80,
+      "y": 22,
+      "vx": 46,
+      "hp": 4
+    },
+    {
+      "x": 114,
+      "y": 23,
+      "vx": -50,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 29
+    },
+    {
+      "x": 24,
+      "y": 26
+    },
+    {
+      "x": 58,
+      "y": 24
+    },
+    {
+      "x": 80,
+      "y": 25
+    },
+    {
+      "x": 122,
+      "y": 29
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 29,
+      "amount": 12
+    },
+    {
+      "x": 112,
+      "y": 27,
+      "amount": 14
+    }
+  ],
+  "seeds": [
+    {
+      "x": 114,
+      "y": 26,
+      "kind": "rapid"
+    }
+  ],
+  "chaos": {
+    "x": 114,
+    "y": 26,
+    "id": "azure"
+  }
+}

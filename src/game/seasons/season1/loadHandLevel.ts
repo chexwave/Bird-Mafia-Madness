@@ -42,6 +42,7 @@ export type RawPlat = {
   drones?: 1 | 2;
   dropY?: number;
   highY?: number;
+  pair?: 1 | 2 | 3;
 };
 
 export type RawLevel = {
@@ -102,6 +103,7 @@ function mapPlat(p: RawPlat): Platform {
     ceiling: p.ceiling,
     invertPad: p.invertPad,
     drones: p.drones,
+    pair: p.pair,
   };
   if (p.kind === "moving" || job === "moving") {
     plat.kind = "moving";
@@ -166,6 +168,10 @@ function mapPlat(p: RawPlat): Platform {
   if (p.kind === "gravityCatwalk") {
     plat.ceiling = !!p.ceiling;
     plat.invertPad = !!p.invertPad;
+  }
+  if (p.kind === "warpPortal") {
+    plat.pair = p.pair ?? 1;
+    plat.timer = 0;
   }
   if (job === "crumble") plat.crumble = p.crumble ?? 0.7;
   if (job === "span") {

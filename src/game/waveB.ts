@@ -5,6 +5,7 @@
 import type { Platform, WaveBKind } from "./types";
 import { WAVE_B_KINDS } from "./types";
 import { isSlopeKind, waveASurfaceY } from "./waveA";
+import { isWaveCKind, waveCSurfaceY } from "./waveC";
 
 export const WAVE_B_INK = "#1e0a28";
 export const WAVE_B_CYAN = "#00f0ff";
@@ -200,10 +201,11 @@ export function waveBSurfaceY(p: Platform, x: number): number {
   return p.y;
 }
 
-/** Unified per-X foot height for Wave A slopes and every Wave B sculpted deck. */
+/** Unified per-X foot height for Wave A slopes, Wave B decks, and Wave C portal rims. */
 export function surfaceY(p: Platform, x: number): number {
   if (isSlopeKind(p.kind)) return waveASurfaceY(p, x);
   if (isWaveBKind(p.kind)) return waveBSurfaceY(p, x);
+  if (isWaveCKind(p.kind)) return waveCSurfaceY(p, x);
   return p.y;
 }
 

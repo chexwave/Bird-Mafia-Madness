@@ -1,0 +1,250 @@
+{
+  "slot": 1,
+  "name": "Yield Dunes",
+  "subtitle": "Deep chasm plateau gauntlet",
+  "w": 130,
+  "h": 35,
+  "theme": "chasm",
+  "spawn": [
+    2,
+    31
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 31,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13,
+      "y": 29.8,
+      "w": 3.4,
+      "h": 1.4,
+      "kind": "eqBar",
+      "bpm": 128,
+      "minH": 0.9,
+      "rangeY": 2.4
+    },
+    {
+      "x": 18,
+      "y": 29,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 27,
+      "y": 28.4,
+      "w": 4.4,
+      "h": 1.3,
+      "kind": "mirrorSlab",
+      "reflect": 1
+    },
+    {
+      "x": 33,
+      "y": 26.6,
+      "w": 5,
+      "h": 0.7,
+      "kind": "holoBridge"
+    },
+    {
+      "x": 39,
+      "y": 27,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 49,
+      "y": 26.3,
+      "w": 8.2,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 58,
+      "y": 26,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 66.6,
+      "y": 25.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 72,
+      "y": 23.6,
+      "w": 8.2,
+      "h": 0.85,
+      "kind": "droneBarge",
+      "vx": 26,
+      "range": 2.2,
+      "drones": 2,
+      "dropY": 26.8
+    },
+    {
+      "x": 82.4,
+      "y": 27.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 86.2,
+      "y": 28,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 97,
+      "y": 27.3,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 97,
+      "y": 20.4,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 110,
+      "y": 31,
+      "w": 20,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 88,
+      "y": 22,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 29.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 43,
+      "y": 25.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 90,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 124,
+      "y": 28.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 22,
+      "y": 23,
+      "vx": 50,
+      "hp": 3
+    },
+    {
+      "x": 62,
+      "y": 20,
+      "vx": -48,
+      "hp": 4
+    },
+    {
+      "x": 90,
+      "y": 22,
+      "vx": 46,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 29
+    },
+    {
+      "x": 22,
+      "y": 26
+    },
+    {
+      "x": 62,
+      "y": 23
+    },
+    {
+      "x": 90,
+      "y": 25
+    },
+    {
+      "x": 114,
+      "y": 29
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 29,
+      "amount": 12
+    },
+    {
+      "x": 88,
+      "y": 26,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 90,
+      "y": 25,
+      "kind": "stamina"
+    }
+  ],
+  "chaos": {
+    "x": 90,
+    "y": 25,
+    "id": "amber"
+  }
+}

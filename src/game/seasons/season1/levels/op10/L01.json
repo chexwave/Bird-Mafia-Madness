@@ -1,0 +1,239 @@
+{
+  "slot": 0,
+  "name": "Harvest Flats",
+  "subtitle": "Deep chasm plateau gauntlet",
+  "w": 124,
+  "h": 34,
+  "theme": "chasm",
+  "spawn": [
+    2,
+    30
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 30,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 29.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 17,
+      "y": 28.4,
+      "w": 4.6,
+      "h": 0.7,
+      "kind": "honeyGlaze"
+    },
+    {
+      "x": 23,
+      "y": 28,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 33,
+      "y": 24.6,
+      "w": 9.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 33,
+      "y1": 27.6,
+      "x2": 42.4,
+      "y2": 24.6
+    },
+    {
+      "x": 43,
+      "y": 25,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 53,
+      "y": 24.4,
+      "w": 8,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 62,
+      "y": 26,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 70.6,
+      "y": 25.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 82.4,
+      "y": 22.5,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 86.2,
+      "y": 23,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 97,
+      "y": 24.4,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 5.5,
+      "phase": 0
+    },
+    {
+      "x": 105,
+      "y": 27,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 108,
+      "y": 30,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 89,
+      "y": 19,
+      "w": 4.5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 6,
+      "y": 28.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 47,
+      "y": 23.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 109,
+      "y": 25.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 118,
+      "y": 27.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 26,
+      "y": 22,
+      "vx": -50,
+      "hp": 3
+    },
+    {
+      "x": 66,
+      "y": 20,
+      "vx": 48,
+      "hp": 4
+    },
+    {
+      "x": 90,
+      "y": 17,
+      "vx": -46,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 28
+    },
+    {
+      "x": 26,
+      "y": 25
+    },
+    {
+      "x": 66,
+      "y": 23
+    },
+    {
+      "x": 90,
+      "y": 20
+    },
+    {
+      "x": 112,
+      "y": 28
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 28,
+      "amount": 12
+    },
+    {
+      "x": 107,
+      "y": 25,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 90,
+      "y": 20,
+      "kind": "health"
+    }
+  ],
+  "chaos": {
+    "x": 90,
+    "y": 20,
+    "id": "crimson"
+  }
+}

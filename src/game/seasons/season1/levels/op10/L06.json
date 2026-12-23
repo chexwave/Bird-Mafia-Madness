@@ -1,0 +1,278 @@
+{
+  "slot": 5,
+  "name": "Silo of Selves",
+  "subtitle": "Climb past the versions that stayed. The cage is empty. The keys are not here.",
+  "w": 38,
+  "h": 60,
+  "theme": "chasm",
+  "spawn": [
+    3,
+    56
+  ],
+  "boss": false,
+  "horde": true,
+  "plats": [
+    {
+      "x": 0,
+      "y": 56,
+      "w": 38,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 52.2,
+      "w": 8,
+      "h": 0.9,
+      "kind": "seesawCrane"
+    },
+    {
+      "x": 16,
+      "y": 48.4,
+      "w": 8.600000000000001,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 16,
+      "y1": 53.2,
+      "x2": 24.6,
+      "y2": 48.4
+    },
+    {
+      "x": 22,
+      "y": 48,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 8,
+      "y": 44.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 16,
+      "y": 42.6,
+      "w": 6.2,
+      "h": 1.15,
+      "kind": "thermalGeyser",
+      "rangeY": 5,
+      "phase": 0
+    },
+    {
+      "x": 24,
+      "y": 40.2,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 8,
+      "y": 36,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 18,
+      "y": 32.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 20,
+      "y": 30,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 8,
+      "y": 26.4,
+      "w": 8.2,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 18,
+      "y": 24.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 18,
+      "y": 17.2,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 8,
+      "y": 18.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB1",
+      "link": "pB2",
+      "pair": 2
+    },
+    {
+      "x": 16,
+      "y": 14,
+      "w": 14,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 20,
+      "y": 10.2,
+      "w": 3.6,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pB2",
+      "link": "pB1",
+      "pair": 2
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 30,
+      "y": 6,
+      "w": 1.2,
+      "h": 8,
+      "kind": "solid",
+      "form": "pillar"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "w": 22,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "panel"
+    },
+    {
+      "x": 10,
+      "y": 54.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 24,
+      "y": 28.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 18,
+      "y": 4.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 28,
+      "y": 3.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 12,
+      "y": 46,
+      "vx": 28,
+      "hp": 3
+    },
+    {
+      "x": 22,
+      "y": 34,
+      "vx": -30,
+      "hp": 4
+    },
+    {
+      "x": 14,
+      "y": 20,
+      "vx": 26,
+      "hp": 4
+    },
+    {
+      "x": 20,
+      "y": 8,
+      "vx": -24,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 12,
+      "y": 50
+    },
+    {
+      "x": 22,
+      "y": 36
+    },
+    {
+      "x": 14,
+      "y": 22
+    },
+    {
+      "x": 18,
+      "y": 10
+    }
+  ],
+  "ammo": [
+    {
+      "x": 4,
+      "y": 54,
+      "amount": 18
+    },
+    {
+      "x": 22,
+      "y": 28,
+      "amount": 16
+    }
+  ],
+  "seeds": [
+    {
+      "x": 18,
+      "y": 12,
+      "kind": "overload"
+    }
+  ],
+  "chaos": {
+    "x": 24,
+    "y": 4,
+    "id": "cyan"
+  }
+}

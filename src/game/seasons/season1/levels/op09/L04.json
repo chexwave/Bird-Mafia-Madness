@@ -1,0 +1,246 @@
+{
+  "slot": 3,
+  "name": "Red Gorge",
+  "subtitle": "Salt-flat boardwalk gauntlet",
+  "w": 120,
+  "h": 35,
+  "theme": "saltflat",
+  "spawn": [
+    2,
+    31
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 31,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13,
+      "y": 30.3,
+      "w": 8,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 22,
+      "y": 29,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 31.6,
+      "y": 28.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 38,
+      "y": 23.6,
+      "w": 10.399999999999999,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 38,
+      "y1": 26.8,
+      "x2": 48.4,
+      "y2": 23.6
+    },
+    {
+      "x": 49,
+      "y": 24,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 59,
+      "y": 23.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 63,
+      "y": 20,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 69.4,
+      "y": 22.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 73.2,
+      "y": 26,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 84,
+      "y": 25.3,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 84,
+      "y": 18.4,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 97,
+      "y": 28,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 107,
+      "y": 29.4,
+      "w": 7.4,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 108,
+      "y": 31,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 29.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 53,
+      "y": 22.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 101,
+      "y": 26.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 114,
+      "y": 28.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 24,
+      "y": 23,
+      "vx": 48,
+      "hp": 3
+    },
+    {
+      "x": 53,
+      "y": 18,
+      "vx": -50,
+      "hp": 4
+    },
+    {
+      "x": 78,
+      "y": 21,
+      "vx": 46,
+      "hp": 3
+    },
+    {
+      "x": 102,
+      "y": 23,
+      "vx": -44,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 29
+    },
+    {
+      "x": 24,
+      "y": 26
+    },
+    {
+      "x": 53,
+      "y": 21
+    },
+    {
+      "x": 78,
+      "y": 23
+    },
+    {
+      "x": 112,
+      "y": 29
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 29,
+      "amount": 12
+    },
+    {
+      "x": 99,
+      "y": 26,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 101,
+      "y": 25,
+      "kind": "health"
+    }
+  ],
+  "chaos": {
+    "x": 101,
+    "y": 25,
+    "id": "lime"
+  }
+}

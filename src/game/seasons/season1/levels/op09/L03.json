@@ -1,0 +1,240 @@
+{
+  "slot": 2,
+  "name": "Nerve Bridges",
+  "subtitle": "Salt-flat boardwalk gauntlet",
+  "w": 134,
+  "h": 33,
+  "theme": "saltflat",
+  "spawn": [
+    2,
+    29
+  ],
+  "boss": false,
+  "horde": false,
+  "plats": [
+    {
+      "x": 0,
+      "y": 29,
+      "w": 12,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 13.2,
+      "y": 28.3,
+      "w": 2.3,
+      "h": 0.75,
+      "kind": "prismBounce"
+    },
+    {
+      "x": 17,
+      "y": 25,
+      "w": 5,
+      "h": 0.7,
+      "kind": "oneway",
+      "form": "deck"
+    },
+    {
+      "x": 23,
+      "y": 27,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 33,
+      "y": 26.3,
+      "w": 9,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": 1
+    },
+    {
+      "x": 43,
+      "y": 26,
+      "w": 8,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 52,
+      "y": 22.8,
+      "w": 10.200000000000003,
+      "h": 0.7,
+      "kind": "zipCable",
+      "x1": 52,
+      "y1": 25.6,
+      "x2": 62.2,
+      "y2": 22.8
+    },
+    {
+      "x": 63,
+      "y": 23,
+      "w": 9,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 72.6,
+      "y": 22.3,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA1",
+      "link": "pA2",
+      "pair": 1
+    },
+    {
+      "x": 78,
+      "y": 23.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "invertPad": true
+    },
+    {
+      "x": 78,
+      "y": 16.6,
+      "w": 12,
+      "h": 0.7,
+      "kind": "gravityCatwalk",
+      "ceiling": true
+    },
+    {
+      "x": 90.4,
+      "y": 25.4,
+      "w": 3.4,
+      "h": 0.85,
+      "kind": "warpPortal",
+      "id": "pA2",
+      "link": "pA1",
+      "pair": 1
+    },
+    {
+      "x": 94.2,
+      "y": 26,
+      "w": 10,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 105,
+      "y": 26.4,
+      "w": 8,
+      "h": 0.7,
+      "kind": "polarityBelt",
+      "polarity": -1
+    },
+    {
+      "x": 118,
+      "y": 29,
+      "w": 16,
+      "h": 1.6,
+      "kind": "solid",
+      "form": "mesa"
+    },
+    {
+      "x": 6,
+      "y": 27.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp1"
+    },
+    {
+      "x": 47,
+      "y": 24.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp2"
+    },
+    {
+      "x": 98,
+      "y": 24.25,
+      "w": 0.7,
+      "h": 1.75,
+      "kind": "checkpoint",
+      "id": "cp3"
+    },
+    {
+      "x": 128,
+      "y": 26.75,
+      "w": 1,
+      "h": 2.25,
+      "kind": "goal",
+      "id": "goal"
+    }
+  ],
+  "birds": [
+    {
+      "x": 26,
+      "y": 21,
+      "vx": -50,
+      "hp": 3
+    },
+    {
+      "x": 66,
+      "y": 17,
+      "vx": 52,
+      "hp": 4
+    },
+    {
+      "x": 98,
+      "y": 20,
+      "vx": -46,
+      "hp": 4
+    }
+  ],
+  "coins": [
+    {
+      "x": 8,
+      "y": 27
+    },
+    {
+      "x": 26,
+      "y": 24
+    },
+    {
+      "x": 66,
+      "y": 20
+    },
+    {
+      "x": 98,
+      "y": 23
+    },
+    {
+      "x": 122,
+      "y": 27
+    }
+  ],
+  "ammo": [
+    {
+      "x": 10,
+      "y": 27,
+      "amount": 12
+    },
+    {
+      "x": 96,
+      "y": 24,
+      "amount": 12
+    }
+  ],
+  "seeds": [
+    {
+      "x": 98,
+      "y": 23,
+      "kind": "slowmo"
+    }
+  ],
+  "chaos": {
+    "x": 98,
+    "y": 23,
+    "id": "chartreuse"
+  }
+}

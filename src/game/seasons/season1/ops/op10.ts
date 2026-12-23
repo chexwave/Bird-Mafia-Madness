@@ -6,8 +6,10 @@ export const OP10: OperationDef = {
   boss: "Argentavis magnificens",
   seed: "indigo",
   theme: "Farming question peak",
-  biome: "boss",
+  biome: "chasm",
   signal: "Every seed you own starts singing.",
+  bgFar: "/assets/biomes/op10/far.jpg",
+  bgFallbackFar: "/sprites/bg/op1-far.jpg",
   cagePart: null,
   levelNames: [
     ["Harvest Flats", "They have been growing you"],

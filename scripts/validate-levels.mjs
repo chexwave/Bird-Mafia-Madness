@@ -34,9 +34,11 @@ try {
     "thermalGeyser",
     "droneBarge",
     "gravityCatwalk",
+    "warpPortal",
   ]);
   const WAVE_A = ["prismBounce", "honeyGlaze", "zipCable", "eqBar", "mirrorSlab", "holoBridge"];
   const WAVE_B = ["seesawCrane", "polarityBelt", "thermalGeyser", "droneBarge", "gravityCatwalk"];
+  const WAVE_C = ["warpPortal"];
 
   if (!Array.isArray(CAMPAIGN) || CAMPAIGN.length !== 100) {
     errors.push(`expected 100 campaign levels, got ${CAMPAIGN?.length}`);
@@ -108,7 +110,7 @@ try {
   const dims = (list) => new Set(list.map((L) => `${L.width}x${L.height}`));
   if (dims(op2).size < 6) errors.push(`Op 2 levels are too samey (${dims(op2).size} unique sizes)`);
   if (dims(op3).size < 6) errors.push(`Op 3 levels are too samey (${dims(op3).size} unique sizes)`);
-  for (const op of [4, 5, 6, 7]) {
+  for (const op of [4, 5, 6, 7, 8, 9, 10]) {
     const list = CAMPAIGN.filter((L) => L.operation === op);
     if (dims(list).size < 6) errors.push(`Op ${op} levels are too samey (${dims(list).size} unique sizes)`);
   }
@@ -177,6 +179,45 @@ try {
     }
     if (op7 && WAVE_B.some((k) => !hasKind(op7, k))) {
       errors.push(`${op7.key}: Op 7 L1–L9 needs all five Wave B mechanics`);
+    }
+  }
+  needB(8, "warpPortal");
+  needB(9, "warpPortal");
+  needB(10, "warpPortal");
+  for (let slot = 0; slot < 9; slot++) {
+    const op8 = CAMPAIGN[70 + slot];
+    const op9 = CAMPAIGN[80 + slot];
+    const op10 = CAMPAIGN[90 + slot];
+    if (op8 && !hasKind(op8, "warpPortal")) errors.push(`${op8.key}: Op 8 L1–L9 needs warpPortal`);
+    if (op9 && !hasKind(op9, "warpPortal")) errors.push(`${op9.key}: Op 9 L1–L9 needs warpPortal`);
+    if (op10 && !hasKind(op10, "warpPortal")) errors.push(`${op10.key}: Op 10 L1–L9 needs warpPortal`);
+  }
+  for (const level of CAMPAIGN) {
+    const portals = level.platforms.filter((p) => p.kind === "warpPortal");
+    for (const p of portals) {
+      if (!p.id || !p.link) {
+        errors.push(`${level.key}: warpPortal missing id/link`);
+        continue;
+      }
+      const partner = portals.find((q) => q.id === p.link);
+      if (!partner) {
+        errors.push(`${level.key}: warpPortal ${p.id} has no partner ${p.link}`);
+        continue;
+      }
+      if (partner.link !== p.id) {
+        errors.push(`${level.key}: warpPortal ${p.id}↔${partner.id} is not a mutual pair`);
+      }
+      if ((p.pair ?? 1) !== (partner.pair ?? 1)) {
+        errors.push(`${level.key}: warpPortal pair ${p.id}/${partner.id} colors do not match`);
+      }
+      if (!(p.w > 0) || !(p.h > 0)) errors.push(`${level.key}: warpPortal ${p.id} has empty bounds`);
+      const solids = level.platforms.filter((q) => q.kind === "solid" && q.h >= 80);
+      const exitX = partner.x + partner.w * 0.5;
+      const exitY = partner.y - 40;
+      const trapped = solids.some(
+        (wall) => exitX > wall.x + 4 && exitX < wall.x + wall.w - 4 && exitY > wall.y && exitY < wall.y + wall.h,
+      );
+      if (trapped) errors.push(`${level.key}: warpPortal ${partner.id} exit sits inside a wall`);
     }
   }
   for (const level of CAMPAIGN) {
