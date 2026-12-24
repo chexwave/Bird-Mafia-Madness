@@ -1,5 +1,5 @@
 import { asset } from "./asset";
-import { gameAudio } from "./audio";
+import { gameAudio, weaponSfx } from "./audio";
 import {
   GOBLIN_JUMP_VERTICAL_SRC,
   HERO_ACTIONS,
@@ -102,6 +102,7 @@ import {
   BARGE_BOB,
   beltDir,
   droneWorld,
+  geyserPhase,
   geyserY,
   isWaveBKind,
   isWaveBSlopeKind,
@@ -453,6 +454,10 @@ export class GameEngine {
   /** Grok jetpack / Goblin multi-jump state */
   private airJumpsUsed = 0;
   private jetpacking = false;
+  private honeySlideWas = 0;
+  private geyserRiseKey: string | null = null;
+  private shieldAudioOn = false;
+  private shieldHitCd = 0;
   /** Ignore jump-cut / jetpack so a bounce pad can finish its arc */
   private springLock = 0;
   private jumpRings: { x: number; y: number; life: number; max: number }[] = [];
@@ -756,7 +761,8 @@ export class GameEngine {
     input.lockFor(450);
     cancelAnimationFrame(this.raf);
     this.loop(this.last);
-    gameAudio.playMusic(this.level.boss ? "battle" : "play");
+    gameAudio.stopJetpack(false);
+    gameAudio.playStageMusic(this.level);
     this.emitHud();
     this.cbs.onScreen("playing");
     this.exposeControlsTest();
@@ -779,13 +785,20 @@ export class GameEngine {
     this.appliedFilter = "";
     this.slowMo = 0;
     this.chromPulse = 0;
+    gameAudio.stopJetpack(false);
   }
 
   setPaused(p: boolean, silent = false) {
     if (this.won || this.dead) return;
     this.paused = p;
-    if (p) input.clear();
-    if (!silent) this.cbs.onScreen(p ? "paused" : "playing");
+    if (p) {
+      input.clear();
+      gameAudio.stopJetpack();
+    }
+    if (!silent) {
+      gameAudio.play("sfx_ui_pause", { volume: 0.55, vary: false });
+      this.cbs.onScreen(p ? "paused" : "playing");
+    }
   }
 
   togglePause() {
@@ -815,7 +828,8 @@ export class GameEngine {
     this.shielding = false;
     this.shieldRegenAcc = 0;
     this.cbs.onScreen("playing");
-    gameAudio.playMusic(this.level.boss ? "battle" : "play");
+    gameAudio.stopJetpack(false);
+    gameAudio.playStageMusic(this.level);
     this.emitHud();
   }
 
@@ -923,6 +937,11 @@ export class GameEngine {
     this.shieldRegenAcc = 0;
     this.airJumpsUsed = 0;
     this.jetpacking = false;
+    this.honeySlideWas = 0;
+    this.geyserRiseKey = null;
+    this.shieldAudioOn = false;
+    this.shieldHitCd = 0;
+    gameAudio.stopJetpack(false);
     this.jumpRings = [];
     this.jumpTilt = 0;
     this.jumpVertical = true;
@@ -1062,7 +1081,7 @@ export class GameEngine {
     }
     if (inp.weaponPick) {
       this.weapon = inp.weaponPick;
-      gameAudio.play("select", { volume: 0.5 });
+      gameAudio.play("sfx_ui_select", { volume: 0.5 });
       this.emitHud();
     }
     if (inp.weaponNext) this.cycleWeapon(1);
@@ -1095,6 +1114,7 @@ export class GameEngine {
       if (b.hitFlash && b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
     }
     if (this.fireCd > 0) this.fireCd -= dt;
+    if (this.shieldHitCd > 0) this.shieldHitCd = Math.max(0, this.shieldHitCd - dt);
     if (this.beamActive > 0) this.beamActive -= dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 8);
 
@@ -1157,7 +1177,7 @@ export class GameEngine {
       this.jumpBuf = 0;
       this.grounded = false;
       this.coyote = 0;
-      gameAudio.play("jump", { volume: 0.55, rate: 1.08 });
+      gameAudio.play("sfx_jump", { volume: 0.55, rate: 1.08 });
       this.fx.jump(this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 4, "#ffd84d");
     } else if (this.jumpBuf > 0 && this.springLock <= 0 && this.gravFlip) {
       this.unflipGravity();
@@ -1172,13 +1192,16 @@ export class GameEngine {
         if (ride?.kind === "seesawCrane") {
           const left = this.px + PLAYER_W * 0.5 < ride.x + ride.w * 0.5;
           const rising = left ? (ride.tiltVel ?? 0) > 0.04 : (ride.tiltVel ?? 0) < -0.04;
-          if (rising) this.pvy -= SEESAW_CATAPULT;
+          if (rising) {
+            this.pvy -= SEESAW_CATAPULT;
+            gameAudio.play("sfx_seesaw_catapult", { volume: 0.7 });
+          }
         }
         this.coyote = 0;
         this.jumpBuf = 0;
         this.grounded = false;
         this.jetpacking = false;
-        gameAudio.play("jump", { volume: 0.55, rate: 1 });
+        gameAudio.play("sfx_jump", { volume: 0.55, rate: 1 });
         this.fx.jump(this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 4, this.character === "grok" ? "#00f0ff" : "#39ff9a");
       } else if (this.character === "goblin") {
         // Goblin: continuous mid-air jumps
@@ -1188,7 +1211,7 @@ export class GameEngine {
         this.grounded = false;
         this.spawnJumpRing();
         this.fx.jump(this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 6, "#00f0ff");
-        gameAudio.play("spring", { volume: 0.5, rate: 1.05 + Math.min(0.4, this.airJumpsUsed * 0.05) });
+        gameAudio.play("sfx_goblin_flutter", { volume: 0.55, rate: 1.02 + Math.min(0.12, this.airJumpsUsed * 0.03) });
       } else if (this.jumpsLeft > 0) {
         // Grok: single double-jump, then jetpack at peak
         this.jumpsLeft -= 1;
@@ -1197,7 +1220,7 @@ export class GameEngine {
         this.jumpBuf = 0;
         this.grounded = false;
         this.fx.jump(this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 4, "#00f0ff");
-        gameAudio.play("spring", { volume: 0.55, rate: 1.2 });
+        gameAudio.play("sfx_double_jump", { volume: 0.58, rate: 1.05 });
       }
     }
 
@@ -1224,6 +1247,8 @@ export class GameEngine {
     } else if (!inp.jump) {
       this.jetpacking = false;
     }
+    if (this.jetpacking) gameAudio.startJetpack();
+    else gameAudio.stopJetpack();
 
     const gravUp = GRAV_UP;
     const gravDown = GRAV_DOWN;
@@ -1582,7 +1607,8 @@ export class GameEngine {
       p.timer = 0.28;
       partner.timer = 0.28;
       this.facing = this.pvx === 0 ? this.facing : this.pvx > 0 ? 1 : -1;
-      gameAudio.play("confirm", { volume: 0.5, rate: 1.35 });
+      gameAudio.play("sfx_warp_portal", { volume: 0.7, vary: false });
+      gameAudio.play("sfx_dash_whoosh", { volume: 0.55 });
       this.fx.sparks(this.px + PLAYER_W * 0.5, this.py + PLAYER_H * 0.45, portalColor(partner), 18, -Math.PI / 2, 1.4);
       this.camX = Math.max(0, Math.min(Math.max(0, this.level.width - VIEW_W), this.px - VIEW_W * 0.32));
       return;
@@ -1629,7 +1655,7 @@ export class GameEngine {
     p.solidT = HOLO_SOLID;
     p.timer = 0.28;
     if (!was) {
-      gameAudio.play("confirm", { volume: 0.45, rate: 1.25 });
+      gameAudio.play("sfx_holo_bridge", { volume: 0.62, vary: false });
       this.fx.sparks(p.x + p.w * 0.5, p.y, "#00f0ff", 14, -Math.PI / 2, 1.2);
     }
   }
@@ -1647,13 +1673,13 @@ export class GameEngine {
     p.charge = Math.min(PRISM_CHARGE_MAX, (p.charge ?? 0) + 1);
     p.chargeTimer = PRISM_DECAY;
     p.timer = 0.18;
-    gameAudio.play("spring", { volume: 0.45, rate: 1.15 + (p.charge ?? 0) * 0.12 });
+    gameAudio.play("sfx_prism_charge", { volume: 0.55, rate: 1 + (p.charge ?? 0) * 0.06 });
     this.fx.sparks(p.x + p.w * 0.5, p.y, (p.charge ?? 0) >= 2 ? "#ff2a85" : "#00f0ff", 12);
   }
 
   private caramelizeHoney(p: Platform) {
     p.caramel = HONEY_CARAMEL;
-    gameAudio.play("hit", { volume: 0.4, rate: 0.7 });
+    gameAudio.play("sfx_honey_caramelize", { volume: 0.62 });
     this.fx.sparks(p.x + p.w * 0.5, p.y + 6, "#ffd84d", 14);
   }
 
@@ -1694,6 +1720,21 @@ export class GameEngine {
         p.y = geyserY(p);
         p.vyCarry = p.y - prevY;
         p.vxCarry = 0;
+        const riding =
+          this.grounded &&
+          footX >= p.x - 2 &&
+          footX <= p.x + p.w + 2 &&
+          Math.abs(this.py + PLAYER_H - surfaceY(p, footX)) < 22;
+        const phase = geyserPhase(p).name;
+        const key = `${p.x}:${p.originY ?? p.y}`;
+        if (riding && phase === "rise") {
+          if (this.geyserRiseKey !== key) {
+            this.geyserRiseKey = key;
+            gameAudio.play("sfx_thermal_geyser", { volume: 0.7, vary: false });
+          }
+        } else if (this.geyserRiseKey === key && (!riding || phase !== "rise")) {
+          this.geyserRiseKey = null;
+        }
       }
       if (p.kind === "droneBarge") {
         const prevX = p.x;
@@ -1732,7 +1773,7 @@ export class GameEngine {
     if (p.kind !== "polarityBelt") return;
     p.flipT = POLARITY_FLIP;
     p.timer = 0.22;
-    gameAudio.play("hit", { volume: 0.4, rate: 1.35 });
+    gameAudio.play("sfx_polarity_flip", { volume: 0.62 });
     this.fx.sparks(p.x + p.w * 0.5, p.y, beltDir(p) >= 0 ? "#00f0ff" : "#ff2a85", 14);
   }
 
@@ -1754,7 +1795,7 @@ export class GameEngine {
       if (p.tetherR === false) return;
       p.tetherR = false;
     }
-    gameAudio.play("hit", { volume: 0.55, rate: 0.8 });
+    gameAudio.play("sfx_crate_break", { volume: 0.6, rate: 0.92 });
     const d = droneWorld(p, side);
     this.fx.sparks(d.x + d.w * 0.5, d.y + d.h * 0.5, "#ffd84d", 18);
     this.fx.sparks(d.x + d.w * 0.5, d.y + d.h * 0.5, "#ff2a85", 10);
@@ -1768,7 +1809,7 @@ export class GameEngine {
     this.jetpacking = false;
     const footX = this.px + PLAYER_W * 0.5;
     this.py = surfaceY(rail, footX);
-    gameAudio.play("confirm", { volume: 0.4, rate: 1.3 });
+    gameAudio.play("sfx_dash_whoosh", { volume: 0.5, rate: 0.92 });
     this.fx.sparks(footX, this.py, "#ff2a85", 12, Math.PI / 2, 1.1);
   }
 
@@ -1778,7 +1819,7 @@ export class GameEngine {
     this.flipRail = null;
     this.grounded = false;
     this.pvy = 180;
-    gameAudio.play("jump", { volume: 0.45, rate: 0.9 });
+    gameAudio.play("sfx_jump", { volume: 0.45, rate: 0.9 });
   }
 
   private tryGrabCeiling() {
@@ -1844,6 +1885,7 @@ export class GameEngine {
   }
 
   private applyHoneyWalls(dt: number) {
+    this.honeySlideWas = this.honeySlide;
     this.honeySlide = Math.max(0, this.honeySlide - dt);
     if (this.grounded) return;
     const box = this.playerBox();
@@ -1859,6 +1901,9 @@ export class GameEngine {
       this.honeyWallNx = fromLeft ? -1 : 1;
       if (this.pvy > 70) this.pvy = 70;
       this.honeySlide = 0.12;
+      if (this.honeySlideWas <= 0) {
+        gameAudio.play("sfx_honey_squish", { volume: 0.42, rate: 0.95 });
+      }
       this.coyote = Math.max(this.coyote, 0.08);
       if (Math.random() < 0.35) {
         this.fx.sparks(fromLeft ? p.x : p.x + p.w, box.y + box.h * 0.6, "#ffd84d", 3);
@@ -1886,7 +1931,7 @@ export class GameEngine {
       this.grounded = false;
       this.jetpacking = false;
       this.pvy = 0;
-      gameAudio.play("engine", { volume: 0.35, rate: 1.35 });
+      gameAudio.play("sfx_zip_grab", { volume: 0.62, vary: false });
       return;
     }
   }
@@ -1937,7 +1982,7 @@ export class GameEngine {
     this.jumpBuf = 0;
     this.grounded = false;
     this.springLock = 0.12;
-    gameAudio.play("jump", { volume: 0.6, rate: 1.15 });
+    gameAudio.play("sfx_zip_vault", { volume: 0.65 });
     this.fx.jump(this.px + PLAYER_W * 0.5, this.py + PLAYER_H - 4, "#00f0ff");
   }
 
@@ -1986,7 +2031,7 @@ export class GameEngine {
       span.active = true;
       span.gone = false;
     }
-    gameAudio.play("goal", { volume: 0.5, rate: 1.15 });
+    gameAudio.play("sfx_holo_bridge", { volume: 0.5, rate: 1.08 });
     this.radio = "GROK-9 · Relay bridge extended.";
   }
 
@@ -2005,7 +2050,7 @@ export class GameEngine {
     } else if (p.loot === "coin") {
       this.coins.push({ x: p.x + 8, y: p.y - 6, w: 22, h: 22, collected: false, bob: 0 });
     }
-    gameAudio.play("hit", { volume: 0.55, rate: 0.85 });
+    gameAudio.play("sfx_crate_break", { volume: 0.7 });
     this.fx.birdDeath(p.x + p.w * 0.5, p.y + p.h * 0.4);
   }
 
@@ -2183,6 +2228,18 @@ export class GameEngine {
             this.landRing = Math.min(1, fallSpeed / 520);
             this.landPoseT = 0.16;
             if (fallSpeed > 420) this.shake = Math.max(this.shake, 3 + fallSpeed / 280);
+            if (p.kind !== "spring" && p.kind !== "prismBounce") {
+              if (p.kind === "honeyGlaze") {
+                gameAudio.play("sfx_honey_squish", { volume: 0.55 });
+              } else if (fallSpeed > 420) {
+                gameAudio.play("sfx_land_heavy", { volume: 0.62 });
+              } else if (fallSpeed > 80) {
+                gameAudio.play("sfx_land_light", { volume: 0.42 });
+              }
+              if (p.kind === "polarityBelt") {
+                gameAudio.play("sfx_dash_whoosh", { volume: 0.4, rate: 0.95 });
+              }
+            }
           }
 
           if (p.kind === "spring") {
@@ -2195,7 +2252,7 @@ export class GameEngine {
             this.jumpBuf = 0;
             this.springLock = 0.65;
             p.timer = 0.28;
-            gameAudio.play("spring", { volume: 0.85, rate: 0.92 });
+            gameAudio.play("sfx_spring", { volume: 0.78 });
             this.fx.spring(this.px + PLAYER_W * 0.5, p.y);
           }
           if (p.kind === "prismBounce") {
@@ -2209,7 +2266,7 @@ export class GameEngine {
             this.jumpBuf = 0;
             this.springLock = 0.55 + charge * 0.12;
             p.timer = 0.28;
-            gameAudio.play("spring", { volume: 0.9, rate: 0.85 + charge * 0.18 });
+            gameAudio.play("sfx_prism_bounce", { volume: 0.8, rate: 0.96 + charge * 0.05 });
             this.fx.spring(this.px + PLAYER_W * 0.5, p.y);
             this.fx.sparks(this.px + PLAYER_W * 0.5, p.y, charge >= 2 ? "#ff2a85" : "#00f0ff", 16, -Math.PI / 2, 1.3);
           }
@@ -2300,7 +2357,8 @@ export class GameEngine {
       }
       const partBeat = cagePartBeat(this.level.operation ?? 1);
       this.radio = formatRadio(partBeat ?? cageCheer());
-      gameAudio.play("goal", { volume: 0.8 });
+      gameAudio.play("sfx_cage_clear", { volume: 0.78, vary: false });
+      gameAudio.play("sfx_honey_bun", { volume: 0.55, vary: false });
     }
     if (this.boss && !this.boss.dead) {
       const dx = this.boss.x + this.boss.w * 0.5 - ox;
@@ -2324,7 +2382,7 @@ export class GameEngine {
   private cycleWeapon(dir: number) {
     const i = WEAPON_ORDER.indexOf(this.weapon);
     this.weapon = WEAPON_ORDER[(i + dir + WEAPON_ORDER.length) % WEAPON_ORDER.length]!;
-    gameAudio.play("select", { volume: 0.5 });
+    gameAudio.play("sfx_ui_select", { volume: 0.5 });
     this.emitHud();
   }
 
@@ -2360,15 +2418,22 @@ export class GameEngine {
   private updateShield(dt: number, hold: boolean) {
     const want = hold && this.shield > 0.02;
     if (want) {
+      if (!this.shieldAudioOn) {
+        gameAudio.play("sfx_shield_up", { volume: 0.58, vary: false });
+        this.shieldAudioOn = true;
+      }
       this.shielding = true;
       this.shield = Math.max(0, this.shield - dt);
       this.shieldRegenAcc = 0;
       if (this.shield <= 0) {
         this.shield = 0;
         this.shielding = false;
+        this.shieldAudioOn = false;
+        gameAudio.play("sfx_shield_break", { volume: 0.72, vary: false });
       }
     } else {
       this.shielding = false;
+      this.shieldAudioOn = false;
       // 20% of max (1s) every 2s → 0.5 shield-seconds per real second
       if (this.shield < this.maxShield) {
         this.shieldRegenAcc += dt;
@@ -2392,7 +2457,7 @@ export class GameEngine {
       (this.weapon === "charge" ? 0.6 + this.weaponCharge * 0.6 : 1) *
       this.passives.stamLean;
     if (this.ammo < cost || this.stamina < stamCost) {
-      gameAudio.play("hurt", { volume: 0.25, rate: 0.7 });
+      gameAudio.play("sfx_empty_click", { volume: 0.5, vary: false });
       return;
     }
     this.ammo -= cost;
@@ -2405,9 +2470,11 @@ export class GameEngine {
     if (this.attackT <= 0) this.shootAnim = 0;
     // Hold the fire pose through the weapon cooldown so tap/hold FIRE stays planted.
     this.attackT = Math.max(0.3, this.fireCd);
-    gameAudio.play("shoot", {
-      volume: 0.55,
-      rate: this.weapon === "beam" ? 0.8 : this.weapon === "nova" ? 0.65 : 1.1,
+    gameAudio.play(this.character === "grok" ? "sfx_grok_blaster" : "sfx_goblin_blaster", {
+      volume: 0.38,
+    });
+    gameAudio.play(weaponSfx(this.weapon), {
+      volume: 0.58,
     });
 
     const muzzle = this.heroMuzzlePoint();
@@ -2529,6 +2596,7 @@ export class GameEngine {
       grav: grav || undefined,
     });
     this.fx.muzzle(b.x + b.w * 0.5, b.y + b.h * 0.5, color, Math.sign(vx) || 1);
+    gameAudio.play("sfx_enemy_shot", { volume: 0.38 });
   }
 
   private updateBirds(dt: number) {
@@ -2671,7 +2739,15 @@ export class GameEngine {
       if (this.zapperT > 0 && aabb(this.playerBox(), b)) {
         b.hp -= 18 * dt;
         b.hitFlash = 0.15;
-        if (b.hp <= 0) this.killBird(b);
+        if (b.hp <= 0) {
+          this.killBird(b);
+          gameAudio.play("sfx_enemy_ko", { volume: 0.5 });
+        }
+      } else if (this.shielding && aabb(this.playerBox(), b)) {
+        if (this.shieldHitCd <= 0) {
+          gameAudio.play("sfx_shield_hit", { volume: 0.4 });
+          this.shieldHitCd = 0.18;
+        }
       } else if (this.invuln <= 0 && !this.shielding && aabb(this.playerBox(), b)) {
         this.hurt(arch.contactDamage, -Math.sign(b.vx || b.facing || 1) * 200);
       }
@@ -2762,6 +2838,7 @@ export class GameEngine {
           l.bounces -= 1;
           l.x = Math.max(0, Math.min(this.level.width - l.w, l.x));
           this.fx.hit(l.x, l.y, l.color);
+          if (l.fromPlayer) gameAudio.play("sfx_wpn_ricochet", { volume: 0.32, rate: 1.12 });
         }
         if (l.y < 0 || l.y > this.level.height - 40) {
           l.vy *= -1;
@@ -2789,10 +2866,10 @@ export class GameEngine {
             b.hitFlash = 0.28;
             if (!l.nova && !l.pierce) l.life = 0;
             this.fx.hit(b.x + 20, b.y + 16, l.color);
-            gameAudio.play("hit", { volume: 0.45, rate: 1.2 });
+            gameAudio.play("sfx_enemy_hit", { volume: 0.48 });
             if (b.hp <= 0) {
               this.killBird(b);
-              gameAudio.play("coin", { volume: 0.35, rate: 0.8 });
+              gameAudio.play("sfx_enemy_ko", { volume: 0.55 });
             }
           }
         }
@@ -2825,7 +2902,7 @@ export class GameEngine {
               l.life = Math.max(l.life, 0.45);
               this.fx.hit(l.x, l.y, "#e8ffff");
               this.fx.sparks(p.x + p.w * 0.5, p.y + 4, "#7ef9ff", 10);
-              gameAudio.play("hit", { volume: 0.35, rate: 1.45 });
+              gameAudio.play("sfx_wpn_ricochet", { volume: 0.42, rate: 1.08 });
             }
             continue;
           }
@@ -2885,6 +2962,10 @@ export class GameEngine {
         if (this.shielding) {
           l.life = 0;
           this.fx.hit(l.x, l.y, "#00f0ff");
+          if (this.shieldHitCd <= 0) {
+            gameAudio.play("sfx_shield_hit", { volume: 0.55 });
+            this.shieldHitCd = 0.12;
+          }
         } else if (this.invuln <= 0) {
           this.hurt(l.dmg, l.vx * 0.3);
           l.life = 0;
@@ -2898,7 +2979,7 @@ export class GameEngine {
     if (p.job === "cheer") {
       p.gone = true;
       this.radio = formatRadio(cageCheer());
-      gameAudio.play("goal", { volume: 0.55, rate: 1.2 });
+      gameAudio.play("sfx_cage_clear", { volume: 0.55, vary: false });
       return;
     }
     if (p.job === "bridge") {
@@ -2906,7 +2987,7 @@ export class GameEngine {
       p.kind = "conveyor";
       p.vx = 980;
       p.timer = 0;
-      gameAudio.play("hit", { volume: 0.6, rate: 0.7 });
+      gameAudio.play("sfx_crate_break", { volume: 0.58, rate: 0.88 });
     }
   }
 
@@ -2944,7 +3025,7 @@ export class GameEngine {
     const bx = this.boss.x + this.boss.w * 0.5;
     const by = this.boss.y + this.boss.h * 0.4;
     this.fx.bossHit(bx, by, this.boss.phase);
-    gameAudio.play("hit", { volume: 0.55, rate: 0.75 });
+    gameAudio.play("sfx_boss_hit", { volume: 0.58 });
     const pct = this.boss.hp / this.boss.maxHp;
     if (pct <= 0.33) this.boss.phase = 3;
     else if (pct <= 0.66) this.boss.phase = 2;
@@ -2952,6 +3033,7 @@ export class GameEngine {
       this.fx.bossPhase(bx, by, this.boss.phase as 2 | 3);
       this.shake = Math.max(this.shake, 10);
       this.lastBossPhase = this.boss.phase;
+      gameAudio.play("sfx_boss_phase", { volume: 0.78, vary: false });
     }
     if (this.boss.hp <= 0) {
       this.boss.hp = 0;
@@ -2967,8 +3049,8 @@ export class GameEngine {
         this.applyPassives();
         this.radio = formatRadio(neonBeat(false));
       }
-      gameAudio.play("goal", { volume: 0.8 });
-      gameAudio.playMusic("battle");
+      gameAudio.play("sfx_boss_defeat", { volume: 0.82, vary: false });
+      gameAudio.play("sfx_honey_bun", { volume: 0.5, vary: false });
     }
     this.emitHud();
   }
@@ -3031,6 +3113,7 @@ export class GameEngine {
     if (b.attackCd <= 0) {
       const rate = b.phase === 1 ? 1.4 : b.phase === 2 ? 1.0 : 0.7;
       b.attackCd = rate;
+      gameAudio.play("sfx_boss_telegraph", { volume: 0.5, vary: false });
       const shots = b.phase === 1 ? 3 : b.phase === 2 ? 5 : 7;
       for (let i = 0; i < shots; i++) {
         const ang = Math.atan2(this.py - b.y, this.px - b.x) + (i - (shots - 1) / 2) * 0.18;
@@ -3063,7 +3146,7 @@ export class GameEngine {
           fromPlayer: false,
         });
       }
-      gameAudio.play("shoot", { volume: 0.4, rate: 0.55 });
+      gameAudio.play("sfx_enemy_shot", { volume: 0.46, rate: 0.82 });
     }
 
     // Contact damage
@@ -3085,7 +3168,7 @@ export class GameEngine {
         this.shake = Math.max(this.shake, 8);
         this.chromPulse = Math.max(this.chromPulse, 0.35);
         this.fx.sparks(bolt.x, this.camY + 80, "#7ef9ff", 12);
-        gameAudio.play("hit", { volume: 0.35, rate: 1.6 });
+        gameAudio.play("sfx_boss_lightning", { volume: 0.7, vary: false });
       }
     }
     this.lightningBolts = this.lightningBolts.filter((b) => !(b.struck && b.warn <= 0));
@@ -3097,6 +3180,7 @@ export class GameEngine {
         warn: 0.55,
         struck: false,
       });
+      gameAudio.play("sfx_boss_telegraph", { volume: 0.42, vary: false });
     }
   }
 
@@ -3126,7 +3210,7 @@ export class GameEngine {
         this.hazard.active = false;
         this.hazard = null;
         this.lightningBolts = [];
-        gameAudio.playMusic("play");
+        gameAudio.playStageMusic(this.level);
       }
     } else if (this.hazardTimer <= 0) {
       const kinds: HazardEvent["kind"][] = ["sandstorm", "quake", "meteor", "lightning"];
@@ -3141,8 +3225,8 @@ export class GameEngine {
       else if (kind === "meteor") this.fx.sparks(hx, hy, "#ff8844", 16);
       else if (kind === "sandstorm") this.fx.smoke(hx, hy, "#d4b48a", 10);
       else this.fx.sparks(hx, hy, "#7ef9ff", 18);
-      gameAudio.playMusic("battle");
-      gameAudio.play("engine", { volume: 0.35, rate: kind === "lightning" ? 1.4 : 0.9 });
+      gameAudio.playMusic(this.level.epic || (this.level.operation ?? 1) === 10 ? "final" : "boss");
+      gameAudio.play("sfx_boss_telegraph", { volume: 0.55, vary: false });
     }
   }
 
@@ -3191,7 +3275,7 @@ export class GameEngine {
         c.collected = true;
         this.coinCount += 1;
         this.score += 50;
-        gameAudio.play("coin", { volume: 0.5, rate: 1 + Math.random() * 0.15 });
+        gameAudio.play("sfx_coin", { volume: 0.52 });
         this.fx.collect(c.x + 10, c.y + 10, "#ffcc33");
         this.powerPulse = Math.max(this.powerPulse, 0.2);
       }
@@ -3201,7 +3285,7 @@ export class GameEngine {
       if (aabb(box, a)) {
         a.collected = true;
         this.ammo = Math.min(this.maxAmmo, this.ammo + a.amount);
-        gameAudio.play("confirm", { volume: 0.5 });
+        gameAudio.play("sfx_ammo", { volume: 0.55 });
         this.fx.collect(a.x + 10, a.y + 10, "#00f0ff", true);
         this.powerPulse = 0.35;
         this.chromPulse = Math.max(this.chromPulse, 0.18);
@@ -3217,13 +3301,14 @@ export class GameEngine {
         pad.recharge = this.ammo < this.maxAmmo * 0.25 ? 5 : 11;
         pad.cooldown = pad.recharge;
         this.fx.collect(pad.x + pad.w * 0.5, pad.y - 8, "#00f0ff", true);
+        gameAudio.play("sfx_ammo", { volume: 0.58 });
       } else {
         this.health = Math.min(this.maxHealth, this.health + pad.amount);
         pad.recharge = 17;
         pad.cooldown = pad.recharge;
         this.fx.collect(pad.x + pad.w * 0.5, pad.y - 8, "#ff6b81", true);
+        gameAudio.play("sfx_health", { volume: 0.6 });
       }
-      gameAudio.play("confirm", { volume: 0.55 });
       this.powerPulse = 0.35;
     }
     for (const s of this.powerSeeds) {
@@ -3238,44 +3323,44 @@ export class GameEngine {
         this.vignetteBoost = 0.3;
         if (s.kind === "slowmo") {
           this.slowMo = 4.5;
-          gameAudio.play("checkpoint", { volume: 0.65, rate: 0.7 });
+          gameAudio.play("sfx_power_seed", { volume: 0.68, vary: false });
           this.fx.collect(s.x + 12, s.y + 12, "#c77dff", true);
         } else if (s.kind === "health") {
           this.health = this.maxHealth;
           this.fx.collect(s.x + 12, s.y + 12, "#ff4466", true);
-          gameAudio.play("confirm", { volume: 0.6 });
+          gameAudio.play("sfx_health", { volume: 0.64, vary: false });
         } else if (s.kind === "stamina") {
           this.stamina = this.maxStamina;
           this.fx.collect(s.x + 12, s.y + 12, "#39ff9a", true);
-          gameAudio.play("confirm", { volume: 0.6 });
+          gameAudio.play("sfx_health", { volume: 0.58, rate: 1.08 });
         } else if (s.kind === "ammo") {
           this.ammo = this.maxAmmo;
           this.fx.collect(s.x + 12, s.y + 12, "#00f0ff", true);
-          gameAudio.play("confirm", { volume: 0.6 });
+          gameAudio.play("sfx_ammo", { volume: 0.62, vary: false });
         } else if (s.kind === "shield") {
           this.shield = this.maxShield;
           this.health = Math.min(this.maxHealth, this.health + 15);
           this.fx.collect(s.x + 12, s.y + 12, "#7ef9ff", true);
-          gameAudio.play("confirm", { volume: 0.6 });
+          gameAudio.play("sfx_shield_up", { volume: 0.62, vary: false });
         } else if (s.kind === "homing") {
           this.homingBurst = 8;
           this.weapon = "homing";
           this.fx.collect(s.x + 12, s.y + 12, "#c77dff", true);
-          gameAudio.play("goal", { volume: 0.45, rate: 1.3 });
+          gameAudio.play("sfx_power_seed", { volume: 0.66, vary: false });
         } else if (s.kind === "overload") {
           this.overloadT = 8;
           this.chaosEdge = 6;
           this.fx.collect(s.x + 12, s.y + 12, "#ff9f43", true);
-          gameAudio.play("goal", { volume: 0.45, rate: 1.3 });
+          gameAudio.play("sfx_power_seed", { volume: 0.66, vary: false });
         } else if (s.kind === "rapid") {
           this.rapidT = 8;
           this.fx.collect(s.x + 12, s.y + 12, "#ffcc33", true);
-          gameAudio.play("confirm", { volume: 0.6 });
+          gameAudio.play("sfx_power_seed", { volume: 0.66, vary: false });
         } else if (s.kind === "zapper") {
           this.zapperT = 8;
           this.shield = this.maxShield;
           this.fx.collect(s.x + 12, s.y + 12, "#39ff9a", true);
-          gameAudio.play("checkpoint", { volume: 0.6 });
+          gameAudio.play("sfx_power_seed", { volume: 0.66, vary: false });
         }
         const op = opOfLevel(this.level.id);
         unlockPower(this.save, op.id, s.kind);
@@ -3300,14 +3385,15 @@ export class GameEngine {
           this.stamina = this.maxStamina;
           this.radio = formatRadio(neonBeat(true));
           this.fx.collect(g.x + 26, g.y + 26, "#ff2bd6", true);
+          gameAudio.play("sfx_honey_bun", { volume: 0.7, vary: false });
         } else {
           grantLevelChaos(this.save, this.level.id);
           this.lastChaos = g.id;
           this.applyPassives();
           this.radio = formatRadio(chaosBeat(g.id, !!this.level.epic));
           this.fx.collect(g.x + 18, g.y + 18, CHAOS_META[g.id].color, true);
+          gameAudio.play("sfx_hex_seed", { volume: 0.7, vary: false });
         }
-        gameAudio.play("goal", { volume: 0.7, rate: 1.15 });
       }
     }
     for (const p of this.platforms) {
@@ -3317,7 +3403,7 @@ export class GameEngine {
         this.rememberCheckpoint(p);
         this.score += 100;
         this.health = Math.min(this.maxHealth, this.health + 20);
-        gameAudio.play("checkpoint", { volume: 0.7 });
+        gameAudio.play("sfx_checkpoint", { volume: 0.68, vary: false });
         this.fx.collect(p.x + 10, p.y + 30, "#39ff9a", true);
         this.powerPulse = 0.4;
         this.chromPulse = Math.max(this.chromPulse, 0.2);
@@ -3335,8 +3421,8 @@ export class GameEngine {
         input.clear();
         this.score += 1000 + this.coinCount * 25 + this.health * 2;
         markCleared(this.save, this.level.id);
-        gameAudio.play("goal", { volume: 0.8 });
-        gameAudio.playMusic("win");
+        gameAudio.stopJetpack(false);
+        gameAudio.playVictory({ repriseTheme: !!this.level.epic });
         this.cbs.onScreen("win");
         this.emitHud();
       }
@@ -3354,7 +3440,7 @@ export class GameEngine {
     this.pvx = knockX;
     this.pvy = -180;
     this.shake = 5;
-    gameAudio.play("hurt", { volume: 0.6 });
+    gameAudio.play("sfx_hero_hurt", { volume: 0.62 });
     this.fx.hazard(this.px + PLAYER_W * 0.5, this.py + PLAYER_H * 0.45);
     if (this.health <= 0) {
       this.health = 0;
@@ -3371,7 +3457,8 @@ export class GameEngine {
     this.pvy = 0;
     input.clear();
     this.fx.playerDeath(this.px + PLAYER_W * 0.5, this.py + PLAYER_H * 0.45);
-    gameAudio.play("hurt", { volume: 0.8, rate: 0.6 });
+    gameAudio.stopJetpack();
+    gameAudio.play("sfx_hero_death", { volume: 0.78, vary: false });
     this.cbs.onScreen("dead");
     this.emitHud();
   }
