@@ -1,6 +1,10 @@
-/** Locked-canon 6-action runner sheets: 8 frames per strip.
+/** Locked-canon runner sheets: 8 frames per strip.
  *  HD cel sheets are 512² with the sole baseline at y=480.
  *  256² walk fallbacks stay valid; foot Y is 0.9375 of frame height. */
+
+import goblinHoverSoleFile from "./anchors/goblin-hover-sole-anchors.json";
+import grok9HoverSoleFile from "./anchors/grok9-hover-sole-anchors.json";
+import grok9JumpSoleFile from "./anchors/grok9-jump-sole-anchors.json";
 
 export const HERO_FRAME_COUNT = 8;
 export const HERO_HD_FRAME_SIZE = 512;
@@ -11,33 +15,61 @@ export const HERO_FOOT_RATIO = HERO_FOOT_Y / HERO_HD_FRAME_SIZE;
 export const HERO_CELL_DRAW = 124;
 /** Muzzle pixels were authored on the 256² cell. */
 const MUZZLE_SRC = 256;
+/** Cache-bust token for the cel-shaded 512px hero set. */
+export const HERO_SHEET_CACHE = "cel2";
 
-export type HeroAction = "idle" | "walk" | "run" | "jump" | "shoot" | "standShoot";
+export type HeroAction =
+  | "idle"
+  | "walk"
+  | "run"
+  | "jump"
+  | "shoot"
+  | "standShoot"
+  | "hurt"
+  | "hover"
+  | "dash";
 
-export const HERO_ACTIONS: HeroAction[] = ["idle", "walk", "run", "jump", "shoot", "standShoot"];
+export const HERO_ACTIONS: HeroAction[] = [
+  "idle",
+  "walk",
+  "run",
+  "jump",
+  "shoot",
+  "standShoot",
+  "hurt",
+  "hover",
+  "dash",
+];
+
+const cel = (file: string) => `/sprites/characters/${file}?v=${HERO_SHEET_CACHE}`;
 
 export const HERO_SHEET_SRC: Record<"grok" | "goblin", Record<HeroAction, string>> = {
   grok: {
-    idle: "/sprites/characters/grok9-idle-sheet.png?v=cel512",
+    idle: cel("grok9-idle-sheet.png"),
     walk: "/sprites/characters/grok9-walk-sheet.png?v=canon1",
-    run: "/sprites/characters/grok9-run-sheet.png?v=cel512",
-    jump: "/sprites/characters/grok9-jump-sheet.png?v=jumpv4",
-    shoot: "/sprites/characters/grok9-shoot-sheet.png?v=cel512",
-    standShoot: "/sprites/characters/grok9-stand-shoot-sheet.png?v=cel512",
+    run: cel("grok9-run-sheet.png"),
+    jump: cel("grok9-jump-sheet.png"),
+    shoot: cel("grok9-shoot-sheet.png"),
+    standShoot: cel("grok9-stand-shoot-sheet.png"),
+    hurt: cel("grok9-hurt-sheet.png"),
+    hover: cel("grok9-hover-sheet.png"),
+    dash: cel("grok9-dash-sheet.png"),
   },
   goblin: {
-    idle: "/sprites/characters/goblin-idle-sheet.png?v=cel512",
+    idle: cel("goblin-idle-sheet.png"),
     walk: "/sprites/characters/goblin-walk-sheet.png?v=canon1",
-    run: "/sprites/characters/goblin-run-sheet.png?v=cel512",
-    jump: "/sprites/characters/goblin-jump-sheet.png?v=jumpv3",
-    shoot: "/sprites/characters/goblin-shoot-sheet.png?v=cel512",
-    standShoot: "/sprites/characters/goblin-stand-shoot-sheet.png?v=cel512",
+    run: cel("goblin-run-sheet.png"),
+    jump: cel("goblin-jump-sheet.png"),
+    shoot: cel("goblin-shoot-sheet.png"),
+    standShoot: cel("goblin-stand-shoot-sheet.png"),
+    hurt: cel("goblin-hurt-sheet.png"),
+    hover: cel("goblin-hover-sheet.png"),
+    dash: cel("goblin-dash-sheet.png"),
   },
 };
 
 /** Upright Goblin hop used when a jump has almost no horizontal speed. */
-export const GOBLIN_JUMP_VERTICAL_SRC =
-  "/sprites/characters/goblin-jump-vertical-sheet.png?v=jumpv4";
+export const GOBLIN_JUMP_VERTICAL_SRC = cel("goblin-jump-vertical-sheet.png");
 
 export type SoleAnchor = {
   px: { x: number; y: number };
@@ -53,153 +85,76 @@ export type GrokJumpFrameAnchor = {
   hips_px: { x: number; y: number };
 };
 
+type SoleAnchorFile = {
+  frames: GrokJumpFrameAnchor[];
+};
+
+function plantedSole(x: number, y: number): SoleAnchor {
+  return {
+    px: { x, y },
+    norm: { x: x / HERO_HD_FRAME_SIZE, y: y / HERO_HD_FRAME_SIZE },
+    flame_dir: { x: 0, y: 1 },
+    sole_tilt_deg: 0,
+  };
+}
+
+/** Goblin jump has no authored sole JSON; keep flames on the y=480 baseline. */
+const GOBLIN_JUMP_SOLE_ANCHORS: GrokJumpFrameAnchor[] = Array.from(
+  { length: HERO_FRAME_COUNT },
+  (_, frame) => ({
+    frame,
+    left: plantedSole(232, HERO_FOOT_Y),
+    right: plantedSole(272, HERO_FOOT_Y),
+    hips_px: { x: 256, y: 246 },
+  }),
+);
+
 /**
- * Exact per-frame boot-sole anchors from grok9-jump-sole-anchors.json.
- * Cell space is 512px, origin top-left, y down. Hips stay at x=256.1.
+ * Exact per-frame boot-sole anchors from the v2 cel JSON.
+ * Cell space is 512px, origin top-left, y down. Hips stay at x≈256.
  */
-export const GROK9_JUMP_SOLE_ANCHORS: GrokJumpFrameAnchor[] = [
-  {
-    frame: 0,
-    left: {
-      px: { x: 255.3, y: 478.2 },
-      norm: { x: 0.4987, y: 0.934 },
-      flame_dir: { x: -0.0, y: 1.0 },
-      sole_tilt_deg: 0.0,
-    },
-    right: {
-      px: { x: 274.5, y: 479.7 },
-      norm: { x: 0.5362, y: 0.9369 },
-      flame_dir: { x: -0.0, y: 1.0 },
-      sole_tilt_deg: 0.0,
-    },
-    hips_px: { x: 256.1, y: 284.4 },
-  },
-  {
-    frame: 1,
-    left: {
-      px: { x: 257.3, y: 454.6 },
-      norm: { x: 0.5026, y: 0.888 },
-      flame_dir: { x: -0.105, y: 0.995 },
-      sole_tilt_deg: 6.0,
-    },
-    right: {
-      px: { x: 277.3, y: 429.5 },
-      norm: { x: 0.5416, y: 0.8389 },
-      flame_dir: { x: -0.07, y: 0.998 },
-      sole_tilt_deg: 4.0,
-    },
-    hips_px: { x: 256.1, y: 222.9 },
-  },
-  {
-    frame: 2,
-    left: {
-      px: { x: 258.1, y: 438.0 },
-      norm: { x: 0.504, y: 0.8555 },
-      flame_dir: { x: -0.07, y: 0.998 },
-      sole_tilt_deg: 4.0,
-    },
-    right: {
-      px: { x: 282.3, y: 399.7 },
-      norm: { x: 0.5514, y: 0.7806 },
-      flame_dir: { x: -0.035, y: 0.999 },
-      sole_tilt_deg: 2.0,
-    },
-    hips_px: { x: 256.1, y: 197.9 },
-  },
-  {
-    frame: 3,
-    left: {
-      px: { x: 249.6, y: 433.6 },
-      norm: { x: 0.4874, y: 0.8469 },
-      flame_dir: { x: -0.07, y: 0.998 },
-      sole_tilt_deg: 4.0,
-    },
-    right: {
-      px: { x: 275.2, y: 415.5 },
-      norm: { x: 0.5375, y: 0.8115 },
-      flame_dir: { x: -0.07, y: 0.998 },
-      sole_tilt_deg: 4.0,
-    },
-    hips_px: { x: 256.1, y: 204.5 },
-  },
-  {
-    frame: 4,
-    left: {
-      px: { x: 276.9, y: 435.3 },
-      norm: { x: 0.5409, y: 0.8502 },
-      flame_dir: { x: -0.174, y: 0.985 },
-      sole_tilt_deg: 10.0,
-    },
-    right: {
-      px: { x: 298.9, y: 400.1 },
-      norm: { x: 0.5838, y: 0.7814 },
-      flame_dir: { x: -0.242, y: 0.97 },
-      sole_tilt_deg: 14.0,
-    },
-    hips_px: { x: 256.1, y: 266.5 },
-  },
-  {
-    frame: 5,
-    left: {
-      px: { x: 266.2, y: 441.9 },
-      norm: { x: 0.5199, y: 0.8631 },
-      flame_dir: { x: -0.087, y: 0.996 },
-      sole_tilt_deg: 5.0,
-    },
-    right: {
-      px: { x: 272.8, y: 436.1 },
-      norm: { x: 0.5328, y: 0.8518 },
-      flame_dir: { x: -0.052, y: 0.999 },
-      sole_tilt_deg: 3.0,
-    },
-    hips_px: { x: 256.1, y: 210.4 },
-  },
-  {
-    frame: 6,
-    left: {
-      px: { x: 263.1, y: 458.8 },
-      norm: { x: 0.5139, y: 0.8962 },
-      flame_dir: { x: -0.035, y: 0.999 },
-      sole_tilt_deg: 2.0,
-    },
-    right: {
-      px: { x: 273.4, y: 461.5 },
-      norm: { x: 0.534, y: 0.9014 },
-      flame_dir: { x: -0.035, y: 0.999 },
-      sole_tilt_deg: 2.0,
-    },
-    hips_px: { x: 256.1, y: 227.9 },
-  },
-  {
-    frame: 7,
-    left: {
-      px: { x: 255.3, y: 478.0 },
-      norm: { x: 0.4987, y: 0.9335 },
-      flame_dir: { x: -0.0, y: 1.0 },
-      sole_tilt_deg: 0.0,
-    },
-    right: {
-      px: { x: 278.8, y: 479.5 },
-      norm: { x: 0.5445, y: 0.9364 },
-      flame_dir: { x: -0.0, y: 1.0 },
-      sole_tilt_deg: 0.0,
-    },
-    hips_px: { x: 256.1, y: 286.6 },
-  },
-];
+export const GROK9_JUMP_SOLE_ANCHORS: GrokJumpFrameAnchor[] = (
+  grok9JumpSoleFile as SoleAnchorFile
+).frames;
+export const GROK9_HOVER_SOLE_ANCHORS: GrokJumpFrameAnchor[] = (
+  grok9HoverSoleFile as SoleAnchorFile
+).frames;
+export const GOBLIN_HOVER_SOLE_ANCHORS: GrokJumpFrameAnchor[] = (
+  goblinHoverSoleFile as SoleAnchorFile
+).frames;
+
+function wrapFrame(frame: number): number {
+  return ((frame % HERO_FRAME_COUNT) + HERO_FRAME_COUNT) % HERO_FRAME_COUNT;
+}
 
 export function grokJumpFrameAnchor(frame: number): GrokJumpFrameAnchor {
-  const fi = ((frame % HERO_FRAME_COUNT) + HERO_FRAME_COUNT) % HERO_FRAME_COUNT;
+  const fi = wrapFrame(frame);
   return GROK9_JUMP_SOLE_ANCHORS[fi] ?? GROK9_JUMP_SOLE_ANCHORS[0]!;
 }
 
-/** Hip pivot in normalized cell space. Goblin uses a stable pelvis estimate. */
+/** Boot-sole anchors for jump and hover on both heroes. */
+export function heroSoleFrameAnchor(
+  character: "grok" | "goblin",
+  action: HeroAction,
+  frame: number,
+): GrokJumpFrameAnchor {
+  const fi = wrapFrame(frame);
+  if (action === "hover") {
+    const table = character === "grok" ? GROK9_HOVER_SOLE_ANCHORS : GOBLIN_HOVER_SOLE_ANCHORS;
+    return table[fi] ?? table[0]!;
+  }
+  if (character === "grok") return grokJumpFrameAnchor(fi);
+  return GOBLIN_JUMP_SOLE_ANCHORS[fi] ?? GOBLIN_JUMP_SOLE_ANCHORS[0]!;
+}
+
+/** Hip pivot in normalized cell space. Hover uses authored pelvis points. */
 export function heroJumpPivot(
   character: "grok" | "goblin",
   frame: number,
+  action: HeroAction = "jump",
 ): { x: number; y: number } {
-  if (character === "grok") {
-    const hips = grokJumpFrameAnchor(frame).hips_px;
+  if (action === "hover" || character === "grok") {
+    const hips = heroSoleFrameAnchor(character, action === "hover" ? "hover" : "jump", frame).hips_px;
     return { x: hips.x / HERO_HD_FRAME_SIZE, y: hips.y / HERO_HD_FRAME_SIZE };
   }
   return { x: 0.5, y: 0.48 };

@@ -1,6 +1,7 @@
 import {
-  grokJumpFrameAnchor,
+  heroSoleFrameAnchor,
   heroCellToWorld,
+  type HeroAction,
   type HeroDrawPose,
   type SoleAnchor,
 } from "./heroSprites";
@@ -13,6 +14,8 @@ export type JetFlameState = {
   jetpacking: boolean;
   grounded: boolean;
   frame: number;
+  character?: "grok" | "goblin";
+  action?: HeroAction;
 };
 
 const LEFT_PHASE = 0.35;
@@ -20,12 +23,23 @@ const RIGHT_PHASE = 2.15;
 
 export function grokFlameMode(state: JetFlameState): FlameMode {
   const frame = ((state.frame % 8) + 8) % 8;
+  const hovering = state.jetpacking || state.action === "hover";
+  if (hovering) {
+    if (state.vy < -40) return "roar";
+    return "hover";
+  }
   if (state.grounded) return frame === 0 ? "ignite" : "off";
   if (frame === 7) return "off";
   if (frame === 0) return "ignite";
-  if (state.jetpacking || state.vy < -40) return "roar";
+  if (state.vy < -40) return "roar";
   if (Math.abs(state.vy) <= 40) return "hover";
   return "brake";
+}
+
+function flameAnchor(state: JetFlameState) {
+  const character = state.character ?? "grok";
+  const action: HeroAction = state.action === "hover" || state.jetpacking ? "hover" : "jump";
+  return heroSoleFrameAnchor(character, action, state.frame);
 }
 
 function flameLength(mode: FlameMode, jetpacking: boolean, time: number, phase: number): number {
@@ -181,9 +195,10 @@ export function drawGrokJumpFlamesLocal(
 ) {
   const mode = grokFlameMode(state);
   if (mode === "off") return;
-  const anchor = grokJumpFrameAnchor(state.frame);
-  drawBootFlame(ctx, anchor.left, pose, state.time, LEFT_PHASE, mode, state.jetpacking);
-  drawBootFlame(ctx, anchor.right, pose, state.time, RIGHT_PHASE, mode, state.jetpacking);
+  const anchor = flameAnchor(state);
+  const jet = state.jetpacking || state.action === "hover";
+  drawBootFlame(ctx, anchor.left, pose, state.time, LEFT_PHASE, mode, jet);
+  drawBootFlame(ctx, anchor.right, pose, state.time, RIGHT_PHASE, mode, jet);
 }
 
 export function grokFlameTipsWorld(
@@ -195,13 +210,14 @@ export function grokFlameTipsWorld(
 ): { x: number; y: number; dirX: number; dirY: number }[] {
   const mode = grokFlameMode(state);
   if (mode === "off") return [];
-  const anchor = grokJumpFrameAnchor(state.frame);
+  const anchor = flameAnchor(state);
+  const jet = state.jetpacking || state.action === "hover";
   const tips: { x: number; y: number; dirX: number; dirY: number }[] = [];
   for (const [sole, phase] of [
     [anchor.left, LEFT_PHASE],
     [anchor.right, RIGHT_PHASE],
   ] as const) {
-    const length = flameLength(mode, state.jetpacking, state.time, phase);
+    const length = flameLength(mode, jet, state.time, phase);
     let dx = sole.flame_dir.x;
     let dy = sole.flame_dir.y;
     const mag = Math.hypot(dx, dy) || 1;
@@ -230,7 +246,8 @@ export function drawGrokFlameEmbers(
   const mode = grokFlameMode(state);
   if (mode === "off") return;
   const tips = grokFlameTipsWorld(pose, state, flip, tilt, pivot);
-  const count = state.jetpacking ? 8 : mode === "roar" ? 6 : mode === "hover" ? 4 : 3;
+  const jet = state.jetpacking || state.action === "hover";
+  const count = jet ? 8 : mode === "roar" ? 6 : mode === "hover" ? 4 : 3;
   const back = facing < 0 ? 1 : -1;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -238,14 +255,14 @@ export function drawGrokFlameEmbers(
     const tip = tips[b]!;
     const phase = b === 0 ? LEFT_PHASE : RIGHT_PHASE;
     for (let i = 0; i < count; i++) {
-      const life = (state.time * (state.jetpacking ? 2.4 : 1.7) + i * 0.17 + phase * 0.11 + b * 0.31) % 1;
+      const life = (state.time * (jet ? 2.4 : 1.7) + i * 0.17 + phase * 0.11 + b * 0.31) % 1;
       const drift = 6 + life * (mode === "roar" ? 22 : 12);
       const x = tip.x + tip.dirX * life * 8 + back * life * (4 + i) + Math.sin(state.time * 14 + i + phase) * 2.2;
       const y = tip.y + Math.max(0.35, tip.dirY) * drift + life * 10;
-      ctx.globalAlpha = (1 - life) * (state.jetpacking ? 0.9 : 0.65);
+      ctx.globalAlpha = (1 - life) * (jet ? 0.9 : 0.65);
       ctx.fillStyle = i % 3 === 0 ? "#00f0ff" : i % 2 === 0 ? "#ffcf33" : "#ff7a18";
       ctx.beginPath();
-      ctx.arc(x, y, (state.jetpacking ? 2.3 : 1.7) * (1 - life * 0.55), 0, Math.PI * 2);
+      ctx.arc(x, y, (jet ? 2.3 : 1.7) * (1 - life * 0.55), 0, Math.PI * 2);
       ctx.fill();
     }
   }
