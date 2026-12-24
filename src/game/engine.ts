@@ -7,12 +7,12 @@ import {
   applyHeroJumpTransform,
   drawHeroActionFrame,
   drawHeroActionFrameLocal,
-  grokJumpFrameAnchor,
   heroCellToWorld,
   heroDrawPose,
   heroImgKey,
   heroJumpPivot,
   heroMuzzleWorld,
+  heroSoleFrameAnchor,
   type HeroAction,
 } from "./heroSprites";
 import {
@@ -461,6 +461,10 @@ export class GameEngine {
   /** True while a jump is mostly vertical (`|vx|` under the hop threshold). */
   private jumpVertical = true;
   private airTime = 0;
+  /** Held jump, used to pick Goblin hover after the first air jump. */
+  private jumpHeld = false;
+  /** Remaining seconds of the Warp-Portal exit dash pose. */
+  private dashPoseT = 0;
   /** Phase 4 — cinematic motion ghosts */
   private ghosts: {
     x: number;
@@ -630,18 +634,15 @@ export class GameEngine {
       HERO_ACTIONS.map((action) => loadHero(HERO_SHEET_SRC[ch][action])),
     );
     const [
-      grokIdle, grokWalk, grokRun, grokJump, grokShoot, grokStandShoot,
-      goblinIdle, goblinWalk, goblinRun, goblinJump, goblinShoot, goblinStandShoot,
+      ...actionImgs
+    ] = await Promise.all(actionLoads);
+    const [
       goblinJumpVertical,
-      grokHurt, goblinHurt,
       grokIdleOld, grokRunOld, grokJumpOld, grokAttackOld,
       goblinIdleOld, goblinRunOld, goblinJumpOld, goblinAttackOld,
       bird, boss, props
     ] = await Promise.all([
-      ...actionLoads,
       loadHero(GOBLIN_JUMP_VERTICAL_SRC),
-      loadHero("/sprites/characters/grok-hurt.png?v=hero6"),
-      loadHero("/sprites/characters/goblin-hurt.png?v=hero6"),
       loadHero("/sprites/characters/grok-idle.png?v=hero13"),
       loadHero("/sprites/characters/grok-run.png?v=hero11"),
       loadHero("/sprites/characters/grok-jump.png?v=jump3"),
@@ -654,19 +655,13 @@ export class GameEngine {
       loadImage("/sprites/don-corvone.png?v=don1"),
       loadImage("/sprites/props.png"),
     ]);
-    this.adoptHeroActionSheet("grokIdle", grokIdle);
-    this.adoptHeroActionSheet("grokWalk", grokWalk);
-    this.adoptHeroActionSheet("grokRun", grokRun);
-    this.adoptHeroActionSheet("grokJump", grokJump);
-    this.adoptHeroActionSheet("grokShoot", grokShoot);
-    this.adoptHeroActionSheet("grokStandShoot", grokStandShoot);
-    this.adoptHeroActionSheet("goblinIdle", goblinIdle);
-    this.adoptHeroActionSheet("goblinWalk", goblinWalk);
-    this.adoptHeroActionSheet("goblinRun", goblinRun);
-    this.adoptHeroActionSheet("goblinJump", goblinJump);
+    let actionIdx = 0;
+    for (const ch of ["grok", "goblin"] as const) {
+      for (const action of HERO_ACTIONS) {
+        this.adoptHeroActionSheet(heroImgKey(ch, action), actionImgs[actionIdx++] ?? null);
+      }
+    }
     this.adoptHeroActionSheet("goblinJumpVertical", goblinJumpVertical);
-    this.adoptHeroActionSheet("goblinShoot", goblinShoot);
-    this.adoptHeroActionSheet("goblinStandShoot", goblinStandShoot);
     if (!this.imgs.grokIdle) this.adoptHeroSheet("grokIdle", grokIdleOld);
     if (!this.imgs.grokRun) this.adoptHeroSheet("grokRun", grokRunOld);
     if (!this.imgs.grokJump) this.adoptHeroSheet("grokJump", grokJumpOld);
@@ -675,8 +670,6 @@ export class GameEngine {
     if (!this.imgs.goblinRun) this.adoptHeroSheet("goblinRun", goblinRunOld);
     if (!this.imgs.goblinJump) this.adoptHeroSheet("goblinJump", goblinJumpOld);
     if (!this.imgs.goblinShoot) this.adoptHeroSheet("goblinAttack", goblinAttackOld);
-    this.adoptHeroSheet("grokHurt", grokHurt);
-    this.adoptHeroSheet("goblinHurt", goblinHurt);
     this.adoptHeroSheet("bird", bird);
     if (boss) this.imgs.boss = boss;
     if (props) this.imgs.props = props;
@@ -894,6 +887,8 @@ export class GameEngine {
     this.attackT = 0;
     this.hurtPoseT = 0;
     this.landPoseT = 0;
+    this.dashPoseT = 0;
+    this.jumpHeld = false;
     this.stride = 0;
     this.shootAnim = 0;
     this.hazard = null;
@@ -1059,6 +1054,7 @@ export class GameEngine {
     dt = dt * scale;
     this.time += dt / scale; // real-time clock for UI pulses
     const inp = input.poll();
+    this.jumpHeld = !!inp.jump;
 
     if (inp.pause) {
       this.togglePause();
@@ -1311,6 +1307,7 @@ export class GameEngine {
     if (this.hurtPoseT > 0) this.hurtPoseT = Math.max(0, this.hurtPoseT - dt);
     if (this.attackT > 0) this.attackT = Math.max(0, this.attackT - dt);
     if (this.landPoseT > 0) this.landPoseT = Math.max(0, this.landPoseT - dt);
+    if (this.dashPoseT > 0) this.dashPoseT = Math.max(0, this.dashPoseT - dt);
     this.updateJumpPose(dt);
     this.updateHeroAnim(dt);
 
@@ -1581,6 +1578,7 @@ export class GameEngine {
       this.grounded = true;
       this.coyote = 0.08;
       this.warpCd = WARP_COOLDOWN;
+      this.dashPoseT = 0.3;
       p.timer = 0.28;
       partner.timer = 0.28;
       this.facing = this.pvx === 0 ? this.facing : this.pvx > 0 ? 1 : -1;
@@ -2023,6 +2021,8 @@ export class GameEngine {
     this.airJumpsUsed = 0;
     this.jetpacking = false;
     this.hurtPoseT = 0;
+    this.dashPoseT = 0;
+    this.jumpHeld = false;
     this.springLock = 0;
     this.grindId = null;
     this.grindT = 0;
@@ -3515,9 +3515,7 @@ export class GameEngine {
       ctx.stroke();
       ctx.restore();
     }
-    if (this.character === "grok") {
-      this.drawGrokJumpEmbers(ctx);
-    }
+    this.drawGrokJumpEmbers(ctx);
 
     this.fx.draw(ctx);
     ctx.globalAlpha = 1;
@@ -6226,6 +6224,8 @@ export class GameEngine {
       jetpacking: this.jetpacking,
       grounded: this.grounded,
       frame: this.frame,
+      character: this.character,
+      action: this.currentHeroAction(),
     };
   }
 
@@ -6234,11 +6234,16 @@ export class GameEngine {
     pivot: { x: number; y: number };
     flip: boolean;
   } | null {
-    const sheet = this.imgs[heroImgKey("grok", "jump")];
+    const action = this.currentHeroAction();
+    const sheetAction: HeroAction = action === "hover" ? "hover" : "jump";
+    const sheet =
+      this.currentHeroSheet() ??
+      this.imgs[heroImgKey(this.character, sheetAction)] ??
+      this.imgs[heroImgKey(this.character, "jump")];
     if (!sheet) return null;
     return {
       pose: heroDrawPose(this.px, this.py, PLAYER_W, PLAYER_H, this.landSquash, sheet),
-      pivot: heroJumpPivot("grok", this.frame),
+      pivot: heroJumpPivot(this.character, this.frame, sheetAction),
       flip: this.facing < 0,
     };
   }
@@ -6251,7 +6256,12 @@ export class GameEngine {
       right: { x: this.px + PLAYER_W * 0.5 + 6, y: this.py + PLAYER_H - 4 },
     };
     if (!drawn) return fallback;
-    const anchor = grokJumpFrameAnchor(this.frame);
+    const action = this.currentHeroAction();
+    const anchor = heroSoleFrameAnchor(
+      this.character,
+      action === "hover" || this.jetpacking ? "hover" : "jump",
+      this.frame,
+    );
     return {
       left: heroCellToWorld(
         drawn.pose,
@@ -6352,11 +6362,32 @@ export class GameEngine {
     ctx.restore();
   }
 
+  private isHeroHovering(): boolean {
+    if (this.jetpacking) return true;
+    return (
+      this.character === "goblin" &&
+      !this.grounded &&
+      this.jumpHeld &&
+      this.airJumpsUsed >= 1
+    );
+  }
+
+  private isHeroDashing(): boolean {
+    if (this.hurtPoseT > 0 || this.attackT > 0) return false;
+    if (this.dashPoseT > 0) return true;
+    if (!this.grounded) return false;
+    if (Math.abs(this.platformRideVx) >= 150) return true;
+    return Math.abs(this.pvx) > 320;
+  }
+
   private currentHeroAction(): HeroAction {
+    if (this.hurtPoseT > 0) return "hurt";
     if (this.attackT > 0) {
       if (this.grounded && Math.abs(this.pvx) <= 22) return "standShoot";
       return "shoot";
     }
+    if (this.isHeroDashing()) return "dash";
+    if (this.isHeroHovering()) return "hover";
     if (!this.grounded) return "jump";
     if (this.landPoseT > 0) return "jump";
     const spd = Math.abs(this.pvx);
@@ -6367,10 +6398,6 @@ export class GameEngine {
 
   private currentHeroSheet(): HTMLImageElement | HTMLCanvasElement | undefined {
     const ch = this.character;
-    if (this.hurtPoseT > 0) {
-      const hurt = ch === "grok" ? this.imgs.grokHurt : this.imgs.goblinHurt;
-      if (hurt) return hurt;
-    }
     const action = this.currentHeroAction();
     if (action === "jump" && ch === "goblin" && this.jumpVertical) {
       const vertical = this.imgs.goblinJumpVertical;
@@ -6386,6 +6413,9 @@ export class GameEngine {
     if (action === "shoot") {
       return this.imgs[ch === "grok" ? "grokAttack" : "goblinAttack"] ?? this.imgs[heroImgKey(ch, "run")];
     }
+    if (action === "hover") return this.imgs[heroImgKey(ch, "jump")] ?? this.imgs[heroImgKey(ch, "idle")];
+    if (action === "dash") return this.imgs[heroImgKey(ch, "run")] ?? this.imgs[heroImgKey(ch, "idle")];
+    if (action === "hurt") return this.imgs[heroImgKey(ch, "idle")] ?? this.imgs[heroImgKey(ch, "run")];
     return this.imgs[heroImgKey(ch, "idle")] ?? this.imgs[heroImgKey(ch, "run")];
   }
 
@@ -6408,7 +6438,7 @@ export class GameEngine {
     }
 
     if (this.hurtPoseT > 0) {
-      this.frame = Math.min(3, Math.floor((1 - this.hurtPoseT / 0.38) * 4));
+      this.frame = Math.min(7, Math.floor((1 - this.hurtPoseT / 0.38) * 8));
       return;
     }
 
@@ -6420,6 +6450,16 @@ export class GameEngine {
       return;
     }
 
+    const action = this.currentHeroAction();
+    if (action === "hover") {
+      this.frame = Math.floor(this.anim * 10) % 8;
+      return;
+    }
+    if (action === "dash") {
+      this.frame = Math.floor(this.anim * 16) % 8;
+      return;
+    }
+
     if (!this.grounded) {
       if (this.airTime < 0.055) {
         this.frame = 0;
@@ -6427,11 +6467,6 @@ export class GameEngine {
       }
       if (this.airTime < 0.11) {
         this.frame = 1;
-        return;
-      }
-      // Jump v4: frames 2–3 are the compact tucked heroic pose used on rise and jetpack hover.
-      if (this.jetpacking) {
-        this.frame = 2 + (Math.floor(this.anim * 5) % 2);
         return;
       }
       const vyTh = 90;
@@ -6476,7 +6511,7 @@ export class GameEngine {
         this.landSquash,
         this.currentHeroSheet() ?? sheet,
       );
-      const pivot = heroJumpPivot(this.character, this.frame);
+      const pivot = heroJumpPivot(this.character, this.frame, this.currentHeroAction());
       const originX = jumpPose.cellLeft + pivot.x * jumpPose.frameW * jumpPose.scale;
       const originY = jumpPose.cellTop + pivot.y * jumpPose.frameH * jumpPose.scale;
       const dx = muzzle.x - originX;
@@ -6515,17 +6550,11 @@ export class GameEngine {
         drawHeroActionFrame(ctx, sheet, frame, pose, flip);
         return;
       }
-      const pivot = heroJumpPivot(this.character, frame);
+      const pivot = heroJumpPivot(this.character, frame, this.currentHeroAction());
       ctx.save();
       applyHeroJumpTransform(ctx, pose, flip, tilt, pivot);
-      if (flames && this.character === "grok") {
-        drawGrokJumpFlamesLocal(ctx, pose, {
-          time: this.time,
-          vy: this.pvy,
-          jetpacking: this.jetpacking,
-          grounded: this.grounded,
-          frame,
-        });
+      if (flames) {
+        drawGrokJumpFlamesLocal(ctx, pose, this.jumpFlameState());
       }
       drawHeroActionFrameLocal(ctx, sheet, frame, pose);
       ctx.restore();
@@ -6540,6 +6569,8 @@ export class GameEngine {
     this.ghostAcc += dt;
     const wantGhost =
       this.jetpacking ||
+      this.isHeroHovering() ||
+      this.isHeroDashing() ||
       speed > 210 ||
       (!this.grounded && this.pvy > 260) ||
       this.overloadT > 0;
@@ -6628,6 +6659,11 @@ export class GameEngine {
         g.action === "jump" && this.character === "goblin" && g.jumpVertical
           ? (this.imgs.goblinJumpVertical ?? this.imgs[heroImgKey(this.character, "jump")])
           : (this.imgs[heroImgKey(this.character, g.action)] ??
+            (g.action === "hover"
+              ? this.imgs[heroImgKey(this.character, "jump")]
+              : g.action === "dash"
+                ? this.imgs[heroImgKey(this.character, "run")]
+                : undefined) ??
             (g.air
               ? this.imgs[heroImgKey(this.character, "jump")]
               : g.running
@@ -6665,7 +6701,9 @@ export class GameEngine {
     ctx.restore();
 
     if (this.hurtFlash <= 0 || Math.floor(this.time * 20) % 2 === 0) {
-      const jumping = this.currentHeroAction() === "jump" || Math.abs(this.jumpTilt) > 0.001;
+      const actionNow = this.currentHeroAction();
+      const jumping =
+        actionNow === "jump" || actionNow === "hover" || Math.abs(this.jumpTilt) > 0.001;
       ctx.save();
       if (this.gravFlip) {
         const icx = dx + dw * 0.5;
@@ -6685,7 +6723,7 @@ export class GameEngine {
         this.facing < 0,
         0,
         jumping ? this.jumpTilt : 0,
-        jumping && this.character === "grok" && !this.gravFlip,
+        jumping && !this.gravFlip,
       );
       ctx.restore();
       if (this.gravFlip) {
