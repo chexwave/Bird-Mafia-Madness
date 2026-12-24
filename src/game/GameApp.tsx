@@ -2,6 +2,7 @@ import { asset } from "./asset";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
 import { gameAudio } from "./audio";
+import { AudioControls } from "./AudioControls";
 import { CAMPAIGN } from "./campaign";
 import {
   HEX_CARD,
@@ -144,7 +145,6 @@ export function GameApp() {
   const [opTab, setOpTab] = useState(1);
   const [saveTick, setSaveTick] = useState(0);
   const [hud, setHud] = useState<HudState>(emptyHud);
-  const [muted, setMuted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
   const [showCliff, setShowCliff] = useState(false);
@@ -200,7 +200,6 @@ export function GameApp() {
       input.clear();
       void gameAudio.unlock();
       void gameAudio.preload().catch(() => {});
-      gameAudio.setMuted(muted);
       const eng = await bootEngine();
       if (!eng) throw new Error("Canvas not ready");
       eng.startLevel(ch, lvl, keepProgress);
@@ -221,17 +220,14 @@ export function GameApp() {
   const onTitlePlay = () => {
     // Never block the title CTA on audio. Android decode can freeze the
     // main thread and a thrown AudioContext would leave the player stuck.
-    void gameAudio.unlock();
+    void gameAudio.unlock().then(() => {
+      gameAudio.play("sfx_ui_confirm", { volume: 0.7, vary: false });
+      gameAudio.playMusic("theme");
+    });
     setScreen("intro");
-    void gameAudio
-      .preload()
-      .then(() => {
-        gameAudio.play("confirm");
-        gameAudio.playMusic("title");
-      })
-      .catch(() => {
-        /* audio optional */
-      });
+    void gameAudio.preload().catch(() => {
+      /* audio optional */
+    });
   };
 
   // Sandbox / conversation preview: ?play=1 auto-boots (optional &lvl=N, 1-based)
@@ -282,11 +278,11 @@ export function GameApp() {
     return () => cancelAnimationFrame(id);
   }, [showCliff, bootEngine]);
 
-  const toggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    gameAudio.setMuted(next);
-  };
+  useEffect(() => {
+    if (screen === "title" || screen === "intro" || screen === "character" || screen === "levels") {
+      if (gameAudio.isUnlocked()) gameAudio.playMusic("theme");
+    }
+  }, [screen]);
 
   const inPlay =
     screen === "playing" || screen === "paused" || screen === "dead" || screen === "win";
@@ -350,11 +346,11 @@ export function GameApp() {
         <FullOverlay fill>
           <IntroCutscene
             onSkip={() => {
-              gameAudio.play("confirm");
+              gameAudio.play("sfx_ui_confirm", { volume: 0.65, vary: false });
               setScreen("character");
             }}
             onDone={() => {
-              gameAudio.play("confirm");
+              gameAudio.play("sfx_ui_confirm", { volume: 0.65, vary: false });
               setScreen("character");
             }}
           />
@@ -366,11 +362,14 @@ export function GameApp() {
             selected={character}
             onSelect={(c) => {
               setCharacter(c);
-              gameAudio.play("select");
+              gameAudio.play("sfx_ui_select", { volume: 0.55, vary: false });
             }}
-            onBack={() => setScreen("intro")}
+            onBack={() => {
+              gameAudio.play("sfx_ui_back", { volume: 0.55, vary: false });
+              setScreen("intro");
+            }}
             onNext={() => {
-              gameAudio.play("confirm");
+              gameAudio.play("sfx_ui_confirm", { volume: 0.65, vary: false });
               setScreen("levels");
             }}
           />
@@ -386,10 +385,16 @@ export function GameApp() {
             refresh={saveTick}
             onSelect={(i) => {
               setLevelIdx(i);
-              gameAudio.play("select");
+              gameAudio.play("sfx_ui_select", { volume: 0.55, vary: false });
             }}
-            onBack={() => setScreen("character")}
-            onPlay={() => void startGame(character, levelIdx, false)}
+            onBack={() => {
+              gameAudio.play("sfx_ui_back", { volume: 0.55, vary: false });
+              setScreen("character");
+            }}
+            onPlay={() => {
+              gameAudio.play("sfx_ui_confirm", { volume: 0.7, vary: false });
+              void startGame(character, levelIdx, false);
+            }}
             loading={loading}
           />
         </FullOverlay>
@@ -400,6 +405,7 @@ export function GameApp() {
             level={CAMPAIGN[levelIdx]!}
             onGo={() => {
               if (briefWipe) return;
+              gameAudio.play("sfx_ui_confirm", { volume: 0.7, vary: false });
               setBriefWipe(true);
               window.setTimeout(() => {
                 engineRef.current?.setPaused(false, true);
@@ -422,10 +428,6 @@ export function GameApp() {
                 onClick: () => engineRef.current?.setPaused(false),
               },
               {
-                label: muted ? "Unmute" : "Mute",
-                onClick: toggleMute,
-              },
-              {
                 label: "Restart Level",
                 onClick: () => void startGame(character, levelIdx, true),
               },
@@ -435,18 +437,20 @@ export function GameApp() {
                   engineRef.current?.stop();
                   input.clear();
                   setScreen("levels");
-                  gameAudio.playMusic("title");
+                  gameAudio.play("sfx_ui_back", { volume: 0.55, vary: false });
+                  gameAudio.playMusic("theme");
                 },
               },
             ]}
           >
+            <AudioControls />
             <PauseKit
               hud={hud}
               weapon={pauseWeapon ?? hud.weapon}
               onWeapon={(id) => {
                 setPauseWeapon(id);
                 input.setTouch({ weaponPick: id });
-                gameAudio.play("select", { volume: 0.45 });
+                gameAudio.play("sfx_ui_select", { volume: 0.45, vary: false });
               }}
             />
           </OverlayCard>
@@ -477,7 +481,8 @@ export function GameApp() {
                   engineRef.current?.stop();
                   input.clear();
                   setScreen("levels");
-                  gameAudio.playMusic("title");
+                  gameAudio.play("sfx_ui_back", { volume: 0.55, vary: false });
+                  gameAudio.playMusic("theme");
                 },
               },
             ]}
@@ -499,7 +504,13 @@ export function GameApp() {
                         input.clear();
                         const next = levelIdx + 1;
                         setOpTab(CAMPAIGN[next]?.operation ?? 1);
-                        void startGame(character, next, true);
+                        gameAudio.play("sfx_ui_confirm", { volume: 0.65, vary: false });
+                        if (CAMPAIGN[levelIdx]?.boss) {
+                          gameAudio.playVanTheft();
+                          window.setTimeout(() => void startGame(character, next, true), 1100);
+                        } else {
+                          void startGame(character, next, true);
+                        }
                       },
                     },
                   ]
@@ -520,7 +531,8 @@ export function GameApp() {
                   input.clear();
                   setSaveTick((n) => n + 1);
                   setScreen("levels");
-                  gameAudio.playMusic("title");
+                  gameAudio.play("sfx_ui_back", { volume: 0.55, vary: false });
+                  gameAudio.playMusic("theme");
                 },
               },
             ]}
@@ -818,7 +830,10 @@ function IntroCutscene({
               type="button"
               onClick={() => {
                 if (isLast) onDone();
-                else setBeat((b) => b + 1);
+                else {
+                  gameAudio.play("sfx_ui_select", { volume: 0.55, vary: false });
+                  setBeat((b) => b + 1);
+                }
               }}
               className="min-h-12 flex-1 rounded-xl border border-primary bg-primary/30 px-4 py-3 text-sm font-bold"
             >
@@ -866,6 +881,14 @@ function TitleScreen({
       {showCliff && (
         <div className="title-content">
           <div className="title-bottom">
+            <div
+              className="title-audio stagger-item"
+              onPointerDown={() => {
+                void gameAudio.unlock().then(() => gameAudio.playMusic("theme"));
+              }}
+            >
+              <AudioControls compact />
+            </div>
             <button
               type="button"
               onClick={onPlay}
@@ -1078,8 +1101,13 @@ function LevelSelect({
             <button
               key={o.id}
               type="button"
-              disabled={!open}
+              aria-disabled={!open}
               onClick={() => {
+                if (!open) {
+                  gameAudio.play("sfx_ui_deny", { volume: 0.6, vary: false });
+                  return;
+                }
+                gameAudio.play("sfx_ui_select", { volume: 0.5, vary: false });
                 onOpTab(o.id);
                 onSelect((o.id - 1) * 10);
               }}
