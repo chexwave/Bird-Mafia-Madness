@@ -191,12 +191,66 @@ const OP1_UNLOCK: EnemyId[][] = [
   ["pigeon", "crow", "hawk"],
 ];
 
+/** Op 2 brings the Armored Crow back on L1, then opens the rest of the flock. */
+const OP2_MIX: EnemyId[][] = [
+  ["pigeon", "crow"],
+  ["pigeon", "crow", "hawk"],
+  ["crow", "hawk", "magpie"],
+  ["pigeon", "crow", "magpie", "seagull"],
+  ["crow", "hawk", "seagull", "pelican"],
+  ["pigeon", "crow", "hawk", "magpie", "seagull", "pelican"],
+  ["crow", "hawk", "magpie", "pelican"],
+  ["pigeon", "crow", "seagull", "pelican"],
+  ["crow", "hawk", "magpie", "seagull", "pelican"],
+  ["pigeon", "crow", "hawk"],
+];
+
+/** Op 3 keeps Crow in every room and rotates the supporting cast. */
+const OP3_MIX: EnemyId[][] = [
+  ["pigeon", "crow", "hawk"],
+  ["crow", "hawk", "magpie"],
+  ["pigeon", "crow", "seagull"],
+  ["crow", "magpie", "pelican"],
+  ["hawk", "seagull", "pelican", "crow"],
+  ["pigeon", "crow", "hawk", "magpie", "seagull", "pelican"],
+  ["crow", "hawk", "seagull", "magpie"],
+  ["pigeon", "crow", "pelican", "hawk"],
+  ["crow", "magpie", "seagull", "pelican"],
+  ["crow", "hawk", "magpie"],
+];
+
+/**
+ * Ops 4–10: each L1–L9 mix is unique per slot, then rotated by operation so
+ * later canyons never repeat the same four-bird cycle.
+ */
+const LATE_MIX: EnemyId[][] = [
+  ["pigeon", "crow", "hawk"],
+  ["crow", "hawk", "magpie"],
+  ["pigeon", "magpie", "seagull"],
+  ["crow", "seagull", "pelican"],
+  ["hawk", "magpie", "pelican"],
+  ["pigeon", "crow", "hawk", "magpie", "seagull", "pelican"],
+  ["crow", "hawk", "seagull", "pelican"],
+  ["pigeon", "crow", "magpie", "pelican"],
+  ["hawk", "magpie", "seagull", "pelican", "crow"],
+  ["crow", "hawk", "seagull"],
+];
+
+function rotateMix(mix: EnemyId[], operation: number): EnemyId[] {
+  if (mix.length <= 1) return mix;
+  const shift = Math.max(0, operation - 4) % mix.length;
+  if (shift === 0) return mix;
+  return [...mix.slice(shift), ...mix.slice(0, shift)];
+}
+
 export function kindsForSlot(operation: number, slot: number): EnemyId[] {
   const s = Math.max(0, Math.min(9, slot));
   if (operation <= 1) return OP1_UNLOCK[s]!;
-  // Later operations keep the same introductions, then open the full roster sooner.
-  if (s <= 1) return OP1_UNLOCK[Math.min(5, s + 2)]!;
-  return OP1_UNLOCK[Math.min(8, s + 1)]!;
+  if (operation === 2) return OP2_MIX[s]!;
+  if (operation === 3) return OP3_MIX[s]!;
+  const base = LATE_MIX[s]!;
+  const rotated = rotateMix(base, operation);
+  return rotated.includes("crow") ? rotated : (["crow", ...rotated] as EnemyId[]);
 }
 
 /** How many birds may actively attack the player at once. */
@@ -211,8 +265,8 @@ export function archetypeOf(id: EnemyId | undefined): EnemyArchetype {
 
 /**
  * Tag authored birds with a progressive roster mix.
- * Keeps the authored count — no extra spam — and guarantees the newest
- * unlocked type appears at least once from the second bird onward.
+ * Keeps the authored count — no extra spam — and guarantees Crow returns
+ * from Operation 2 onward. Op 1 L1 stays pigeons-only.
  */
 export function assignEnemyKinds<T extends { hp: number; vx: number }>(
   birds: T[],
@@ -220,11 +274,22 @@ export function assignEnemyKinds<T extends { hp: number; vx: number }>(
   slot: number,
 ): Array<T & { kind: EnemyId; hp: number }> {
   const kinds = kindsForSlot(operation, slot);
-  const newest = kinds[kinds.length - 1]!;
+  const offset = (operation * 3 + slot * 2) % Math.max(1, kinds.length);
+  const assigned = birds.map((_, i) => kinds[(i + offset) % kinds.length]!);
+  if (operation <= 1 && slot === 0) {
+    assigned.fill("pigeon");
+  } else if (operation >= 2 && kinds.includes("crow") && assigned.length) {
+    const at = assigned.indexOf("crow");
+    if (at > 0) {
+      const swap = assigned[0]!;
+      assigned[0] = "crow";
+      assigned[at] = swap;
+    } else if (at < 0) {
+      assigned[0] = "crow";
+    }
+  }
   return birds.map((b, i) => {
-    let kind = kinds[i % kinds.length]!;
-    if (i === 1 && kinds.length > 1) kind = newest;
-    if (slot === 0) kind = "pigeon";
+    const kind = assigned[i]!;
     const arch = archetypeOf(kind);
     const opScale = 1 + Math.max(0, operation - 1) * 0.12;
     const hp = Math.max(arch.hp, Math.round(b.hp * (kind === "pigeon" ? 1 : 1.05) * opScale));

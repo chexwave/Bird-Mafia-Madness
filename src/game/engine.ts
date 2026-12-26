@@ -142,6 +142,29 @@ import {
   maxConcurrentAggro,
   type EnemyId,
 } from "./enemyRoster";
+import {
+  HITSTOP_HEAVY,
+  HITSTOP_KO,
+  HITSTOP_PHASE,
+  WHITE_FLASH,
+  STOMP_STUN,
+  STOMP_BOUNCE,
+  OVERDRIVE_TIME,
+  HEAT_PER_HIT,
+  HEAT_PER_STOMP,
+  HEAT_PER_BREAK,
+  HEAT_PER_REFLECT,
+  perfectShieldWindow,
+  reflectDamageMul,
+  heatMultiplier,
+  isHeavyHit,
+  weaponCounter,
+  stompDamage,
+  dropBoost,
+  formatDamage,
+  type FloatPop,
+  type BurstRing,
+} from "./combat";
 
 const LEVELS = CAMPAIGN;
 
@@ -458,6 +481,16 @@ export class GameEngine {
   private geyserRiseKey: string | null = null;
   private shieldAudioOn = false;
   private shieldHitCd = 0;
+  /** Seconds since Shield was raised this hold. Perfect Reflect uses this window. */
+  private shieldAge = 99;
+  private hitstopFrames = 0;
+  private birdUid = 1;
+  private heatCombo = 0;
+  private heat = 0;
+  private overdriveT = 0;
+  private heatReady = false;
+  private pops: FloatPop[] = [];
+  private burstRings: BurstRing[] = [];
   /** Ignore jump-cut / jetpack so a bounce pad can finish its arc */
   private springLock = 0;
   private jumpRings: { x: number; y: number; life: number; max: number }[] = [];
@@ -827,6 +860,7 @@ export class GameEngine {
     this.shield = Math.max(this.shield, this.maxShield * 0.4);
     this.shielding = false;
     this.shieldRegenAcc = 0;
+    this.resetCombatJuice();
     this.cbs.onScreen("playing");
     gameAudio.stopJetpack(false);
     gameAudio.playStageMusic(this.level);
@@ -844,11 +878,13 @@ export class GameEngine {
       })),
     );
     this.coins = L.coins.map((c, i) => ({ ...c, collected: false, bob: i * 0.4 }));
+    this.birdUid = 1;
     this.birds = L.birds.map((b) => {
       const kind = (b.kind ?? "pigeon") as EnemyId;
       const arch = archetypeOf(kind);
       const scale = BIRD_SCALE * arch.visual.scale;
       const hp = Math.max(1, b.hp || arch.hp);
+      const guard = arch.behavior === "shield" ? 3 : 0;
       return {
         ...b,
         kind,
@@ -863,10 +899,16 @@ export class GameEngine {
         homeY: b.y,
         facing: b.vx >= 0 ? 1 : -1,
         fireCd: 0.4 + Math.random() * 0.8,
-        guard: arch.behavior === "shield" ? 3 : 0,
+        guard,
+        guardMax: guard,
         windup: 0,
+        uid: this.birdUid++,
+        stun: 0,
+        knockVx: 0,
+        knockVy: 0,
       };
     });
+    this.resetCombatJuice();
     this.ammoPickups = L.ammo.map((a) => ({ ...a, collected: false }));
     this.supplyPads = (L.supplyPads ?? []).map((p) => ({
       ...p,
@@ -941,6 +983,7 @@ export class GameEngine {
     this.geyserRiseKey = null;
     this.shieldAudioOn = false;
     this.shieldHitCd = 0;
+    this.shieldAge = 99;
     gameAudio.stopJetpack(false);
     this.jumpRings = [];
     this.jumpTilt = 0;
@@ -1010,6 +1053,8 @@ export class GameEngine {
     if (this.overloadT > 0) buffs.push("OVR");
     if (this.rapidT > 0) buffs.push("RPD");
     if (this.neonAmp > 0) buffs.push(`NEON ×${this.neonAmp}`);
+    if (this.overdriveT > 0) buffs.push("OVERDRIVE");
+    const heatMul = heatMultiplier(this.heatCombo);
     this.cbs.onHud({
       score: this.score,
       coins: this.coinCount,
@@ -1051,6 +1096,12 @@ export class GameEngine {
         hasLevelChaos(this.save, (op.id - 1) * 10 + slot + 1),
       ),
       activeBuffs: buffs,
+      heatMul,
+      heat: this.heat,
+      heatCombo: this.heatCombo,
+      overdrive: this.overdriveT > 0,
+      overdriveT: this.overdriveT,
+      heatReady: this.heatReady,
     });
   }
 
@@ -1060,7 +1111,14 @@ export class GameEngine {
     this.last = now;
     this.acc += raw;
     while (this.acc >= FIXED_DT) {
-      if (!this.paused && !this.dead && !this.won) this.fixedUpdate(FIXED_DT);
+      if (!this.paused && !this.dead && !this.won) {
+        if (this.hitstopFrames > 0) {
+          this.hitstopFrames -= 1;
+          this.tickHitstop(FIXED_DT);
+        } else {
+          this.fixedUpdate(FIXED_DT);
+        }
+      }
       this.acc -= FIXED_DT;
     }
     this.draw();
@@ -1117,6 +1175,7 @@ export class GameEngine {
     if (this.shieldHitCd > 0) this.shieldHitCd = Math.max(0, this.shieldHitCd - dt);
     if (this.beamActive > 0) this.beamActive -= dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 8);
+    this.tickCombatJuice(dt);
 
     this.tickMovingAndBlink(dt);
     if (this.dropLock > 0) this.dropLock = Math.max(0, this.dropLock - dt);
@@ -2418,6 +2477,8 @@ export class GameEngine {
   private updateShield(dt: number, hold: boolean) {
     const want = hold && this.shield > 0.02;
     if (want) {
+      if (!this.shielding) this.shieldAge = 0;
+      else this.shieldAge += dt;
       if (!this.shieldAudioOn) {
         gameAudio.play("sfx_shield_up", { volume: 0.58, vary: false });
         this.shieldAudioOn = true;
@@ -2434,6 +2495,7 @@ export class GameEngine {
     } else {
       this.shielding = false;
       this.shieldAudioOn = false;
+      this.shieldAge = 99;
       // 20% of max (1s) every 2s → 0.5 shield-seconds per real second
       if (this.shield < this.maxShield) {
         this.shieldRegenAcc += dt;
@@ -2462,11 +2524,12 @@ export class GameEngine {
     }
     this.ammo -= cost;
     this.stamina -= stamCost;
-    const cdScale = this.passives.fireMul * (this.rapidT > 0 ? 0.5 : 1);
+    const od = this.overdriveT > 0;
+    const cdScale = this.passives.fireMul * (this.rapidT > 0 ? 0.5 : 1) * (od ? 0.67 : 1);
     this.fireCd = (this.weapon === "charge" ? 0.45 : w.cooldown) * cdScale;
-    const dmgMul = this.passives.dmgMul * (this.overloadT > 0 ? 2 : 1);
+    const dmgMul = this.passives.dmgMul * (this.overloadT > 0 ? 2 : 1) * (od ? 1.5 : 1);
     const forceHoming = this.homingBurst > 0 || this.weapon === "homing";
-    const pierce = Math.random() < this.passives.pierce;
+    const pierce = od || Math.random() < this.passives.pierce;
     if (this.attackT <= 0) this.shootAnim = 0;
     // Hold the fire pose through the weapon cooldown so tap/hold FIRE stays planted.
     this.attackT = Math.max(0.3, this.fireCd);
@@ -2488,7 +2551,7 @@ export class GameEngine {
         this.lasers.push({
           x: ox, y: oy + i * 6, w: 18, h: 6,
           vx: aim.vx, vy: aim.vy + i * 95, life: 0.7, dmg: w.dmg * dmgMul,
-          color: "#39ff9a", fromPlayer: true, homing: forceHoming, pierce,
+          color: od ? "#7ef9ff" : "#39ff9a", fromPlayer: true, homing: forceHoming, pierce, weapon: this.weapon,
         });
       }
     } else if (this.weapon === "beam") {
@@ -2496,13 +2559,13 @@ export class GameEngine {
       this.lasers.push({
         x: ox, y: oy - 2, w: 90, h: 10,
         vx: aim.vx * 1.15, vy: aim.vy, life: 0.22, dmg: w.dmg * dmgMul,
-        color: "#00f0ff", fromPlayer: true, homing: forceHoming, pierce,
+        color: od ? "#ff2bd6" : "#00f0ff", fromPlayer: true, homing: forceHoming, pierce, weapon: this.weapon,
       });
     } else if (this.weapon === "homing") {
       this.lasers.push({
         x: ox, y: oy, w: 16, h: 16,
         vx: aim.vx, vy: aim.vy - 30, life: 1.6, dmg: w.dmg * dmgMul,
-        color: "#c77dff", fromPlayer: true, homing: true, pierce,
+        color: od ? "#ffcc33" : "#c77dff", fromPlayer: true, homing: true, pierce, weapon: this.weapon,
       });
     } else if (this.weapon === "charge") {
       const p = this.weaponCharge;
@@ -2510,7 +2573,7 @@ export class GameEngine {
         x: ox, y: oy - 4, w: 28 + p * 40, h: 10 + p * 8,
         vx: aim.vx * (0.85 + p * 0.3), vy: aim.vy,
         life: 0.35 + p * 0.2, dmg: Math.ceil(w.dmg * chargeMul * dmgMul),
-        color: p > 0.85 ? "#ffffff" : "#ffcc33", fromPlayer: true, homing: forceHoming, pierce,
+        color: p > 0.85 ? "#ffffff" : od ? "#ff2bd6" : "#ffcc33", fromPlayer: true, homing: forceHoming, pierce, weapon: this.weapon,
       });
       this.fx.muzzle(ox, oy, p > 0.85 ? "#ffffff" : "#ffcc33", dir);
       this.fx.sparks(ox, oy, "#ffcc33", 6 + Math.floor(p * 8), dir > 0 ? 0 : Math.PI, 0.7);
@@ -2524,7 +2587,7 @@ export class GameEngine {
           x: this.px + 20, y: this.py + 28, w: 14, h: 14,
           vx: Math.cos(a) * w.speed * this.passives.bulletMul,
           vy: Math.sin(a) * w.speed * this.passives.bulletMul,
-          life: 0.45, dmg: w.dmg * dmgMul, color: "#ff2bd6", fromPlayer: true, nova: true, pierce,
+          life: 0.45, dmg: w.dmg * dmgMul, color: od ? "#ffcc33" : "#ff2bd6", fromPlayer: true, nova: true, pierce, weapon: this.weapon,
         });
       }
       this.fx.muzzle(this.px + 26, this.py + 30, "#ff2bd6", dir);
@@ -2535,13 +2598,13 @@ export class GameEngine {
       this.lasers.push({
         x: ox, y: oy, w: 14, h: 14,
         vx: aim.vx, vy: aim.vy - 80, life: 1.8, dmg: w.dmg * dmgMul,
-        color: "#00f0ff", fromPlayer: true, bounces: 3, homing: forceHoming, pierce,
+        color: od ? "#ff2bd6" : "#00f0ff", fromPlayer: true, bounces: 3, homing: forceHoming, pierce, weapon: this.weapon,
       });
     } else {
       this.lasers.push({
         x: ox, y: oy, w: 22, h: 8,
         vx: aim.vx, vy: aim.vy, life: 0.85, dmg: w.dmg * dmgMul,
-        color: "#ff2bd6", fromPlayer: true, homing: forceHoming, pierce,
+        color: od ? "#00f0ff" : "#ff2bd6", fromPlayer: true, homing: forceHoming, pierce, weapon: this.weapon,
       });
     }
     if (this.weapon !== "charge" && this.weapon !== "nova") {
@@ -2562,14 +2625,318 @@ export class GameEngine {
     this.emitHud();
   }
 
+  private resetCombatJuice() {
+    this.hitstopFrames = 0;
+    this.heatCombo = 0;
+    this.heat = 0;
+    this.overdriveT = 0;
+    this.heatReady = false;
+    this.pops = [];
+    this.burstRings = [];
+    this.shieldAge = 99;
+  }
+
+  private addHitstop(frames: number) {
+    this.hitstopFrames = Math.max(this.hitstopFrames, frames);
+  }
+
+  private tickHitstop(dt: number) {
+    this.tickCombatJuice(dt);
+    this.fx.update(dt);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 8);
+    for (const b of this.birds) {
+      if (b.hitFlash && b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
+    }
+    if (this.boss && this.boss.flash > 0) this.boss.flash = Math.max(0, this.boss.flash - dt);
+  }
+
+  private tickCombatJuice(dt: number) {
+    if (this.overdriveT > 0) {
+      this.overdriveT = Math.max(0, this.overdriveT - dt);
+      if (this.overdriveT <= 0) {
+        this.heat = 0;
+        this.heatReady = false;
+        this.heatCombo = 0;
+      }
+    }
+    for (const p of this.pops) {
+      p.life -= dt;
+      p.y += p.vy * dt;
+      p.vy *= 0.96;
+    }
+    this.pops = this.pops.filter((p) => p.life > 0);
+    for (const r of this.burstRings) r.life -= dt;
+    this.burstRings = this.burstRings.filter((r) => r.life > 0);
+  }
+
+  private popDamage(x: number, y: number, dmg: number, crit = false) {
+    this.pops.push({
+      x: x + (Math.random() - 0.5) * 10,
+      y,
+      vy: crit ? -78 : -62,
+      text: formatDamage(dmg),
+      color: crit ? "#ffcc33" : "#ffffff",
+      life: crit ? 0.72 : 0.55,
+      max: crit ? 0.72 : 0.55,
+      crit,
+    });
+    if (crit) this.popCallout(x, y - 16, "CRIT!", "#ffcc33");
+  }
+
+  private popCallout(x: number, y: number, text: string, color: string) {
+    this.pops.push({
+      x,
+      y,
+      vy: -48,
+      text,
+      color,
+      life: 0.62,
+      max: 0.62,
+      callout: true,
+    });
+  }
+
+  private bumpHeat(amount: number) {
+    if (this.overdriveT > 0) return;
+    this.heatCombo += 1;
+    this.heat = Math.min(1, this.heat + amount);
+    if (this.heat >= 1) {
+      this.heatReady = true;
+      this.startOverdrive();
+    }
+  }
+
+  private resetHeat() {
+    this.heatCombo = 0;
+    if (this.overdriveT <= 0) {
+      this.heat = 0;
+      this.heatReady = false;
+    }
+  }
+
+  private startOverdrive() {
+    if (this.overdriveT > 0) return;
+    this.overdriveT = OVERDRIVE_TIME;
+    this.heat = 1;
+    this.heatReady = false;
+    this.powerPulse = Math.max(this.powerPulse, 0.45);
+    this.chromPulse = Math.max(this.chromPulse, 0.28);
+    gameAudio.play("sfx_power_seed", { volume: 0.78, vary: false });
+    this.popCallout(this.px + PLAYER_W * 0.5, this.py - 8, "NEON OVERDRIVE", "#ff2bd6");
+    this.emitHud();
+  }
+
+  tapHeat() {
+    if (this.heatReady || this.heat >= 1) this.startOverdrive();
+  }
+
+  private knockBird(b: Bird, dirX: number, dirY: number, force: number) {
+    const len = Math.hypot(dirX, dirY) || 1;
+    b.knockVx = (dirX / len) * force;
+    b.knockVy = (dirY / len) * force * 0.55 - 40;
+  }
+
+  private breakSeagullGuard(b: Bird) {
+    if ((b.guardMax ?? 0) <= 0 || b.guardBroken) return;
+    b.guardBroken = true;
+    b.guard = 0;
+    b.stun = Math.max(b.stun ?? 0, STOMP_STUN);
+    this.popCallout(b.x + b.w * 0.5, b.y - 6, "BREAK!", "#7ad7ff");
+    this.bumpHeat(HEAT_PER_BREAK);
+    this.addHitstop(HITSTOP_HEAVY);
+    this.shake = Math.max(this.shake, 4);
+    this.fx.sparks(b.x + b.w * 0.5, b.y + b.h * 0.4, "#7ad7ff", 12);
+    gameAudio.play("sfx_shield_break", { volume: 0.5 });
+  }
+
+  private applyLaserToBird(l: Laser, b: Bird) {
+    const arch = archetypeOf(b.kind);
+    const facing = b.facing ?? (b.vx >= 0 ? 1 : -1);
+    const fromFront = Math.sign(l.vx || 1) === -facing;
+    const weapon = l.weapon ?? this.weapon;
+    const bounced = (l.ricochets ?? 0) > 0 || (l.bounces != null && l.bounces < 3);
+    const counter = weaponCounter(weapon, b.kind, { bounced, nova: !!l.nova });
+    const heavy =
+      l.dmg >= 16 ||
+      !!l.nova ||
+      !!l.pierce ||
+      this.overloadT > 0 ||
+      this.overdriveT > 0 ||
+      !!l.reflected ||
+      counter.breakGuard;
+    let dmg = l.dmg * counter.mul;
+    let guarded = false;
+    if (counter.breakGuard && (b.guard ?? 0) > 0) {
+      this.breakSeagullGuard(b);
+    } else if (arch.behavior === "shield" && fromFront && !heavy && (b.guard ?? 0) > 0) {
+      b.guard = (b.guard ?? 0) - 1;
+      dmg = Math.max(0, l.dmg * 0.15);
+      guarded = true;
+      this.fx.hit(b.x + b.w * 0.5, b.y + b.h * 0.4, "#7ad7ff");
+      if ((b.guard ?? 0) <= 0) this.breakSeagullGuard(b);
+    }
+    const crit = !!l.crit || counter.crit || !!l.reflected;
+    if (crit) dmg *= 1.35;
+    b.hp -= dmg;
+    b.hitFlash = WHITE_FLASH;
+    this.knockBird(b, l.vx, l.vy, l.reflected ? 260 : 150);
+    if (!l.nova && !l.pierce) l.life = 0;
+    this.fx.hit(b.x + 20, b.y + 16, crit ? "#ffcc33" : l.color);
+    this.popDamage(b.x + b.w * 0.5, b.y, dmg, crit);
+    this.bumpHeat(l.reflected ? HEAT_PER_REFLECT : HEAT_PER_HIT);
+    gameAudio.play("sfx_enemy_hit", { volume: 0.48 });
+    const heavyHit = isHeavyHit(weapon, l.nova, l.pierce) || !!l.reflected || guarded;
+    if (heavyHit) {
+      this.addHitstop(HITSTOP_HEAVY);
+      this.shake = Math.max(this.shake, 3.5);
+    }
+    if (b.hp <= 0) {
+      this.killBird(b);
+      gameAudio.play("sfx_enemy_ko", { volume: 0.55 });
+    }
+  }
+
+  private shootPelicanBombs(l: Laser) {
+    if (l.life <= 0) return;
+    for (const bomb of this.lasers) {
+      if (bomb === l || bomb.fromPlayer || !bomb.grav || bomb.life <= 0) continue;
+      if (!aabb(l, bomb)) continue;
+      bomb.life = 0;
+      this.fx.burst(bomb.x + bomb.w * 0.5, bomb.y + bomb.h * 0.5, "#ff8a4a", 14);
+      this.fx.sparks(bomb.x, bomb.y, "#ffcc33", 10);
+      this.popCallout(bomb.x, bomb.y - 8, "POP!", "#ff8a4a");
+      gameAudio.play("sfx_crate_break", { volume: 0.5, rate: 1.15 });
+      if (!l.nova && !l.pierce) l.life = 0;
+      break;
+    }
+  }
+
+  private tryPerfectReflect(l: Laser): boolean {
+    if (this.shieldAge > perfectShieldWindow(this.character)) return false;
+    const mul = reflectDamageMul(this.character);
+    let tx = this.px + (this.facing >= 0 ? 220 : -220);
+    let ty = this.py;
+    if (l.ownerId === -1 && this.boss && !this.boss.dead) {
+      tx = this.boss.x + this.boss.w * 0.5;
+      ty = this.boss.y + this.boss.h * 0.5;
+    } else if (l.ownerId != null) {
+      const owner = this.birds.find((b) => !b.dead && b.uid === l.ownerId);
+      if (owner) {
+        tx = owner.x + owner.w * 0.5;
+        ty = owner.y + owner.h * 0.5;
+      }
+    }
+    const ang = Math.atan2(ty - (l.y + l.h * 0.5), tx - (l.x + l.w * 0.5));
+    const spd = Math.max(420, Math.hypot(l.vx, l.vy) * 1.25);
+    l.fromPlayer = true;
+    l.reflected = true;
+    l.crit = true;
+    l.pierce = true;
+    l.grav = undefined;
+    l.homing = true;
+    l.vx = Math.cos(ang) * spd;
+    l.vy = Math.sin(ang) * spd;
+    l.dmg = Math.max(4, l.dmg * mul);
+    l.life = Math.max(l.life, 1.1);
+    l.color = "#ffcc33";
+    l.w = Math.max(l.w, 16);
+    l.h = Math.max(l.h, 16);
+    l.weapon = this.weapon;
+    this.fx.hit(l.x, l.y, "#ffcc33");
+    this.fx.orbs(l.x, l.y, "#ffffff", 6, 90);
+    this.popCallout(this.px + PLAYER_W * 0.5, this.py - 4, "REFLECT!", "#ffcc33");
+    this.addHitstop(HITSTOP_HEAVY);
+    this.shake = Math.max(this.shake, 4.5);
+    this.bumpHeat(HEAT_PER_REFLECT);
+    gameAudio.play("sfx_shield_hit", { volume: 0.62, vary: false });
+    gameAudio.play("sfx_wpn_ricochet", { volume: 0.58, rate: 1.18 });
+    if (l.ownerId != null && l.ownerId > 0) {
+      const owner = this.birds.find((b) => !b.dead && b.uid === l.ownerId);
+      if (owner && (owner.guard ?? 0) > 0) this.breakSeagullGuard(owner);
+    }
+    return true;
+  }
+
+  private resolveBirdContact(b: Bird) {
+    if (!aabb(this.playerBox(), b)) return;
+    if (this.tryHeadStomp(b)) return;
+    if (this.shielding) {
+      if (this.shieldHitCd <= 0) {
+        gameAudio.play("sfx_shield_hit", { volume: 0.4 });
+        this.shieldHitCd = 0.18;
+      }
+      return;
+    }
+    if (this.invuln <= 0) {
+      const arch = archetypeOf(b.kind);
+      this.hurt(arch.contactDamage, -Math.sign(b.vx || b.facing || 1) * 200);
+    }
+  }
+
+  private tryHeadStomp(b: Bird): boolean {
+    const box = this.playerBox();
+    const feet = box.y + box.h;
+    const mid = b.y + b.h * 0.5;
+    const descending = this.pvy > 40;
+    const fromAbove = feet <= mid + 16 && box.y < b.y + b.h * 0.42;
+    if (!descending || !fromAbove) return false;
+    const arch = archetypeOf(b.kind);
+    const dmg = stompDamage(Math.max(2, arch.hp * 0.55), this.character);
+    b.hp -= dmg;
+    b.hitFlash = WHITE_FLASH;
+    b.stun = STOMP_STUN;
+    this.knockBird(b, b.x + b.w * 0.5 - (this.px + PLAYER_W * 0.5), 1, 120);
+    if ((b.guard ?? 0) > 0) this.breakSeagullGuard(b);
+    this.pvy = STOMP_BOUNCE * this.passives.jumpMul;
+    this.grounded = false;
+    this.invuln = Math.max(this.invuln, 0.28);
+    this.springLock = Math.max(this.springLock, 0.12);
+    if (this.character === "goblin") {
+      this.airJumpsUsed = Math.max(0, this.airJumpsUsed - 1);
+      this.jumpsLeft = Math.min(2, this.jumpsLeft + 1);
+    } else {
+      this.stamina = Math.min(this.maxStamina, this.stamina + 18);
+    }
+    this.popDamage(b.x + b.w * 0.5, b.y, dmg, this.character === "goblin");
+    this.popCallout(b.x + b.w * 0.5, b.y - 14, "STOMP!", "#39ff9a");
+    this.bumpHeat(HEAT_PER_STOMP);
+    this.addHitstop(HITSTOP_HEAVY);
+    this.shake = Math.max(this.shake, 3.5);
+    this.fx.hit(b.x + b.w * 0.5, b.y, "#39ff9a");
+    this.fx.jump(this.px + PLAYER_W * 0.5, feet, this.character === "goblin" ? "#39ff9a" : "#00f0ff");
+    gameAudio.play("sfx_land_heavy", { volume: 0.55, rate: 1.12 });
+    gameAudio.play("sfx_enemy_hit", { volume: 0.5 });
+    if (b.hp <= 0) {
+      this.killBird(b);
+      gameAudio.play("sfx_enemy_ko", { volume: 0.55 });
+    }
+    return true;
+  }
+
   private killBird(b: Bird) {
     if (b.dead) return;
     b.dead = true;
-    b.hitFlash = 0.15;
+    b.hitFlash = WHITE_FLASH;
     const arch = archetypeOf(b.kind);
-    this.score += arch.score;
-    this.fx.birdDeath(b.x + b.w * 0.5, b.y + b.h * 0.5);
-    if (Math.random() < arch.dropChance) {
+    const mul = heatMultiplier(this.heatCombo);
+    this.score += Math.round(arch.score * mul);
+    const cx = b.x + b.w * 0.5;
+    const cy = b.y + b.h * 0.5;
+    this.fx.birdDeath(cx, cy);
+    this.fx.feathers(cx, cy, arch.visual.body, arch.visual.accent, arch.visual.belly);
+    this.burstRings.push({
+      x: cx,
+      y: cy,
+      life: 0.28,
+      max: 0.28,
+      color: arch.visual.accent,
+      color2: arch.visual.belly,
+    });
+    this.popCallout(cx, cy - 18, "KO!", arch.visual.accent);
+    this.addHitstop(HITSTOP_KO);
+    this.shake = Math.max(this.shake, 5);
+    const boost = dropBoost(mul);
+    if (Math.random() < Math.min(0.85, arch.dropChance * boost)) {
       this.coins.push({
         x: b.x + b.w * 0.3,
         y: b.y,
@@ -2577,6 +2944,16 @@ export class GameEngine {
         h: 28,
         collected: false,
         bob: Math.random(),
+      });
+    }
+    if (Math.random() < Math.min(0.55, arch.dropChance * 0.55 * boost)) {
+      this.ammoPickups.push({
+        x: b.x + b.w * 0.15,
+        y: b.y + 8,
+        w: 26,
+        h: 26,
+        amount: 6 + mul * 2,
+        collected: false,
       });
     }
   }
@@ -2594,6 +2971,7 @@ export class GameEngine {
       color,
       fromPlayer: false,
       grav: grav || undefined,
+      ownerId: b.uid,
     });
     this.fx.muzzle(b.x + b.w * 0.5, b.y + b.h * 0.5, color, Math.sign(vx) || 1);
     gameAudio.play("sfx_enemy_shot", { volume: 0.38 });
@@ -2616,6 +2994,24 @@ export class GameEngine {
       if (b.dead) continue;
       const arch = archetypeOf(b.kind);
       if (b.hitFlash && b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.stun && b.stun > 0) b.stun = Math.max(0, b.stun - dt);
+      if (b.knockVx) {
+        b.x += b.knockVx * dt;
+        b.knockVx *= Math.max(0, 1 - 6 * dt);
+        if (Math.abs(b.knockVx) < 8) b.knockVx = 0;
+      }
+      if (b.knockVy) {
+        b.y += b.knockVy * dt;
+        b.knockVy *= Math.max(0, 1 - 5 * dt);
+        if (Math.abs(b.knockVy) < 8) b.knockVy = 0;
+      }
+      if (b.stun && b.stun > 0) {
+        b.windup = 0;
+        b.t += dt;
+        b.flap = 1 + Math.sin(b.t * 18) * 0.08;
+        this.resolveBirdContact(b);
+        continue;
+      }
       if (b.windup && b.windup > 0) b.windup = Math.max(0, b.windup - dt);
       b.fireCd = Math.max(0, (b.fireCd ?? 0) - dt);
       b.t += dt;
@@ -2738,18 +3134,13 @@ export class GameEngine {
 
       if (this.zapperT > 0 && aabb(this.playerBox(), b)) {
         b.hp -= 18 * dt;
-        b.hitFlash = 0.15;
+        b.hitFlash = WHITE_FLASH;
         if (b.hp <= 0) {
           this.killBird(b);
           gameAudio.play("sfx_enemy_ko", { volume: 0.5 });
         }
-      } else if (this.shielding && aabb(this.playerBox(), b)) {
-        if (this.shieldHitCd <= 0) {
-          gameAudio.play("sfx_shield_hit", { volume: 0.4 });
-          this.shieldHitCd = 0.18;
-        }
-      } else if (this.invuln <= 0 && !this.shielding && aabb(this.playerBox(), b)) {
-        this.hurt(arch.contactDamage, -Math.sign(b.vx || b.facing || 1) * 200);
+      } else {
+        this.resolveBirdContact(b);
       }
     }
   }
@@ -2829,7 +3220,17 @@ export class GameEngine {
       l.y += l.vy * dt;
       l.life -= dt;
 
-      this.fx.shotTrail(l.x + l.w * 0.5, l.y + l.h * 0.5, l.vx, l.vy, l.color, !!l.homing);
+      this.fx.shotTrail(
+        l.x + l.w * 0.5,
+        l.y + l.h * 0.5,
+        l.vx,
+        l.vy,
+        l.color,
+        !!l.homing || this.overdriveT > 0,
+      );
+      if (this.overdriveT > 0 && l.fromPlayer) {
+        this.fx.trail(l.x + l.w * 0.5, l.y + l.h * 0.5, l.vx, l.vy, "#ff2bd6", 1.35);
+      }
 
       // Ricochet off world bounds / floor-ish
       if (l.bounces != null && l.bounces > 0) {
@@ -2852,29 +3253,12 @@ export class GameEngine {
         for (const b of this.birds) {
           if (b.dead) continue;
           if (aabb(l, b)) {
-            const arch = archetypeOf(b.kind);
-            const facing = b.facing ?? (b.vx >= 0 ? 1 : -1);
-            const fromFront = Math.sign(l.vx || 1) === -facing;
-            const heavy = l.dmg >= 16 || !!l.nova || !!l.pierce || this.overloadT > 0;
-            let dmg = l.dmg;
-            if (arch.behavior === "shield" && fromFront && !heavy && (b.guard ?? 0) > 0) {
-              b.guard = (b.guard ?? 0) - 1;
-              dmg = Math.max(0, l.dmg * 0.15);
-              this.fx.hit(b.x + b.w * 0.5, b.y + b.h * 0.4, "#7ad7ff");
-            }
-            b.hp -= dmg;
-            b.hitFlash = 0.28;
-            if (!l.nova && !l.pierce) l.life = 0;
-            this.fx.hit(b.x + 20, b.y + 16, l.color);
-            gameAudio.play("sfx_enemy_hit", { volume: 0.48 });
-            if (b.hp <= 0) {
-              this.killBird(b);
-              gameAudio.play("sfx_enemy_ko", { volume: 0.55 });
-            }
+            this.applyLaserToBird(l, b);
           }
         }
+        this.shootPelicanBombs(l);
         if (this.boss && !this.boss.dead && aabb(l, this.boss)) {
-          this.damageBoss(l.dmg);
+          this.damageBoss(l.dmg, !!l.crit);
           if (!l.nova && !l.pierce) l.life = 0;
         }
         for (const p of this.platforms) {
@@ -2960,11 +3344,15 @@ export class GameEngine {
         }
       } else if (aabb(l, this.playerBox())) {
         if (this.shielding) {
-          l.life = 0;
-          this.fx.hit(l.x, l.y, "#00f0ff");
-          if (this.shieldHitCd <= 0) {
-            gameAudio.play("sfx_shield_hit", { volume: 0.55 });
-            this.shieldHitCd = 0.12;
+          if (this.tryPerfectReflect(l)) {
+            /* reflected into a player bolt */
+          } else {
+            l.life = 0;
+            this.fx.hit(l.x, l.y, "#00f0ff");
+            if (this.shieldHitCd <= 0) {
+              gameAudio.play("sfx_shield_hit", { volume: 0.55 });
+              this.shieldHitCd = 0.12;
+            }
           }
         } else if (this.invuln <= 0) {
           this.hurt(l.dmg, l.vx * 0.3);
@@ -3016,14 +3404,16 @@ export class GameEngine {
     }
   }
 
-  private damageBoss(dmg: number) {
+  private damageBoss(dmg: number, crit = false) {
     if (!this.boss || this.boss.dead) return;
     this.boss.hp -= dmg;
-    this.boss.flash = 0.22;
+    this.boss.flash = WHITE_FLASH;
     this.shake = Math.max(this.shake, 4);
     this.chromPulse = Math.max(this.chromPulse, 0.12);
     const bx = this.boss.x + this.boss.w * 0.5;
     const by = this.boss.y + this.boss.h * 0.4;
+    this.popDamage(bx, by - 10, dmg, crit);
+    this.bumpHeat(HEAT_PER_HIT);
     this.fx.bossHit(bx, by, this.boss.phase);
     gameAudio.play("sfx_boss_hit", { volume: 0.58 });
     const pct = this.boss.hp / this.boss.maxHp;
@@ -3032,6 +3422,7 @@ export class GameEngine {
     if (this.boss.phase !== this.lastBossPhase && this.boss.hp > 0) {
       this.fx.bossPhase(bx, by, this.boss.phase as 2 | 3);
       this.shake = Math.max(this.shake, 10);
+      this.addHitstop(HITSTOP_PHASE);
       this.lastBossPhase = this.boss.phase;
       gameAudio.play("sfx_boss_phase", { volume: 0.78, vary: false });
     }
@@ -3093,6 +3484,7 @@ export class GameEngine {
           homeY: b.y + 40,
           fireCd: 1.2,
           guard: 0,
+          uid: this.birdUid++,
         });
       }
     } else {
@@ -3129,6 +3521,7 @@ export class GameEngine {
           dmg: 12 + b.phase * 2,
           color: b.phase === 3 ? "#ffcc33" : "#ff4466",
           fromPlayer: false,
+          ownerId: -1,
         });
       }
       if (b.phase >= 2 && Math.random() < 0.4) {
@@ -3434,6 +3827,7 @@ export class GameEngine {
     this.health -= amount * this.passives.dmgTaken;
     this.invuln = 0.9;
     this.hurtFlash = 0.2;
+    this.resetHeat();
     this.hurtPoseT = 0.38;
     this.chromPulse = 0.35;
     this.vignetteBoost = 0.45;
@@ -3605,6 +3999,7 @@ export class GameEngine {
     this.drawGrokJumpEmbers(ctx);
 
     this.fx.draw(ctx);
+    this.drawCombatJuice(ctx);
     ctx.globalAlpha = 1;
 
     ctx.restore();
@@ -6074,18 +6469,33 @@ export class GameEngine {
     const face = b.facing ?? (b.vx >= 0 ? 1 : -1);
     ctx.save();
     if (wind && arch.behavior === "dive") {
+      const tx = b.diveTx ?? this.px;
+      const ty = b.diveTy ?? this.py;
+      const flash = windT < 0.18 ? 0.55 + Math.sin(this.time * 28) * 0.4 : 0.28;
       ctx.strokeStyle = `rgba(255, 196, 80, ${0.35 + windT})`;
       ctx.lineWidth = 3;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.lineTo(b.diveTx ?? this.px, b.diveTy ?? this.py);
+      ctx.lineTo(tx, ty);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(255, 80, 60, ${flash})`;
+      ctx.lineWidth = windT < 0.18 ? 3.5 : 2;
+      ctx.beginPath();
+      ctx.arc(tx, ty, windT < 0.18 ? 18 + Math.sin(this.time * 22) * 4 : 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tx - 10, ty);
+      ctx.lineTo(tx + 10, ty);
+      ctx.moveTo(tx, ty - 10);
+      ctx.lineTo(tx, ty + 10);
+      ctx.stroke();
     } else if (wind && arch.behavior === "snipe") {
-      ctx.strokeStyle = `rgba(122, 215, 255, ${0.4 + windT})`;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([3, 5]);
+      const late = windT < 0.2;
+      ctx.strokeStyle = late ? "rgba(180, 240, 255, 0.95)" : `rgba(122, 215, 255, ${0.35 + windT * 0.4})`;
+      ctx.lineWidth = late ? 3.4 : 1.6;
+      ctx.setLineDash(late ? [] : [3, 6]);
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(b.diveTx ?? this.px, b.diveTy ?? this.py);
@@ -6111,12 +6521,15 @@ export class GameEngine {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (hit) {
-      ctx.strokeStyle = "rgba(255,43,214,0.75)";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, b.w * 0.55, b.h * 0.48, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    if ((b.stun ?? 0) > 0) {
+      ctx.save();
+      ctx.fillStyle = "#ffcc33";
+      ctx.font = "bold 11px sans-serif";
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 7 + i * 2.1;
+        ctx.fillText("✦", cx + Math.cos(a) * 16 - 4, cy - b.h * 0.55 + Math.sin(a) * 5);
+      }
+      ctx.restore();
     }
 
     // Cel-shaded silhouette so each Bird Mafia type reads on a phone.
@@ -6195,7 +6608,9 @@ export class GameEngine {
       ctx.fillStyle = "#f4f1ea";
       ctx.fillRect(-b.w * 0.1, -2, 8, b.h * 0.28);
     } else if (vis.gear === "lid") {
-      ctx.fillStyle = "#8aa0b4";
+      const guard = b.guard ?? 0;
+      const maxG = Math.max(1, b.guardMax ?? 3);
+      ctx.fillStyle = guard > 0 ? "#8aa0b4" : "#5a6874";
       ctx.strokeStyle = vis.outline;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -6204,6 +6619,19 @@ export class GameEngine {
       ctx.stroke();
       ctx.fillStyle = vis.accent;
       ctx.fillRect(b.w * 0.34, -6, 4, 16);
+      if (guard > 0 && guard < maxG) {
+        ctx.strokeStyle = "rgba(20, 30, 48, 0.85)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(b.w * 0.34, -b.h * 0.18);
+        ctx.lineTo(b.w * 0.4, 2);
+        ctx.lineTo(b.w * 0.33, b.h * 0.2);
+        if (guard <= 1) {
+          ctx.moveTo(b.w * 0.42, -b.h * 0.1);
+          ctx.lineTo(b.w * 0.36, b.h * 0.16);
+        }
+        ctx.stroke();
+      }
     } else if (vis.gear === "pouch") {
       ctx.fillStyle = "#f0b24a";
       ctx.strokeStyle = vis.outline;
@@ -6213,6 +6641,53 @@ export class GameEngine {
       ctx.stroke();
     }
     ctx.restore();
+    if (hit) {
+      ctx.save();
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, b.w * 0.5, b.h * 0.44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  private drawCombatJuice(ctx: CanvasRenderingContext2D) {
+    for (const r of this.burstRings) {
+      const t = 1 - r.life / r.max;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.life / r.max);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 4;
+      ctx.shadowColor = r.color;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 10 + t * 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = r.color2;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 6 + t * 28, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const p of this.pops) {
+      const t = Math.max(0, p.life / p.max);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, t * 1.2);
+      ctx.font = p.callout ? "900 13px sans-serif" : p.crit ? "900 16px sans-serif" : "800 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(10,6,20,0.85)";
+      ctx.fillStyle = p.color;
+      if (p.crit) {
+        ctx.shadowColor = "#ffcc33";
+        ctx.shadowBlur = 12;
+      }
+      ctx.strokeText(p.text, p.x, p.y);
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
   }
 
   private drawBoss(ctx: CanvasRenderingContext2D, b: BossState) {
@@ -7079,6 +7554,45 @@ export class GameEngine {
       wound: () => {
         this.health = Math.max(1, this.health - 45);
       },
+      tapHeat: () => this.tapHeat(),
+      poseStomp: () => {
+        const bird = this.birds.find((b) => !b.dead);
+        if (!bird) throw new Error("no bird");
+        this.px = bird.x + bird.w * 0.5 - PLAYER_W * 0.5;
+        this.py = bird.y - PLAYER_H + 18;
+        this.pvx = 0;
+        this.pvy = 260;
+        this.grounded = false;
+        this.invuln = 0;
+        this.camX = Math.max(0, this.px - VIEW_W * 0.4);
+        this.camY = this.py - VIEW_H * 0.45;
+        return { birdHp: bird.hp, py: this.py, pvy: this.pvy };
+      },
+      incomingShot: () => {
+        this.lasers.push({
+          x: this.px + 90,
+          y: this.py + 28,
+          w: 14,
+          h: 14,
+          vx: -280,
+          vy: 0,
+          life: 1.4,
+          dmg: 8,
+          color: "#ff4466",
+          fromPlayer: false,
+          ownerId: this.birds.find((b) => !b.dead)?.uid,
+        });
+        return { px: this.px, py: this.py };
+      },
+      combat: () => ({
+        heat: this.heat,
+        heatCombo: this.heatCombo,
+        heatMul: heatMultiplier(this.heatCombo),
+        overdriveT: this.overdriveT,
+        hitstopFrames: this.hitstopFrames,
+        pops: this.pops.length,
+        shieldAge: this.shieldAge,
+      }),
       snapshot: () => ({
         checkpoints: this.platforms
           .filter((p) => p.kind === "checkpoint")
@@ -7086,7 +7600,7 @@ export class GameEngine {
         seed: this.chaosGem
           ? { x: this.chaosGem.x, y: this.chaosGem.y, id: this.chaosGem.id }
           : null,
-        birds: this.birds.filter((b) => !b.dead).map((b) => ({ kind: b.kind, x: b.x, y: b.y })),
+        birds: this.birds.filter((b) => !b.dead).map((b) => ({ kind: b.kind, x: b.x, y: b.y, hp: b.hp, stun: b.stun ?? 0 })),
         pads: this.supplyPads.map((p) => ({ kind: p.kind, x: p.x, y: p.y, ready: p.ready })),
         coins: this.coins.filter((c) => !c.collected).slice(0, 4).map((c) => ({ x: c.x, y: c.y })),
       }),
@@ -7130,12 +7644,24 @@ declare global {
       snapshot: () => {
         checkpoints: { id?: string; x: number; y: number; w: number; h: number; base: number }[];
         seed: { x: number; y: number; id: string } | null;
-        birds: { kind?: string; x: number; y: number }[];
+        birds: { kind?: string; x: number; y: number; hp?: number; stun?: number }[];
         pads: { kind: string; x: number; y: number; ready: boolean }[];
         coins: { x: number; y: number }[];
       };
       nudgeCam: (dx: number, dy: number) => { camX: number; camY: number };
       wound: () => void;
+      tapHeat: () => void;
+      poseStomp: () => { birdHp: number; py: number; pvy: number };
+      incomingShot: () => { px: number; py: number };
+      combat: () => {
+        heat: number;
+        heatCombo: number;
+        heatMul: number;
+        overdriveT: number;
+        hitstopFrames: number;
+        pops: number;
+        shieldAge: number;
+      };
       setKeys: (codes: string[]) => void;
       assertLeft: () => boolean;
       assertRight: () => boolean;

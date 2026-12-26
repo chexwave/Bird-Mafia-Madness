@@ -133,6 +133,12 @@ const emptyHud: HudState = {
   chaosHereGot: false,
   chaosSlots: [false, false, false, false, false, false, false, false, false, false],
   activeBuffs: [],
+  heatMul: 1,
+  heat: 0,
+  heatCombo: 0,
+  overdrive: false,
+  overdriveT: 0,
+  heatReady: false,
 };
 
 export function GameApp() {
@@ -302,6 +308,7 @@ export function GameApp() {
         <HudBar
           hud={hud}
           onPause={() => engineRef.current?.togglePause()}
+          onHeat={() => engineRef.current?.tapHeat()}
         />
       )}
 
@@ -584,11 +591,15 @@ function FullOverlay({
 function HudBar({
   hud,
   onPause,
+  onHeat,
 }: {
   hud: HudState;
   onPause: () => void;
+  onHeat: () => void;
 }) {
   const chaosColor = CHAOS_META[hud.chaosHere]?.color ?? "#ff2b4a";
+  const heatPct = Math.max(0, Math.min(100, hud.heat * 100));
+  const heatGlow = hud.overdrive || hud.heatReady || hud.heat >= 1;
   return (
     <div className="hud-bar safe-x z-30 shrink-0 border-b border-border bg-surface/95 px-2 py-1.5 pt-[max(0.35rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-3">
       <div className="mx-auto flex max-w-[1400px] items-start gap-2">
@@ -664,6 +675,29 @@ function HudBar({
               <Bar label="CHARGE" value={hud.weaponCharge * 100} max={100} color="bg-warn" />
             </div>
           )}
+          <button
+            type="button"
+            onClick={onHeat}
+            className={`heat-meter mt-1 flex w-full items-center gap-2 rounded-md border px-1.5 py-0.5 text-left ${
+              heatGlow
+                ? "border-primary bg-primary/20 shadow-[0_0_12px_#ff2bd666]"
+                : "border-border/70 bg-surface-2/80"
+            }`}
+            aria-label="Canyon Heat"
+          >
+            <span className="shrink-0 text-[9px] font-black uppercase tracking-wide text-warn">
+              {hud.overdrive ? "OVERDRIVE" : `HEAT ×${hud.heatMul}`}
+            </span>
+            <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-bg">
+              <span
+                className={`absolute inset-y-0 left-0 rounded-full ${hud.overdrive ? "bg-primary" : "bg-warn"}`}
+                style={{ width: `${hud.overdrive ? Math.max(8, (hud.overdriveT / 6) * 100) : heatPct}%` }}
+              />
+            </span>
+            <span className="shrink-0 text-[9px] font-semibold tabular-nums text-muted">
+              {hud.overdrive ? `${hud.overdriveT.toFixed(1)}s` : hud.heatCombo}
+            </span>
+          </button>
         </div>
         <div className="flex shrink-0 gap-1.5">
           <button

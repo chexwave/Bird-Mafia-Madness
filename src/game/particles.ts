@@ -475,6 +475,35 @@ export class ParticleSystem {
     this.smoke(x, y, "#6b4a88", 5);
   }
 
+  /** Neon feather burst tinted to the KO'd bird's palette. */
+  feathers(x: number, y: number, body: string, accent: string, belly: string) {
+    const cols = [body, accent, belly, "#ffffff"];
+    for (let i = 0; i < 14; i++) {
+      const a = -Math.PI / 2 + rand(-1.6, 1.6);
+      const s = rand(70, 240);
+      this.spawn({
+        kind: "debris",
+        x: x + rand(-6, 6),
+        y: y + rand(-4, 4),
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s - rand(20, 80),
+        life: rand(0.4, 0.85),
+        max: 0.85,
+        size: rand(6, 13),
+        sizeEnd: rand(3, 6),
+        color: cols[i % cols.length]!,
+        gravity: 420,
+        drag: 0.7,
+        rot: rand(0, Math.PI * 2),
+        rotV: rand(-12, 12),
+        additive: i % 3 === 0,
+      });
+    }
+    this.sparks(x, y, accent, 10);
+    this.orbs(x, y, belly, 6, 110);
+    this.smoke(x, y, body, 4);
+  }
+
   bossHit(x: number, y: number, phase: 1 | 2 | 3) {
     const col = phase === 3 ? "#ffcc33" : phase === 2 ? "#ff8844" : "#00f0ff";
     this.sparks(x, y, col, 8 + phase * 2);
