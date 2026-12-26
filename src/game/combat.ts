@@ -65,7 +65,7 @@ export function isHeavyHit(weapon: WeaponId | undefined, nova?: boolean, pierce?
 }
 
 export function isArmored(kind: EnemyId | undefined): boolean {
-  return kind === "crow" || kind === "seagull";
+  return kind === "crow" || kind === "seagull" || kind === "vulture_mortar";
 }
 
 /** Soft bonuses only — never required to clear a fight. */
@@ -82,7 +82,7 @@ export function weaponCounter(
     mul *= 1.35;
     if (kind === "seagull") breakGuard = true;
   }
-  if ((weapon === "spread" || weapon === "nova" || opts.nova) && kind === "hawk") {
+  if ((weapon === "spread" || weapon === "nova" || opts.nova) && (kind === "hawk" || kind === "kestrel" || kind?.startsWith("flock_"))) {
     mul *= 1.3;
   }
   if (weapon === "ricochet" && opts.bounced && kind === "seagull") {
@@ -90,8 +90,11 @@ export function weaponCounter(
     breakGuard = true;
     crit = true;
   }
-  if (weapon === "homing" && kind === "magpie") {
+  if (weapon === "homing" && (kind === "magpie" || kind === "kestrel" || kind === "mirror_assassin")) {
     mul *= 1.35;
+  }
+  if ((weapon === "charge" || weapon === "nova" || opts.nova) && kind === "owl_tech") {
+    mul *= 1.25;
   }
   return { mul, breakGuard, crit };
 }
