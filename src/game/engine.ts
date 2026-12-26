@@ -138,10 +138,13 @@ import type {
 import { snapCheckpointsToSurfaces } from "./checkpointSnap";
 import {
   archetypeOf,
+  isFlockKind,
   kindsForSlot,
   maxConcurrentAggro,
   type EnemyId,
 } from "./enemyRoster";
+import { expandMiniFlocks, formationOffset, isFlockFollower } from "./enemies";
+import { drawEnemyAfterimage, drawEnemySprite, loadEnemySprites } from "./enemySprites";
 import {
   HITSTOP_HEAVY,
   HITSTOP_KO,
@@ -711,6 +714,7 @@ export class GameEngine {
     this.adoptHeroSheet("bird", bird);
     if (boss) this.imgs.boss = boss;
     if (props) this.imgs.props = props;
+    await loadEnemySprites();
     // Op 1 visual kit plates — optional; procedural mesas remain the fallback
     try {
       this.imgs.bgFar = await loadImage("/sprites/bg/op1-far.jpg");
@@ -879,7 +883,14 @@ export class GameEngine {
     );
     this.coins = L.coins.map((c, i) => ({ ...c, collected: false, bob: i * 0.4 }));
     this.birdUid = 1;
-    this.birds = L.birds.map((b) => {
+    const op = L.operation ?? Math.floor((L.id - 1) / 10) + 1;
+    const slot = (L.id - 1) % 10;
+    const seeded = expandMiniFlocks(
+      L.birds.map((b) => ({ ...b, kind: (b.kind ?? "pigeon") as EnemyId })),
+      op,
+      slot,
+    );
+    this.birds = seeded.map((b) => {
       const kind = (b.kind ?? "pigeon") as EnemyId;
       const arch = archetypeOf(kind);
       const scale = BIRD_SCALE * arch.visual.scale;
@@ -888,8 +899,8 @@ export class GameEngine {
       return {
         ...b,
         kind,
-        w: Math.round(Math.max(48, b.w) * scale),
-        h: Math.round(Math.max(36, b.h) * scale),
+        w: Math.round(Math.max(isFlockKind(kind) ? 28 : 48, b.w) * scale),
+        h: Math.round(Math.max(isFlockKind(kind) ? 22 : 36, b.h) * scale),
         hp,
         maxHp: hp,
         frame: 0,
@@ -906,6 +917,13 @@ export class GameEngine {
         stun: 0,
         knockVx: 0,
         knockVy: 0,
+        owlShield: 0,
+        tetherTo: 0,
+        tetherFrom: 0,
+        flapPhase: b.flapPhase ?? Math.random() * Math.PI * 2,
+        recover: 0,
+        dashing: false,
+        ghosts: [],
       };
     });
     this.resetCombatJuice();
@@ -2749,6 +2767,38 @@ export class GameEngine {
     gameAudio.play("sfx_shield_break", { volume: 0.5 });
   }
 
+  private breakOwlShield(b: Bird) {
+    if ((b.owlShield ?? 0) <= 0) return;
+    b.owlShield = 0;
+    b.tetherFrom = 0;
+    this.popCallout(b.x + b.w * 0.5, b.y - 6, "BREAK!", "#5ce1ff");
+    this.bumpHeat(HEAT_PER_BREAK);
+    this.addHitstop(HITSTOP_HEAVY);
+    this.fx.sparks(b.x + b.w * 0.5, b.y + b.h * 0.4, "#5ce1ff", 12);
+    gameAudio.play("sfx_shield_break", { volume: 0.5 });
+  }
+
+  private shatterOwlTethers(owl: Bird) {
+    for (const ally of this.birds) {
+      if (ally.dead) continue;
+      if (ally.tetherFrom === owl.uid || owl.tetherTo === ally.uid) {
+        if ((ally.owlShield ?? 0) > 0) this.breakOwlShield(ally);
+        ally.tetherFrom = 0;
+        ally.owlShield = 0;
+      }
+    }
+    owl.tetherTo = 0;
+  }
+
+  private absorbOwlShield(b: Bird): boolean {
+    if ((b.owlShield ?? 0) <= 0) return false;
+    b.owlShield = (b.owlShield ?? 0) - 1;
+    b.hitFlash = WHITE_FLASH;
+    this.fx.hit(b.x + b.w * 0.5, b.y + b.h * 0.4, "#5ce1ff");
+    if ((b.owlShield ?? 0) <= 0) this.breakOwlShield(b);
+    return true;
+  }
+
   private applyLaserToBird(l: Laser, b: Bird) {
     const arch = archetypeOf(b.kind);
     const facing = b.facing ?? (b.vx >= 0 ? 1 : -1);
@@ -2766,6 +2816,11 @@ export class GameEngine {
       counter.breakGuard;
     let dmg = l.dmg * counter.mul;
     let guarded = false;
+    if (this.absorbOwlShield(b)) {
+      if (!l.nova && !l.pierce) l.life = 0;
+      this.bumpHeat(HEAT_PER_HIT);
+      return;
+    }
     if (counter.breakGuard && (b.guard ?? 0) > 0) {
       this.breakSeagullGuard(b);
     } else if (arch.behavior === "shield" && fromFront && !heavy && (b.guard ?? 0) > 0) {
@@ -2882,6 +2937,14 @@ export class GameEngine {
     if (!descending || !fromAbove) return false;
     const arch = archetypeOf(b.kind);
     const dmg = stompDamage(Math.max(2, arch.hp * 0.55), this.character);
+    if (this.absorbOwlShield(b)) {
+      this.pvy = STOMP_BOUNCE * this.passives.jumpMul;
+      this.grounded = false;
+      this.invuln = Math.max(this.invuln, 0.28);
+      this.popCallout(b.x + b.w * 0.5, b.y - 14, "STOMP!", "#39ff9a");
+      this.bumpHeat(HEAT_PER_STOMP);
+      return true;
+    }
     b.hp -= dmg;
     b.hitFlash = WHITE_FLASH;
     b.stun = STOMP_STUN;
@@ -2900,6 +2963,10 @@ export class GameEngine {
     this.popDamage(b.x + b.w * 0.5, b.y, dmg, this.character === "goblin");
     this.popCallout(b.x + b.w * 0.5, b.y - 14, "STOMP!", "#39ff9a");
     this.bumpHeat(HEAT_PER_STOMP);
+    if (b.kind === "kestrel" || isFlockKind(b.kind)) {
+      this.bumpHeat(HEAT_PER_STOMP * 0.55);
+      this.pvy = STOMP_BOUNCE * this.passives.jumpMul * 1.12;
+    }
     this.addHitstop(HITSTOP_HEAVY);
     this.shake = Math.max(this.shake, 3.5);
     this.fx.hit(b.x + b.w * 0.5, b.y, "#39ff9a");
@@ -2917,6 +2984,7 @@ export class GameEngine {
     if (b.dead) return;
     b.dead = true;
     b.hitFlash = WHITE_FLASH;
+    if (b.kind === "owl_tech") this.shatterOwlTethers(b);
     const arch = archetypeOf(b.kind);
     const mul = heatMultiplier(this.heatCombo);
     this.score += Math.round(arch.score * mul);
@@ -2958,20 +3026,32 @@ export class GameEngine {
     }
   }
 
-  private fireEnemyShot(b: Bird, vx: number, vy: number, dmg: number, color: string, grav = 0) {
+  private fireEnemyShot(
+    b: Bird,
+    vx: number,
+    vy: number,
+    dmg: number,
+    color: string,
+    grav = 0,
+    extra?: { mortar?: boolean; landX?: number; landY?: number; size?: number },
+  ) {
+    const size = extra?.size ?? (grav ? 16 : 12);
     this.lasers.push({
       x: b.x + b.w * 0.45,
       y: b.y + b.h * 0.4,
-      w: grav ? 16 : 12,
-      h: grav ? 16 : 12,
+      w: size,
+      h: size,
       vx,
       vy,
-      life: grav ? 2.8 : 2.1,
+      life: extra?.mortar ? 3.2 : grav ? 2.8 : 2.1,
       dmg,
       color,
       fromPlayer: false,
       grav: grav || undefined,
       ownerId: b.uid,
+      mortar: extra?.mortar,
+      landX: extra?.landX,
+      landY: extra?.landY,
     });
     this.fx.muzzle(b.x + b.w * 0.5, b.y + b.h * 0.5, color, Math.sign(vx) || 1);
     gameAudio.play("sfx_enemy_shot", { volume: 0.38 });
@@ -2983,6 +3063,7 @@ export class GameEngine {
     const cap = maxConcurrentAggro(op, slot);
     const live = this.birds.filter((b) => !b.dead);
     const ranked = live
+      .filter((b) => !isFlockFollower(b))
       .map((b) => ({
         b,
         d: Math.hypot(b.x - this.px, b.y - this.py),
@@ -2995,6 +3076,11 @@ export class GameEngine {
       const arch = archetypeOf(b.kind);
       if (b.hitFlash && b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
       if (b.stun && b.stun > 0) b.stun = Math.max(0, b.stun - dt);
+      if (b.recover && b.recover > 0) b.recover = Math.max(0, b.recover - dt);
+      if (b.ghosts?.length) {
+        for (const g of b.ghosts) g.life -= dt;
+        b.ghosts = b.ghosts.filter((g) => g.life > 0);
+      }
       if (b.knockVx) {
         b.x += b.knockVx * dt;
         b.knockVx *= Math.max(0, 1 - 6 * dt);
@@ -3026,7 +3112,9 @@ export class GameEngine {
       const canAct = near && allowed.has(b);
       b.facing = dx >= 0 ? 1 : -1;
 
-      if (arch.behavior === "snipe") {
+      if (isFlockFollower(b)) {
+        this.updateFlockFollower(b, dt);
+      } else if (arch.behavior === "snipe") {
         // Hold the perch. Drift back home if knocked loose.
         const hx = b.homeX ?? b.x;
         const hy = b.homeY ?? b.y;
@@ -3097,6 +3185,33 @@ export class GameEngine {
           this.fireEnemyShot(b, dir * 150, -220, arch.projectileDamage, "#ff8a4a", 520);
           b.windup = 0;
         }
+      } else if (arch.behavior === "tether") {
+        this.updateOwlTech(b, dt, canAct);
+      } else if (arch.behavior === "mortar") {
+        this.updateVultureMortar(b, dt, canAct);
+      } else if (arch.behavior === "jetdive") {
+        this.updateKestrel(b, dt, canAct);
+      } else if (arch.behavior === "weave") {
+        b.x += (b.vx || arch.speed * (b.facing ?? 1)) * dt;
+        b.y += Math.sin(b.t * 3.6 + (b.flapPhase ?? 0)) * 42 * dt;
+        if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+        if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+          b.windup = 0.32;
+          b.fireCd = arch.fireRate;
+        }
+        if (b.windup && b.windup > 0 && b.windup < 0.07) {
+          this.fireEnemyShot(b, Math.sign(dx || 1) * 210, 20, arch.projectileDamage, "#ff2bd6");
+          b.windup = 0;
+        }
+      } else if (arch.behavior === "mirrordash") {
+        this.updateMirrorAssassin(b, dt, canAct, dx, dy);
+      } else if (
+        arch.behavior === "vform" ||
+        arch.behavior === "sine" ||
+        arch.behavior === "bouncewave" ||
+        arch.behavior === "diagpack"
+      ) {
+        this.updateFlockLeader(b, dt, canAct, arch.behavior);
       } else {
         // Pigeon patrol / crow burst share the hover, crow fires a heavier volley.
         b.x += (b.vx || arch.speed * (b.facing ?? 1)) * dt;
@@ -3143,6 +3258,223 @@ export class GameEngine {
         this.resolveBirdContact(b);
       }
     }
+    this.tickOwlTethers();
+  }
+
+  private flockLeaderOf(b: Bird): Bird | undefined {
+    if (!b.flockId) return undefined;
+    return this.birds.find((o) => !o.dead && o.flockId === b.flockId && (o.flockIndex ?? 0) === 0);
+  }
+
+  private updateFlockFollower(b: Bird, dt: number) {
+    const leader = this.flockLeaderOf(b);
+    if (!leader) {
+      b.x += b.vx * dt;
+      return;
+    }
+    const face = leader.facing ?? (leader.vx >= 0 ? 1 : -1);
+    const off = formationOffset(b.kind ?? "flock_sparrow", b.flockIndex ?? 1, b.flockSize ?? 3, leader.t, face);
+    const tx = leader.x + off.dx;
+    const ty = leader.y + off.dy;
+    b.x += (tx - b.x) * Math.min(1, 6.5 * dt);
+    b.y += (ty - b.y) * Math.min(1, 6.5 * dt);
+    b.vx = leader.vx;
+    b.facing = face;
+  }
+
+  private updateFlockLeader(b: Bird, dt: number, canAct: boolean, behavior: string) {
+    const arch = archetypeOf(b.kind);
+    const speed = arch.speed;
+    if (behavior === "diagpack") {
+      b.x += (b.vx || speed * (b.facing ?? 1)) * dt;
+      b.y += Math.sign(b.vx || 1) * 28 * dt + Math.sin(b.t * 4.2) * 18 * dt;
+      if (Math.random() < 0.08) {
+        this.fx.trail(b.x + b.w * 0.5, b.y + b.h * 0.5, b.vx, b.vy, "#ff2bd6", 0.7);
+      }
+    } else if (behavior === "bouncewave") {
+      b.x += (b.vx || speed * (b.facing ?? 1)) * dt;
+      b.y += Math.sin(b.t * 3.4) * 36 * dt;
+    } else if (behavior === "sine") {
+      b.x += (b.vx || speed * (b.facing ?? 1)) * dt;
+      b.y += Math.sin(b.t * 2.8) * 48 * dt;
+    } else {
+      b.x += (b.vx || speed * (b.facing ?? 1)) * dt;
+      b.y += Math.sin(b.t * 2.2) * 22 * dt;
+    }
+    if (b.x < 30 || b.x > this.level.width - 70) b.vx *= -1;
+    if (b.y < 40) b.y = 40;
+    if (b.y > this.level.height - 90) b.y = this.level.height - 90;
+    if (behavior === "bouncewave" && canAct && (b.fireCd ?? 0) <= 0) {
+      b.fireCd = arch.fireRate;
+      this.fireEnemyShot(b, (b.facing ?? 1) * 20, 40, arch.projectileDamage, "#ffb347", 380, { size: 10 });
+    }
+  }
+
+  private perchY(b: Bird): number {
+    let best = b.homeY ?? b.y;
+    let bestD = 1e9;
+    for (const p of this.platforms) {
+      if (p.gone || p.kind === "hazard" || p.kind === "checkpoint" || p.kind === "goal") continue;
+      const cx = b.x + b.w * 0.5;
+      if (cx < p.x - 12 || cx > p.x + p.w + 12) continue;
+      const stand = p.y - b.h;
+      const d = Math.abs(stand - (b.homeY ?? b.y));
+      if (d < bestD && d < 180) {
+        bestD = d;
+        best = stand;
+      }
+    }
+    return best;
+  }
+
+  private updateOwlTech(b: Bird, dt: number, canAct: boolean) {
+    const hx = b.homeX ?? b.x;
+    const hy = (b.homeY ?? b.y) - 18;
+    b.x += (hx - b.x) * Math.min(1, 1.4 * dt) + Math.sin(b.t * 1.6) * 18 * dt;
+    b.y += (hy - b.y) * Math.min(1, 1.8 * dt) + Math.sin(b.t * 2.4) * 10 * dt;
+    b.vx = Math.sin(b.t * 1.6) * 18;
+    if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+      b.windup = 0.4;
+      b.fireCd = archetypeOf(b.kind).fireRate;
+    }
+    if (b.windup && b.windup > 0 && b.windup < 0.08) {
+      const dir = b.facing ?? 1;
+      this.fireEnemyShot(b, dir * 180, 30, archetypeOf(b.kind).projectileDamage, "#5ce1ff");
+      b.windup = 0;
+    }
+  }
+
+  private tickOwlTethers() {
+    for (const owl of this.birds) {
+      if (owl.dead || owl.kind !== "owl_tech") continue;
+      const current = this.birds.find((a) => !a.dead && a.uid === owl.tetherTo);
+      if (current && (current.owlShield ?? 0) > 0) {
+        const dist = Math.hypot(current.x - owl.x, current.y - owl.y);
+        if (dist < 340) continue;
+      }
+      if (current) {
+        current.tetherFrom = 0;
+        current.owlShield = 0;
+      }
+      owl.tetherTo = 0;
+      let best: Bird | undefined;
+      let bestD = 300;
+      for (const ally of this.birds) {
+        if (ally.dead || ally.uid === owl.uid || ally.kind === "owl_tech") continue;
+        if ((ally.tetherFrom ?? 0) > 0 || (ally.owlShield ?? 0) > 0) continue;
+        const d = Math.hypot(ally.x - owl.x, ally.y - owl.y);
+        if (d < bestD) {
+          bestD = d;
+          best = ally;
+        }
+      }
+      if (best) {
+        owl.tetherTo = best.uid;
+        best.tetherFrom = owl.uid;
+        best.owlShield = 2;
+      }
+    }
+  }
+
+  private updateVultureMortar(b: Bird, dt: number, canAct: boolean) {
+    const hx = b.homeX ?? b.x;
+    const perch = this.perchY(b);
+    b.x += (hx - b.x) * Math.min(1, 1.6 * dt);
+    b.y += (perch - b.y) * Math.min(1, 3.2 * dt);
+    b.vx = 0;
+    if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+      b.windup = 0.78;
+      b.diveTx = this.px + 12;
+      b.diveTy = this.py + PLAYER_H;
+      b.fireCd = archetypeOf(b.kind).fireRate;
+    }
+    if (b.windup && b.windup > 0 && b.windup < 0.08) {
+      const tx = b.diveTx ?? this.px;
+      const ty = b.diveTy ?? this.py;
+      const dir = Math.sign(tx - b.x) || 1;
+      this.fireEnemyShot(b, dir * 130, -280, archetypeOf(b.kind).projectileDamage, "#ff2bd6", 540, {
+        mortar: true,
+        landX: tx,
+        landY: ty,
+        size: 18,
+      });
+      b.windup = 0;
+    }
+  }
+
+  private updateKestrel(b: Bird, dt: number, canAct: boolean) {
+    if (!b.windup || b.windup <= 0) {
+      const hx = b.homeX ?? b.x;
+      const hy = Math.max(48, (b.homeY ?? b.y) - 70);
+      b.x += (hx - b.x) * Math.min(1, 1.2 * dt) + (b.vx || 40) * dt * 0.35;
+      b.y += (hy - b.y) * Math.min(1, 2.2 * dt) + Math.sin(b.t * 2.8) * 12 * dt;
+      if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+      if (canAct && (b.fireCd ?? 0) <= 0) {
+        b.windup = 0.7;
+        b.diveTx = this.px + 10;
+        b.diveTy = this.py + 18;
+        b.fireCd = archetypeOf(b.kind).fireRate;
+      }
+    } else if (b.windup < 0.14) {
+      const tx = b.diveTx ?? this.px;
+      const ty = b.diveTy ?? this.py;
+      const ang = Math.atan2(ty - b.y, tx - b.x);
+      b.vx = Math.cos(ang) * 360;
+      b.vy = Math.sin(ang) * 360;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      this.fx.sparks(b.x + b.w * 0.3, b.y + b.h * 0.6, "#ff6a2a", 2);
+      if (b.y > (b.homeY ?? b.y) + 180 || b.y > this.level.height - 70 || b.x < 20 || b.x > this.level.width - 40) {
+        b.vy = -140;
+        b.windup = 0;
+      }
+    }
+  }
+
+  private updateMirrorAssassin(b: Bird, dt: number, canAct: boolean, dx: number, dy: number) {
+    if ((b.recover ?? 0) > 0) {
+      b.dashing = false;
+      b.x += (b.vx || 0) * dt * 0.25;
+      b.y += Math.sin(b.t * 3) * 10 * dt;
+      return;
+    }
+    if (b.dashing) {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.ghosts = b.ghosts ?? [];
+      if (b.ghosts.length < 3) {
+        b.ghosts.push({ x: b.x, y: b.y, facing: b.facing ?? 1, life: 0.22 });
+      }
+      if ((b.windup ?? 0) <= 0) {
+        b.dashing = false;
+        b.recover = 0.55;
+        b.vx *= 0.2;
+        b.vy = 0;
+      }
+      return;
+    }
+    b.x += (b.vx || 70 * (b.facing ?? 1)) * dt;
+    b.y += Math.sin(b.t * 3.1) * 20 * dt;
+    if (b.x < 40 || b.x > this.level.width - 80) b.vx *= -1;
+    if (canAct && (b.fireCd ?? 0) <= 0 && (!b.windup || b.windup <= 0)) {
+      b.windup = 0.42;
+      b.diveTx = this.px + 8;
+      b.diveTy = Math.random() < 0.45 ? this.py - 10 : b.y;
+      b.fireCd = archetypeOf(b.kind).fireRate;
+    }
+    if (b.windup && b.windup > 0 && b.windup < 0.08) {
+      const tx = b.diveTx ?? this.px;
+      const ty = b.diveTy ?? b.y;
+      const ang = Math.atan2(ty - b.y, tx - b.x);
+      b.vx = Math.cos(ang) * 420;
+      b.vy = Math.sin(ang) * 280;
+      b.dashing = true;
+      b.windup = 0.16;
+      b.ghosts = [];
+      this.fx.sparks(b.x + b.w * 0.5, b.y + b.h * 0.5, "#ff2bd6", 8);
+    }
+    void dx;
+    void dy;
   }
 
   private tickSupply(dt: number) {
@@ -3219,6 +3551,32 @@ export class GameEngine {
       l.x += l.vx * dt;
       l.y += l.vy * dt;
       l.life -= dt;
+      if (l.mortar && !l.fromPlayer && l.life > 0) {
+        const landed =
+          (l.landY != null && l.y + l.h >= l.landY && l.vy > 0) ||
+          l.y > this.level.height - 36 ||
+          this.platforms.some(
+            (p) =>
+              !p.gone &&
+              (p.kind === "solid" || p.kind === "oneway" || p.kind === "moving") &&
+              l.x + l.w > p.x &&
+              l.x < p.x + p.w &&
+              l.y + l.h >= p.y &&
+              l.y < p.y + 18 &&
+              l.vy > 0,
+          );
+        if (landed) {
+          const cx = l.x + l.w * 0.5;
+          const cy = l.y + l.h * 0.5;
+          this.fx.burst(cx, cy, "#ff2bd6", 16);
+          this.fx.sparks(cx, cy, "#ffcc33", 10);
+          const splash = { x: cx - 28, y: cy - 22, w: 56, h: 44 };
+          if (aabb(splash, this.playerBox()) && this.invuln <= 0 && !this.shielding) {
+            this.hurt(l.dmg, Math.sign(this.px - cx) * 180);
+          }
+          l.life = 0;
+        }
+      }
 
       this.fx.shotTrail(
         l.x + l.w * 0.5,
@@ -3477,7 +3835,9 @@ export class GameEngine {
           t: 0,
           dead: false,
           kind: (() => {
-            const pool = kindsForSlot(opOfLevel(this.level.id).id, (this.level.id - 1) % 10);
+            const pool = kindsForSlot(opOfLevel(this.level.id).id, (this.level.id - 1) % 10).filter(
+              (id) => !isFlockKind(id),
+            );
             return pool[Math.floor(Math.random() * pool.length)] ?? "pigeon";
           })(),
           homeX: b.x,
@@ -3949,6 +4309,18 @@ export class GameEngine {
 
     // Neon Chaos world-edge palette cycle (full strip, not player-only)
     this.drawNeonChaosEdges(ctx);
+
+    for (const l of this.lasers) {
+      if (!l.mortar || l.landX == null || l.landY == null) continue;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 43, 214, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(l.landX, l.landY, 24, 11, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     for (const b of this.birds) {
       if (b.dead) continue;
@@ -6468,11 +6840,12 @@ export class GameEngine {
     const arch = archetypeOf(b.kind);
     const face = b.facing ?? (b.vx >= 0 ? 1 : -1);
     ctx.save();
-    if (wind && arch.behavior === "dive") {
+    if (wind && (arch.behavior === "dive" || arch.behavior === "jetdive")) {
       const tx = b.diveTx ?? this.px;
       const ty = b.diveTy ?? this.py;
       const flash = windT < 0.18 ? 0.55 + Math.sin(this.time * 28) * 0.4 : 0.28;
-      ctx.strokeStyle = `rgba(255, 196, 80, ${0.35 + windT})`;
+      ctx.strokeStyle =
+        arch.behavior === "jetdive" ? `rgba(255, 60, 50, ${0.55 + windT})` : `rgba(255, 196, 80, ${0.35 + windT})`;
       ctx.lineWidth = 3;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
@@ -6501,6 +6874,29 @@ export class GameEngine {
       ctx.lineTo(b.diveTx ?? this.px, b.diveTy ?? this.py);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (wind && arch.behavior === "mortar") {
+      const tx = b.diveTx ?? this.px;
+      const ty = b.diveTy ?? this.py + 40;
+      ctx.strokeStyle = `rgba(255, 43, 214, ${0.45 + windT * 0.4})`;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, 26 + Math.sin(this.time * 10) * 3, 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(255, 43, 214, 0.16)";
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (wind && arch.behavior === "mirrordash") {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = windT < 0.16 ? "#7ef9ff" : "#ff2bd6";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18 + Math.sin(this.time * 24) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     } else if (wind && arch.behavior === "lob") {
       ctx.strokeStyle = "rgba(255, 138, 74, 0.8)";
       ctx.lineWidth = 2;
@@ -6532,123 +6928,102 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // Cel-shaded silhouette so each Bird Mafia type reads on a phone.
-    const vis = arch.visual;
-    ctx.translate(cx, cy);
-    ctx.scale(face, 1);
-    const flap = (b.flap ?? 1) - 1;
-    ctx.fillStyle = vis.body;
-    ctx.strokeStyle = vis.outline;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, 2, b.w * 0.42, b.h * 0.34, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = vis.belly;
-    ctx.beginPath();
-    ctx.ellipse(2, 6, b.w * 0.22, b.h * 0.18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Wing
-    ctx.fillStyle = vis.accent;
-    ctx.beginPath();
-    ctx.ellipse(-4, -2 - flap * 10, b.w * 0.28, b.h * 0.16, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Head
-    ctx.fillStyle = vis.body;
-    ctx.beginPath();
-    ctx.arc(b.w * 0.28, -b.h * 0.16, b.h * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = vis.beak;
-    ctx.beginPath();
-    ctx.moveTo(b.w * 0.42, -b.h * 0.16);
-    ctx.lineTo(b.w * 0.62, -b.h * 0.1);
-    ctx.lineTo(b.w * 0.42, -b.h * 0.04);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(b.w * 0.32, -b.h * 0.2, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#1e0a28";
-    ctx.beginPath();
-    ctx.arc(b.w * 0.34, -b.h * 0.2, 1.6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
 
-    if (vis.gear === "fedora") {
-      ctx.fillStyle = "#1a1220";
-      ctx.fillRect(-6, -b.h * 0.42, b.w * 0.42, 5);
-      ctx.fillRect(2, -b.h * 0.58, b.w * 0.28, 12);
-      ctx.fillStyle = vis.accent;
-      ctx.fillRect(2, -b.h * 0.48, b.w * 0.28, 3);
-      // Chest plate
-      ctx.fillStyle = "#4a5568";
-      ctx.strokeStyle = vis.outline;
+    if (b.kind === "owl_tech" && (b.tetherTo ?? 0) > 0) {
+      const ally = this.birds.find((a) => !a.dead && a.uid === b.tetherTo);
+      if (ally) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(92, 225, 255, 0.85)";
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = "#5ce1ff";
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(ally.x + ally.w * 0.5, ally.y + ally.h * 0.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if ((b.owlShield ?? 0) > 0) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(92, 225, 255, 0.9)";
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = "#5ce1ff";
+      ctx.shadowBlur = 14;
       ctx.beginPath();
-      ctx.roundRect(-b.w * 0.16, -2, b.w * 0.34, b.h * 0.28, 4);
-      ctx.fill();
+      ctx.ellipse(cx, cy, b.w * 0.62, b.h * 0.58, 0, 0, Math.PI * 2);
       ctx.stroke();
-    } else if (vis.gear === "crest") {
-      ctx.fillStyle = vis.accent;
-      ctx.beginPath();
-      ctx.moveTo(b.w * 0.16, -b.h * 0.28);
-      ctx.lineTo(b.w * 0.22, -b.h * 0.52);
-      ctx.lineTo(b.w * 0.34, -b.h * 0.26);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (vis.gear === "scope") {
-      ctx.strokeStyle = vis.accent;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(b.w * 0.4, -b.h * 0.18, 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = "#f4f1ea";
-      ctx.fillRect(-b.w * 0.1, -2, 8, b.h * 0.28);
-    } else if (vis.gear === "lid") {
+      ctx.restore();
+    }
+
+    if (b.ghosts?.length) {
+      for (const g of b.ghosts) {
+        drawEnemyAfterimage(
+          ctx,
+          {
+            kind: b.kind,
+            x: g.x,
+            y: g.y,
+            w: b.w,
+            h: b.h,
+            facing: g.facing,
+            t: b.t,
+            time: this.time,
+            vx: b.vx,
+            vy: b.vy,
+            hit: false,
+            windup: 0,
+            flapPhase: b.flapPhase ?? 0,
+            recover: 0,
+            dashing: true,
+          },
+          Math.max(0.12, g.life * 1.6),
+          Math.floor(this.time * 12) % 2 === 0 ? "#ff2bd6" : "#7ef9ff",
+        );
+      }
+    }
+
+    drawEnemySprite(ctx, {
+      kind: b.kind,
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      facing: face,
+      t: b.t,
+      time: this.time,
+      vx: b.vx,
+      vy: b.vy,
+      hit,
+      windup: b.windup ?? 0,
+      flapPhase: b.flapPhase ?? 0,
+      recover: b.recover ?? 0,
+      dashing: !!b.dashing,
+    });
+
+    if (arch.behavior === "shield") {
       const guard = b.guard ?? 0;
       const maxG = Math.max(1, b.guardMax ?? 3);
-      ctx.fillStyle = guard > 0 ? "#8aa0b4" : "#5a6874";
-      ctx.strokeStyle = vis.outline;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(b.w * 0.38, 4, 8, b.h * 0.38, 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = vis.accent;
-      ctx.fillRect(b.w * 0.34, -6, 4, 16);
-      if (guard > 0 && guard < maxG) {
-        ctx.strokeStyle = "rgba(20, 30, 48, 0.85)";
-        ctx.lineWidth = 1.6;
+      if (guard > 0) {
+        ctx.save();
+        ctx.strokeStyle = guard < maxG ? "rgba(255, 220, 120, 0.9)" : "rgba(122, 215, 255, 0.75)";
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(b.w * 0.34, -b.h * 0.18);
-        ctx.lineTo(b.w * 0.4, 2);
-        ctx.lineTo(b.w * 0.33, b.h * 0.2);
-        if (guard <= 1) {
-          ctx.moveTo(b.w * 0.42, -b.h * 0.1);
-          ctx.lineTo(b.w * 0.36, b.h * 0.16);
-        }
+        ctx.ellipse(cx + face * b.w * 0.28, cy + 2, 10, b.h * 0.34, 0.12, 0, Math.PI * 2);
         ctx.stroke();
+        if (guard < maxG) {
+          ctx.strokeStyle = "rgba(20, 30, 48, 0.85)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(cx + face * b.w * 0.22, cy - b.h * 0.18);
+          ctx.lineTo(cx + face * b.w * 0.3, cy + 2);
+          ctx.lineTo(cx + face * b.w * 0.2, cy + b.h * 0.2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
-    } else if (vis.gear === "pouch") {
-      ctx.fillStyle = "#f0b24a";
-      ctx.strokeStyle = vis.outline;
-      ctx.beginPath();
-      ctx.ellipse(b.w * 0.34, b.h * 0.08, 10, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-    if (hit) {
-      ctx.save();
-      ctx.globalAlpha = 0.78;
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, b.w * 0.5, b.h * 0.44, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     }
   }
 

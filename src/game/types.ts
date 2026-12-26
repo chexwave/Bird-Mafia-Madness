@@ -233,6 +233,22 @@ export type Bird = Rect & {
   stun?: number;
   knockVx?: number;
   knockVy?: number;
+  /** Owl Shield-Tech tether target uid. */
+  tetherTo?: number;
+  /** Owl uid currently projecting a bubble onto this bird. */
+  tetherFrom?: number;
+  /** Remaining hits on an Owl cyan bubble. */
+  owlShield?: number;
+  /** Per-bird flap offset so mini-flocks beat out of sync. */
+  flapPhase?: number;
+  flockId?: number;
+  flockIndex?: number;
+  flockSize?: number;
+  /** Mirror-Dash recovery window after a blink. */
+  recover?: number;
+  dashing?: boolean;
+  /** Recent dash poses for neon afterimages. */
+  ghosts?: { x: number; y: number; facing: number; life: number }[];
 };
 export type Laser = Rect & {
   vx: number;
@@ -254,6 +270,10 @@ export type Laser = Rect & {
   reflected?: boolean;
   crit?: boolean;
   weapon?: WeaponId;
+  /** Vulture honey-mortar shell — landing ring + splash. */
+  mortar?: boolean;
+  landX?: number;
+  landY?: number;
 };
 export type Particle = {
   x: number;
