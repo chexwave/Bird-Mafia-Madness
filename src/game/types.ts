@@ -222,9 +222,17 @@ export type Bird = Rect & {
   fireCd?: number;
   /** Remaining shield hits for the Seagull bruiser. */
   guard?: number;
+  guardMax?: number;
+  guardBroken?: boolean;
   diveTx?: number;
   diveTy?: number;
   maxHp?: number;
+  /** Runtime id so reflected shots can find the shooter. */
+  uid?: number;
+  /** Seconds of dizzy stun after a stomp or guard-break. */
+  stun?: number;
+  knockVx?: number;
+  knockVy?: number;
 };
 export type Laser = Rect & {
   vx: number;
@@ -241,6 +249,11 @@ export type Laser = Rect & {
   pierce?: boolean;
   /** Downward acceleration for lobbed bombs. */
   grav?: number;
+  /** Bird uid that fired this shot, used by Perfect Shield Reflect. */
+  ownerId?: number;
+  reflected?: boolean;
+  crit?: boolean;
+  weapon?: WeaponId;
 };
 export type Particle = {
   x: number;
@@ -365,6 +378,14 @@ export type HudState = {
   /** Current operation's nine Hex dots, L1–L9. */
   chaosSlots: boolean[];
   activeBuffs: string[];
+  /** Canyon Heat combo multiplier, x1–x4. */
+  heatMul: number;
+  /** Canyon Heat meter fill, 0–1. */
+  heat: number;
+  heatCombo: number;
+  overdrive: boolean;
+  overdriveT: number;
+  heatReady: boolean;
 };
 
 export type InputState = {
