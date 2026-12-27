@@ -34,8 +34,8 @@ export function parseRadio(s: string): Beat {
  * Stolen after the boss. Found in the next operation's Level 6 cage.
  * Lock 2026-10-02: catalytic converter replaces the throttle position sensor.
  * Seagull steals nothing. Op 10 cage has no keys. The Argentavis keys are wrong.
- * Real keys were in Goblin's pocket. Wheels and lug nuts were already gone.
- * The van does not leave.
+ * Real keys were in Goblin's back pocket. Birds fly off with the lug nuts.
+ * The duo takes the van, the wheels fall off, and Season 2 starts on foot.
  */
 export const VAN_PARTS = [
   "camshaft position sensor",
@@ -81,29 +81,51 @@ export function vanSting(opId: number): Beat[] {
   ];
 }
 
-/** Normal ending. Wrong keys, pocket keys, bare hubs. */
+/**
+ * Retired walk-back ending. The dropped "wheels already gone / drive on the rotors"
+ * lines are gone, and nothing in the game calls this.
+ */
 export function op10WalkBack(): Beat[] {
+  return [];
+}
+
+/** Hidden tire-chase bonus scene. Trigger is still undecided; nothing calls this yet. */
+export function op10AchievementSting(): Beat[] {
+  return [
+    { who: "GOBLIN", text: "The tires! They're leaving! They still had tread on them!" },
+    { who: "GROK-9", text: "They are rolling downhill. You are not." },
+    { who: "GOBLIN", text: "Watch me!" },
+    { who: "GOBLIN", text: "Got 'em! All four! Did you see that, Grok?" },
+    { who: "GROK-9", text: "I saw it. We have tires. We still have no lug nuts." },
+    { who: "GOBLIN", text: "They got away! Rude tires!" },
+    { who: "GROK-9", text: "The tires are gone. The lug nuts were already gone. Same result." },
+  ];
+}
+
+/** Locked Season 1 ending beats after the wrong-keys reveal. */
+export function op10Ending(): Beat[] {
   return [
     { who: "GOBLIN", text: "... These are not the keys." },
     { who: "GROK-9", text: "Correct. They are not our keys." },
     { who: "GOBLIN", text: "Then where are our keys?" },
     { who: "GROK-9", text: "Did you check your pocket." },
     { who: "GOBLIN", text: "Aw man." },
-    { who: "GROK-9", text: "The hood is closed, but the wheels are gone. So are the lug nuts." },
-    { who: "GOBLIN", text: "We chased a pastry across ten canyons, finally remember to lock the hood, lose the keys, find the keys, and they took the wheels. Now we gotta drive on the rotors." },
-    { who: "GROK-9", text: "Wait, what?!" },
+    { who: "GOBLIN", text: "Back pocket. They were in my BACK pocket. I checked every pocket but that one!" },
+    { who: "GOBLIN", text: "Look! Birds! Flying off with something shiny! That's ours. I don't know what it is, but it's ours!" },
+    { who: "GROK-9", text: "Let's take the van, it's faster." },
+    { who: "GOBLIN", text: "Fine. But if the van breaks, I'm blaming you." },
+    { who: "GOBLIN", text: "Grok? Why is the van sitting on the ground?" },
+    { who: "GROK-9", text: "Quick Honest Assessment: The shiny thing was our lug nuts. The wheels had nothing holding them on." },
+    { who: "GOBLIN", text: "Nobody steals lug nuts off a van that isn't even moving!" },
+    { who: "GOBLIN", text: "Okay. New plan. We find those lug nuts. On foot. Again." },
   ];
 }
 
-/** Achievement ending. Same hubs. Requirement is not written yet. */
-export function op10AchievementSting(): Beat[] {
-  return [
-    { who: "GROK-9", text: "The tires are leaving." },
-    { who: "GOBLIN", text: "Aw man. They still had tread left on them too. How did we lose all 4? Did you forget to tighten the lug nuts?" },
-    { who: "GROK-9", text: "Quick Honest Assessment: The birds took the lug nuts. We have never touched the lug nuts in the van." },
-    { who: "GOBLIN", text: "Well, looks like we never will either. Hop in!" },
-    { who: "GROK-9", text: "Wait, what?" },
-  ];
+export function openingDialogueRepeats(opId: number, slot: number): boolean {
+  if (slot !== 0 || opId < 2) return false;
+  const open = opOpen(opId);
+  const beat = levelBeat(opId, 0);
+  return open.some((line) => line.text === beat.text);
 }
 
 
@@ -315,7 +337,9 @@ const CAGE_CLEAR =
   'GROK-9: "Quick Honest Assessment: We need to get the van parts the birds stole. The cage at the top of the vertical ascent is a prime location for the part."';
 
 export function objectiveFor(level: LevelDef): string {
-  if (level.epic) return "Beat Argentavis magnificens. The keys on the plateau are the wrong keys. The van does not leave.";
+  if (level.epic || ((level.operation ?? 1) === 10 && level.boss)) {
+    return "Beat Argentavis magnificens. The keys on the plateau are the wrong keys.";
+  }
   if (level.horde) return CAGE_CLEAR;
   if (level.boss) {
     return `Defeat ${level.bossName ?? "the handler"}. The Neon Chaos Seed appears only if this operation's nine Hex Seeds are already taken.`;
@@ -396,25 +420,33 @@ export function neonBeat(on: boolean): Beat {
   };
 }
 
+function isSeasonFinale(level: LevelDef): boolean {
+  return !!level.epic || ((level.operation ?? 1) === 10 && !!level.boss);
+}
+
 export function winCopy(level: LevelDef, lastChaos?: ChaosId): { title: string; body: string } {
   const op = OPERATIONS[(level.operation ?? 1) - 1] ?? OPERATIONS[0]!;
-  if (level.epic) {
+  if (isSeasonFinale(level)) {
+    const ending = op10Ending()
+      .map((b) => `${b.who}: “${b.text}”`)
+      .join("\n");
     return {
       title: "Wrong Keys",
-      body: `Argentavis goes down screaming. The keys do not fit. Goblin had the real ones. The wheels and lug nuts were already gone. ${
-        lastChaos ? CHAOS_META[lastChaos].name + " taken. " : ""
-      }The van does not leave. The question stays open.`,
+      body: `Argentavis goes down screaming. ${
+        lastChaos ? CHAOS_META[lastChaos].name + " taken.\n" : ""
+      }${ending}\n${CORE_QUESTION}`,
     };
   }
   if (level.boss) {
     const laugh =
       op.id === 1
         ? "Don Corvone laughs. Sorry, your Honey Bun is in another canyon!"
-        : `${level.bossName ?? op.boss} goes down laughing. The hood is already open.`;
-    const sting = vanSting(op.id).map((b) => `${b.who}: “${b.text}”`).join(" ");
+        : op.id === 9
+          ? `${level.bossName ?? op.boss} goes down laughing. The forcefield held. Nothing new came off the van.`
+          : `${level.bossName ?? op.boss} goes down laughing. The van is parked at the rim.`;
     return {
       title: `${level.bossName ?? op.boss} Down`,
-      body: `${lastChaos ? CHAOS_META[lastChaos].name + " locked in. " : ""}${laugh} ${sting}`,
+      body: `${lastChaos ? CHAOS_META[lastChaos].name + " locked in. " : ""}${laugh}`,
     };
   }
   if (level.horde) {

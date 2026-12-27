@@ -10,7 +10,16 @@ export type WeaponId =
   | "charge"
   | "nova"
   | "ricochet";
-export type Screen = "title" | "intro" | "character" | "levels" | "playing" | "paused" | "dead" | "win";
+export type Screen =
+  | "title"
+  | "intro"
+  | "character"
+  | "levels"
+  | "playing"
+  | "paused"
+  | "dead"
+  | "win"
+  | "intermission";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 

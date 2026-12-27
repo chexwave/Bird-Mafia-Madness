@@ -429,6 +429,7 @@ export class GameEngine {
   private zapperT = 0;
   private bossSeedCd = 0;
   private radio = "";
+  private muteOpenRadio = false;
   private lastChaos: ChaosId | undefined;
   private chaosGem: {
     x: number;
@@ -775,7 +776,8 @@ export class GameEngine {
   /**
    * @param keepProgress when true (Next Level), keep score/lives/ammo instead of full reset
    */
-  startLevel(character: CharacterId, levelIndex: number, keepProgress = false) {
+  startLevel(character: CharacterId, levelIndex: number, keepProgress = false, muteOpenRadio = false) {
+    this.muteOpenRadio = muteOpenRadio;
     this.syncView();
     this.character = character;
     this.levelIdx = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
@@ -793,7 +795,7 @@ export class GameEngine {
     this.running = true;
     this.last = performance.now();
     this.acc = 0;
-    this.radio = this.level.radio ?? "";
+    this.radio = this.muteOpenRadio ? "" : (this.level.radio ?? "");
     // Kill stuck run/fire from previous stage (especially mobile D-pad)
     input.lockFor(450);
     cancelAnimationFrame(this.raf);
@@ -7773,6 +7775,14 @@ export class GameEngine {
       getWeapon: () => this.weapon,
       getCheckpoint: () => this.checkpointId,
       die: () => this.killPlayer(),
+      win: () => {
+        this.bossGoalOpen = true;
+        this.won = true;
+        this.pvx = 0;
+        this.pvy = 0;
+        this.cbs.onScreen("win");
+        this.emitHud();
+      },
       respawn: () => this.restartFromCheckpoint(),
       armCheckpoint: () => {
         const cp = this.platforms.find((p) => p.kind === "checkpoint");
@@ -8006,6 +8016,7 @@ declare global {
       getWeapon: () => string;
       getCheckpoint: () => string | null;
       die: () => void;
+      win: () => void;
       respawn: () => void;
       armCheckpoint: () => { id: string | null; spawnX: number; spawnY: number; platY: number };
       poseWaveA: (kind: string) => { x: number; y: number; kind: string };

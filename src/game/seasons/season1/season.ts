@@ -20,10 +20,12 @@ import { OP07 } from "./ops/op07";
 import { OP08 } from "./ops/op08";
 import { OP09 } from "./ops/op09";
 import { OP10 } from "./ops/op10";
+import { SEASON1_INTERMISSIONS } from "./intermissions";
 
 export const SEASON1: SeasonDef = {
   id: "season1",
   name: "Season 1 — The Honey Bun Extraction",
   vanParts: VAN_PARTS,
   operations: [OP01, OP02, OP03, OP04, OP05, OP06, OP07, OP08, OP09, OP10],
+  intermissions: SEASON1_INTERMISSIONS,
 };

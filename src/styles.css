@@ -21,6 +21,30 @@
   --font-display: "Bebas Neue", "Segoe UI", Impact, sans-serif;
 }
 
+.van-intermission {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: #0a0614;
+  touch-action: none;
+}
+.van-intermission-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.van-intermission-load {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #f4e8ff;
+  font: 700 18px "Segoe UI", sans-serif;
+}
+
 @layer base {
   * {
     box-sizing: border-box;
