@@ -32,10 +32,14 @@ import {
 import {
   CORE_QUESTION,
   missionFor,
+  openingDialogueRepeats,
   parseRadio,
   winCopy,
 } from "./narrative";
+import { intermissionAfter } from "./seasons/season1/intermissions";
+import type { IntermissionDef } from "./seasons/types";
 import type { CharacterId, HudState, Screen, WeaponId } from "./types";
+import { VanIntermission } from "./VanIntermission";
 
 const WEAPON_LABEL: Record<WeaponId, string> = {
   pulse: "Pulse",
@@ -157,6 +161,10 @@ export function GameApp() {
   const [briefOpen, setBriefOpen] = useState(false);
   const [briefWipe, setBriefWipe] = useState(false);
   const [pauseWeapon, setPauseWeapon] = useState<WeaponId | null>(null);
+  const [intermission, setIntermission] = useState<IntermissionDef | null>(null);
+  const [intermissionNext, setIntermissionNext] = useState(0);
+  const muteOpenRadioRef = useRef(false);
+  const [hideOpenRadio, setHideOpenRadio] = useState(false);
 
   useEffect(() => {
     if (screen !== "paused") setPauseWeapon(null);
@@ -208,7 +216,12 @@ export function GameApp() {
       void gameAudio.preload().catch(() => {});
       const eng = await bootEngine();
       if (!eng) throw new Error("Canvas not ready");
-      eng.startLevel(ch, lvl, keepProgress);
+      const slot = lvl % 10;
+      const opId = CAMPAIGN[lvl]?.operation ?? 1;
+      const muteOpenRadio = muteOpenRadioRef.current && openingDialogueRepeats(opId, slot);
+      muteOpenRadioRef.current = false;
+      setHideOpenRadio(muteOpenRadio);
+      eng.startLevel(ch, lvl, keepProgress, muteOpenRadio);
       eng.setPaused(true, true);
       setCharacter(ch);
       setLevelIdx(lvl);
@@ -240,6 +253,26 @@ export function GameApp() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const q = new URLSearchParams(window.location.search);
+    const intermissionOp = Number(q.get("intermission") ?? "");
+    if (Number.isFinite(intermissionOp) && intermissionOp >= 1 && intermissionOp <= 9) {
+      const scene = intermissionAfter(intermissionOp);
+      if (scene) {
+        setIntermission(scene);
+        setIntermissionNext(intermissionOp * 10);
+        setScreen("intermission");
+        void gameAudio.unlock().then(() => gameAudio.playVanTheft());
+      }
+      return;
+    }
+    if (q.get("op10win") === "1") {
+      setLevelIdx(CAMPAIGN.length - 1);
+      void startGame("grok", CAMPAIGN.length - 1, false).then(() => {
+        engineRef.current?.stop();
+        setBriefOpen(false);
+        setScreen("win");
+      });
+      return;
+    }
     if (q.get("play") !== "1") return;
     const lvlRaw = Number(q.get("lvl") ?? "1");
     const lvl = Number.isFinite(lvlRaw) ? Math.max(1, Math.min(100, Math.floor(lvlRaw))) - 1 : 0;
@@ -410,6 +443,7 @@ export function GameApp() {
         <FullOverlay flush bare wipe={briefWipe}>
           <MissionBrief
             level={CAMPAIGN[levelIdx]!}
+            hideOpenRadio={hideOpenRadio}
             onGo={() => {
               if (briefWipe) return;
               gameAudio.play("sfx_ui_confirm", { volume: 0.7, vary: false });
@@ -496,11 +530,30 @@ export function GameApp() {
           />
         </FullOverlay>
       )}
+      {screen === "intermission" && intermission && (
+        <VanIntermission
+          scene={intermission}
+          onFinished={({ dialogueHeard }) => {
+            const next = intermissionNext;
+            const opId = CAMPAIGN[next]?.operation ?? 1;
+            muteOpenRadioRef.current = dialogueHeard && openingDialogueRepeats(opId, 0);
+            void gameAudio.waitForSting().then(() => {
+              gameAudio.restoreAfterVanTheft();
+              setIntermission(null);
+              void startGame(character, next, true);
+            });
+          }}
+        />
+      )}
       {screen === "win" && (
         <FullOverlay veil>
           <OverlayCard
             title={winCopy(CAMPAIGN[levelIdx] ?? CAMPAIGN[0]!, hud.lastChaos).title}
-            body={`${winCopy(CAMPAIGN[levelIdx] ?? CAMPAIGN[0]!, hud.lastChaos).body}  Score ${hud.score.toLocaleString()} · Coins ${hud.coins}`}
+            body={`${winCopy(CAMPAIGN[levelIdx] ?? CAMPAIGN[0]!, hud.lastChaos).body}\nScore ${hud.score.toLocaleString()} · Coins ${hud.coins}`}
+            tall={
+              !!CAMPAIGN[levelIdx]?.epic ||
+              ((CAMPAIGN[levelIdx]?.operation ?? 1) === 10 && !!CAMPAIGN[levelIdx]?.boss)
+            }
             actions={[
               ...(levelIdx < CAMPAIGN.length - 1
                 ? [
@@ -513,11 +566,18 @@ export function GameApp() {
                         setOpTab(CAMPAIGN[next]?.operation ?? 1);
                         gameAudio.play("sfx_ui_confirm", { volume: 0.65, vary: false });
                         if (CAMPAIGN[levelIdx]?.boss) {
-                          gameAudio.playVanTheft();
-                          window.setTimeout(() => void startGame(character, next, true), 1100);
-                        } else {
-                          void startGame(character, next, true);
+                          const opId = CAMPAIGN[levelIdx]?.operation ?? 1;
+                          const scene = intermissionAfter(opId);
+                          if (scene) {
+                            engineRef.current?.stop();
+                            setIntermission(scene);
+                            setIntermissionNext(next);
+                            setScreen("intermission");
+                            gameAudio.playVanTheft();
+                            return;
+                          }
                         }
+                        void startGame(character, next, true);
                       },
                     },
                   ]
@@ -1344,9 +1404,11 @@ function DeployWaves() {
 function MissionBrief({
   level,
   onGo,
+  hideOpenRadio,
 }: {
   level: (typeof CAMPAIGN)[number];
   onGo: () => void;
+  hideOpenRadio?: boolean;
 }) {
   const plate =
     level.operation === 1 && level.id >= 1 && level.id <= 10
@@ -1388,8 +1450,10 @@ function MissionBrief({
   const hexId = boss ? null : seedForLevel(level.id);
   const hex = hexId ? HEX_CARD[hexId] : null;
   const color = hexId ? CHAOS_META[hexId].color : NEON_CARD.color;
-  const radio = room?.radio ?? missionFor(level).beat.text;
-  const who = room ? "HONEY·BUN" : missionFor(level).beat.who;
+  const radio = hideOpenRadio
+    ? (level.subtitle || missionFor(level).objective)
+    : (room?.radio ?? missionFor(level).beat.text);
+  const who = hideOpenRadio ? "RADIO" : room ? "HONEY·BUN" : missionFor(level).beat.who;
   const flavor = room?.flavor ?? level.subtitle;
   const objective = boss
     ? `Grab the Neon Chaos Seed if the nine Hex are collected. ${room?.path ?? "Survive the phases and take the extract."}`
@@ -1463,16 +1527,24 @@ function OverlayCard({
   body,
   actions,
   children,
+  tall,
 }: {
   title: string;
   body: string;
   actions: { label: string; onClick: () => void; primary?: boolean }[];
   children?: ReactNode;
+  tall?: boolean;
 }) {
   return (
     <div className="result-card w-full rounded-2xl border border-border bg-surface/95 p-5 text-center shadow-[0_0_40px_#00f0ff33]">
       <h3 className="mb-2 text-2xl font-black">{title}</h3>
-      <p className="mb-3 text-sm text-muted">{body}</p>
+      <p
+        className={`mb-3 overflow-y-auto whitespace-pre-line text-sm text-muted ${
+          tall ? "max-h-[68vh] text-left" : "max-h-[42vh]"
+        }`}
+      >
+        {body}
+      </p>
       {children}
       <div className="result-actions flex flex-col">
         {actions.map((a) => (

@@ -257,6 +257,8 @@ class GameAudio {
   private pendingMusic: MusicId | null = null;
   private musicWanted = false;
   private ducked = false;
+  private stingEndsAt = 0;
+  private stingPending = false;
   private backgrounded = false;
   private settings: AudioSettings = loadSettings();
   private listenersArmed = false;
@@ -645,6 +647,7 @@ class GameAudio {
     this.stingSource = src;
     this.stingGain = g;
     const ms = Math.ceil(buf.duration * 1000) + 80;
+    this.stingEndsAt = performance.now() + ms;
     window.setTimeout(() => {
       if (this.stingSource === src) {
         this.stingSource = null;
@@ -653,6 +656,24 @@ class GameAudio {
       this.ducked = false;
       this.applyVolumes();
     }, ms);
+  }
+
+  remainingStingMs() {
+    return Math.max(0, this.stingEndsAt - performance.now());
+  }
+
+  waitForSting(): Promise<void> {
+    return new Promise((resolve) => {
+      const tick = () => {
+        const ms = this.remainingStingMs();
+        if (!this.stingPending && ms <= 0) {
+          resolve();
+          return;
+        }
+        window.setTimeout(tick, Math.min(120, Math.max(40, ms || 40)));
+      };
+      tick();
+    });
   }
 
   playVictory(opts?: { repriseTheme?: boolean }) {
@@ -664,7 +685,22 @@ class GameAudio {
   }
 
   playVanTheft() {
-    void this.playSting("vanTheft");
+    this.stingPending = true;
+    this.stingEndsAt = performance.now() + 5300;
+    void this.playSting("vanTheft").finally(() => {
+      this.stingPending = false;
+    });
+  }
+
+  restoreAfterVanTheft() {
+    const resume = () => {
+      this.ducked = false;
+      this.applyVolumes();
+      if (this.musicWanted) this.playMusic("theme");
+    };
+    const wait = this.remainingStingMs();
+    if (wait <= 0) resume();
+    else window.setTimeout(resume, wait);
   }
 
   stopMusic(fade = 0.4) {
