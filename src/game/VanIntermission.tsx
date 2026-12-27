@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { gameAudio } from "./audio";
 import type { IntermissionDef } from "./seasons/types";
 import {
   dialogueLines,
@@ -26,6 +27,7 @@ export function VanIntermission({ scene, onFinished }: Props) {
   const layoutRef = useRef<Layout>(layoutFor(960, 540));
   const finishedRef = useRef(false);
   const dialogueHeardRef = useRef(false);
+  const skippedRef = useRef(false);
   const holdRef = useRef(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +39,7 @@ export function VanIntermission({ scene, onFinished }: Props) {
     timeRef.current = 0;
     finishedRef.current = false;
     dialogueHeardRef.current = false;
+    skippedRef.current = false;
     void loadIntermissionAssets(scene)
       .then((assets) => {
         if (cancelled) return;
@@ -65,7 +68,7 @@ export function VanIntermission({ scene, onFinished }: Props) {
       canvas.height = Math.round(cssH * dpr);
       canvas.style.width = `${cssW}px`;
       canvas.style.height = `${cssH}px`;
-      layoutRef.current = layoutFor(cssW, cssH);
+      layoutRef.current = layoutFor(cssW, cssH, scene.shieldAlreadyUp || scene.raiseShieldAtEnd);
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -77,7 +80,7 @@ export function VanIntermission({ scene, onFinished }: Props) {
       window.removeEventListener("resize", fit);
       window.removeEventListener("orientationchange", fit);
     };
-  }, [ready]);
+  }, [ready, scene]);
 
   useEffect(() => {
     if (!ready) return;
@@ -100,7 +103,9 @@ export function VanIntermission({ scene, onFinished }: Props) {
       if (assets) renderIntermission(ctx, scene, assets, L, timeRef.current);
       const lines = dialogueLines(scene);
       const lastLineAt = dialogueStart(scene) + Math.max(0, lines.length - 1) * LINE_SPAN;
-      if (lines.length > 0 && timeRef.current >= lastLineAt + 0.35) dialogueHeardRef.current = true;
+      if (!skippedRef.current && lines.length > 0 && timeRef.current >= lastLineAt + 0.35) {
+        dialogueHeardRef.current = true;
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -112,13 +117,22 @@ export function VanIntermission({ scene, onFinished }: Props) {
     };
     const skipOrAdvance = () => {
       holdRef.current = false;
+      // Cut the theft sting on the same tap. A short gain ramp avoids a click.
+      gameAudio.restoreAfterVanTheft(true);
       const t = timeRef.current;
       const dial = dialogueStart(scene);
+      const lines = dialogueLines(scene);
+      const lastLineAt = dial + Math.max(0, lines.length - 1) * LINE_SPAN;
+      // A skip before the last locked line has been on screen must not count as heard.
+      // The next brief then still plays the opening instead of muting it.
+      if (lines.length > 0 && t < lastLineAt + 0.35) {
+        skippedRef.current = true;
+        dialogueHeardRef.current = false;
+      }
       if (t < dial) {
         timeRef.current = dial;
         return;
       }
-      const lines = dialogueLines(scene);
       const linesEnd = sceneDuration(scene);
       if (t < linesEnd - 0.15) {
         const idx = Math.max(0, Math.floor((t - dial) / LINE_SPAN));
@@ -127,7 +141,6 @@ export function VanIntermission({ scene, onFinished }: Props) {
           return;
         }
         timeRef.current = linesEnd;
-        dialogueHeardRef.current = true;
         return;
       }
       finish();

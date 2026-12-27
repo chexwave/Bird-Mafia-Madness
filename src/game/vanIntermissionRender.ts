@@ -3,40 +3,65 @@ import { HERO_SHEET_SRC } from "./heroSprites";
 import type { Beat } from "./narrative";
 import { opOpen } from "./narrative";
 import type { IntermissionDef } from "./seasons/types";
-import { drawPartIcon } from "./vanIntermissionParts";
+import { drawPartIcon, partGrip } from "./vanIntermissionParts";
 
-const VAN_SRC = "/sprites/story/van-cutout.png?v=hood2";
-/** Hood panel on the 683×557 van cutout, hinge at the windshield base. Headlight and bumper stay put. */
+const VAN_SRC = "/sprites/story/van-cutout.png?v=hood19";
+/** Hinge sits on the cowl, where the windshield meets the painted hood. */
+const HINGE: [number, number] = [550, 340];
+/**
+ * The van's own painted hood, traced from the 683×557 cutout.
+ * Top edge follows the slope from the cowl to the nose.
+ * The shut line stays above the orange side marker and the headlight.
+ */
 const HOOD_POLY: [number, number][] = [
-  [510, 320],
-  [548, 314],
-  [588, 330],
-  [626, 352],
-  [654, 376],
-  [670, 396],
-  [662, 406],
-  [632, 404],
-  [592, 390],
-  [548, 366],
-  [520, 344],
-  [508, 330],
+  [550, 342],
+  [572, 348],
+  [596, 356],
+  [618, 366],
+  [638, 376],
+  [654, 386],
+  [666, 394],
+  [658, 398],
+  [636, 396],
+  [612, 392],
+  [588, 386],
+  [566, 380],
+  [552, 372],
+  [546, 356],
 ];
-const HINGE: [number, number] = [514, 324];
+/**
+ * Opening left when that hood lifts. A little deeper than the painted panel
+ * so the engine bay reads, while the headlight and orange marker stay on the body.
+ */
 const BAY_POLY: [number, number][] = [
-  [518, 328],
-  [550, 324],
-  [586, 338],
-  [620, 358],
-  [646, 380],
-  [658, 396],
-  [650, 402],
-  [620, 400],
-  [584, 386],
-  [544, 364],
-  [522, 346],
-  [516, 334],
+  [548, 344],
+  [586, 352],
+  [622, 364],
+  [650, 378],
+  [666, 392],
+  [658, 404],
+  [624, 402],
+  [588, 394],
+  [560, 384],
+  [546, 366],
 ];
-const HOOD_OPEN_RAD = -1.02;
+const HOOD_OPEN_RAD = -0.92;
+
+/** Beak and talon points in the 256px sprite. Sprites face left. */
+const CARRY_ANCHOR: Record<string, { beak: [number, number]; talon: [number, number] }> = {
+  crow: { beak: [80, 67], talon: [108, 220] },
+  magpie: { beak: [52, 88], talon: [142, 192] },
+  kestrel: { beak: [26, 92], talon: [124, 166] },
+  vulture_mortar: { beak: [48, 102], talon: [128, 214] },
+  pigeon: { beak: [80, 81], talon: [148, 214] },
+  owl_tech: { beak: [61, 64], talon: [126, 222] },
+  pelican: { beak: [49, 94], talon: [150, 222] },
+  hawk: { beak: [26, 120], talon: [112, 190] },
+};
+
+function spriteFrac(px: number, py: number): [number, number] {
+  return [(px - 128) / 256, (py - 128) / 256];
+}
 
 let vanScratch: HTMLCanvasElement | null = null;
 let bayScratch: HTMLCanvasElement | null = null;
@@ -140,18 +165,41 @@ export async function loadIntermissionAssets(scene: IntermissionDef): Promise<In
   return { van, bg, grokRun, gobRun, grokIdle, gobIdle, lead, escorts };
 }
 
-export function layoutFor(cssW: number, cssH: number): Layout {
+export function layoutFor(cssW: number, cssH: number, shieldScene = false): Layout {
   const portrait = cssH > cssW * 1.05;
   if (portrait) {
-    const vanW = Math.min(cssW * 0.56, 248);
+    // Theft scenes use a larger van so the open hood and engine bay stay readable.
+    // Shield scenes shrink and shift the van so the dome, rear bumper gap, and both heroes fit.
+    if (shieldScene) {
+      const heroRoom = 122;
+      const right = 10;
+      const rearPadF = 0.24;
+      const nosePadF = 0.08;
+      const maxDome = Math.max(160, cssW - heroRoom - right);
+      const vanW = Math.min(cssW * 0.5, 198, maxDome / (1 + rearPadF + nosePadF));
+      const vanX = heroRoom + vanW * rearPadF;
+      return {
+        W: cssW,
+        H: cssH,
+        portrait: true,
+        vanW,
+        vanX,
+        ground: cssH * 0.82,
+        heroH: Math.min(112, cssH * 0.132),
+        barH: 58,
+        fs: 18,
+      };
+    }
+    const vanW = Math.min(cssW * 0.74, 292);
+    const vanX = Math.max(84, cssW - vanW - 8);
     return {
       W: cssW,
       H: cssH,
       portrait: true,
       vanW,
-      vanX: Math.max(118, Math.min(cssW - vanW - 52, cssW * 0.56 - vanW * 0.38)),
+      vanX,
       ground: cssH * 0.82,
-      heroH: Math.min(148, cssH * 0.17),
+      heroH: Math.min(112, cssH * 0.132),
       barH: 58,
       fs: 18,
     };
@@ -244,104 +292,185 @@ function drawEngineBay(
   ctx.clip();
   ctx.globalAlpha = Math.min(1, openK * 1.6);
 
-  const bay = ctx.createLinearGradient(ox + 518 * s, oy + 324 * s, ox + 658 * s, oy + 402 * s);
-  bay.addColorStop(0, "#3a2a24");
-  bay.addColorStop(0.45, "#1a1214");
-  bay.addColorStop(1, "#0c080a");
+  const bay = ctx.createLinearGradient(ox + 548 * s, oy + 346 * s, ox + 662 * s, oy + 402 * s);
+  bay.addColorStop(0, "#4a3a32");
+  bay.addColorStop(0.45, "#241c1c");
+  bay.addColorStop(1, "#100e12");
   ctx.fillStyle = bay;
-  ctx.fill();
-
-  // Inner lip so the opening reads as a cavity in the van, not a sticker.
-  ctx.strokeStyle = "rgba(255, 196, 140, 0.35)";
-  ctx.lineWidth = Math.max(2, 3.2 * s);
-  pathPoly(ctx, BAY_POLY, ox, oy, s);
-  ctx.stroke();
+  ctx.fillRect(ox + 540 * s, oy + 338 * s, 136 * s, 72 * s);
 
   const px = (x: number) => ox + x * s;
   const py = (y: number) => oy + y * s;
+  const ink = Math.max(1.8, 2.6 * s);
 
-  // Radiator against the nose, still inside the bay so the headlight stays visible.
-  ctx.fillStyle = "#d7e2ef";
-  ctx.fillRect(px(626), py(366), 28 * s, 30 * s);
-  ctx.strokeStyle = "#1b2430";
+  // Firewall under the windshield.
+  ctx.fillStyle = "#c4a48c";
+  ctx.fillRect(px(550), py(348), 18 * s, 34 * s);
+  ctx.strokeStyle = "#1a1014";
+  ctx.lineWidth = ink;
+  ctx.strokeRect(px(550), py(348), 18 * s, 34 * s);
+  ctx.strokeStyle = "#6a5044";
   ctx.lineWidth = Math.max(1.2, 1.6 * s);
-  ctx.strokeRect(px(626), py(366), 28 * s, 30 * s);
-  ctx.strokeStyle = "#5d6b7c";
-  ctx.lineWidth = Math.max(1, 1.1 * s);
-  for (let i = 0; i < 5; i++) {
+  ctx.beginPath();
+  ctx.moveTo(px(554), py(358));
+  ctx.lineTo(px(564), py(358));
+  ctx.moveTo(px(554), py(368));
+  ctx.lineTo(px(564), py(368));
+  ctx.stroke();
+
+  // Olive inner fender along the shut line, matching the van body.
+  ctx.fillStyle = "#5a7058";
+  ctx.beginPath();
+  ctx.moveTo(px(550), py(378));
+  ctx.lineTo(px(658), py(398));
+  ctx.lineTo(px(656), py(406));
+  ctx.lineTo(px(550), py(386));
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#1a1014";
+  ctx.lineWidth = ink;
+  ctx.stroke();
+
+  // Radiator against the nose, with bright fins so the bay reads at phone size.
+  ctx.fillStyle = "#f4f8fc";
+  ctx.fillRect(px(628), py(368), 30 * s, 28 * s);
+  ctx.strokeStyle = "#1a1014";
+  ctx.lineWidth = ink;
+  ctx.strokeRect(px(628), py(368), 30 * s, 28 * s);
+  ctx.fillStyle = "#8aa0b4";
+  ctx.fillRect(px(632), py(372), 22 * s, 20 * s);
+  ctx.strokeStyle = "#243040";
+  ctx.lineWidth = Math.max(1.2, 1.6 * s);
+  for (let i = 0; i < 6; i++) {
     ctx.beginPath();
-    ctx.moveTo(px(630 + i * 4.4), py(370));
-    ctx.lineTo(px(630 + i * 4.4), py(392));
+    ctx.moveTo(px(634 + i * 3.4), py(373));
+    ctx.lineTo(px(634 + i * 3.4), py(391));
     ctx.stroke();
   }
 
-  // Battery by the cowl.
-  ctx.fillStyle = "#243044";
-  ctx.fillRect(px(526), py(340), 26 * s, 20 * s);
-  ctx.strokeStyle = "#f4f7fb";
-  ctx.lineWidth = Math.max(1.2, 1.5 * s);
-  ctx.strokeRect(px(526), py(340), 26 * s, 20 * s);
-  ctx.fillStyle = "#ffcc33";
-  ctx.fillRect(px(530), py(334), 7 * s, 7 * s);
-  ctx.fillStyle = "#ff5a6a";
-  ctx.fillRect(px(541), py(334), 7 * s, 7 * s);
+  // Battery by the cowl, with yellow and red terminals.
+  ctx.fillStyle = "#1c2838";
+  ctx.fillRect(px(570), py(356), 26 * s, 18 * s);
+  ctx.strokeStyle = "#1a1014";
+  ctx.lineWidth = ink;
+  ctx.strokeRect(px(570), py(356), 26 * s, 18 * s);
+  ctx.fillStyle = "#f0c14a";
+  ctx.fillRect(px(574), py(351), 6 * s, 6 * s);
+  ctx.fillStyle = "#e0563c";
+  ctx.fillRect(px(586), py(351), 6 * s, 6 * s);
 
-  // Engine block and valve cover.
-  ctx.fillStyle = "#c5d0de";
-  ctx.beginPath();
-  ctx.roundRect(px(556), py(350), 54 * s, 36 * s, 4 * s);
-  ctx.fill();
-  ctx.strokeStyle = "#1b2430";
-  ctx.stroke();
-  ctx.fillStyle = "#8b97a8";
-  ctx.fillRect(px(566), py(342), 34 * s, 10 * s);
-  ctx.fillStyle = "#2a3140";
-  ctx.beginPath();
-  ctx.arc(px(580), py(368), 8 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#f0c14a";
-  ctx.lineWidth = Math.max(1.2, 1.6 * s);
-  ctx.stroke();
+  // Engine block and pale valve cover.
+  ctx.fillStyle = "#b7c4d2";
+  ctx.fillRect(px(594), py(368), 32 * s, 20 * s);
+  ctx.strokeStyle = "#1a1014";
+  ctx.lineWidth = ink;
+  ctx.strokeRect(px(594), py(368), 32 * s, 20 * s);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(px(598), py(356), 26 * s, 13 * s);
+  ctx.strokeRect(px(598), py(356), 26 * s, 13 * s);
+  ctx.fillStyle = "#c5d0da";
+  ctx.fillRect(px(602), py(360), 7 * s, 3.4 * s);
+  ctx.fillRect(px(613), py(360), 7 * s, 3.4 * s);
 
-  // Alternator pulley.
-  ctx.fillStyle = "#9aa6b6";
-  ctx.beginPath();
-  ctx.arc(px(606), py(366), 9 * s, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#1b2430";
-  ctx.stroke();
-  ctx.fillStyle = "#2a3140";
-  ctx.beginPath();
-  ctx.arc(px(606), py(366), 3.2 * s, 0, Math.PI * 2);
-  ctx.fill();
+  // Air box and alternator.
+  ctx.fillStyle = "#2a323c";
+  ctx.fillRect(px(596), py(374), 14 * s, 11 * s);
+  ctx.strokeRect(px(596), py(374), 14 * s, 11 * s);
+  ctx.fillStyle = "#e4edf4";
+  ctx.fillRect(px(614), py(374), 12 * s, 11 * s);
+  ctx.strokeRect(px(614), py(374), 12 * s, 11 * s);
 
-  ctx.strokeStyle = "#1a1e26";
-  ctx.lineWidth = Math.max(2.2, 3.4 * s);
+  // Rubber hoses.
+  ctx.strokeStyle = "#161214";
+  ctx.lineWidth = Math.max(3, 5 * s);
   ctx.beginPath();
-  ctx.moveTo(px(532), py(360));
-  ctx.quadraticCurveTo(px(548), py(370), px(558), py(384));
+  ctx.moveTo(px(576), py(372));
+  ctx.quadraticCurveTo(px(586), py(388), px(598), py(384));
   ctx.stroke();
-  ctx.strokeStyle = "#3df0ff";
-  ctx.lineWidth = Math.max(1.6, 2.4 * s);
+  ctx.strokeStyle = "#5a6878";
+  ctx.lineWidth = Math.max(2.2, 3.2 * s);
   ctx.beginPath();
-  ctx.moveTo(px(528), py(336));
-  ctx.quadraticCurveTo(px(562), py(342), px(604), py(348));
-  ctx.stroke();
-  ctx.strokeStyle = "#ff5ad2";
-  ctx.beginPath();
-  ctx.moveTo(px(540), py(384));
-  ctx.quadraticCurveTo(px(590), py(394), px(636), py(388));
+  ctx.moveTo(px(590), py(352));
+  ctx.quadraticCurveTo(px(614), py(348), px(632), py(368));
   ctx.stroke();
 
   if (missing) {
-    ctx.fillStyle = "#120c10";
-    ctx.fillRect(px(568), py(360), 26 * s, 18 * s);
-    ctx.strokeStyle = "#ffe08a";
-    ctx.lineWidth = Math.max(1.4, 1.8 * s);
-    ctx.setLineDash([4 * s, 3 * s]);
-    ctx.strokeRect(px(568), py(360), 26 * s, 18 * s);
-    ctx.setLineDash([]);
+    ctx.fillStyle = "#120e10";
+    ctx.fillRect(px(604), py(360), 16 * s, 8 * s);
+    ctx.strokeStyle = "#f0d090";
+    ctx.lineWidth = Math.max(1.6, 2 * s);
+    ctx.strokeRect(px(604), py(360), 16 * s, 8 * s);
+    ctx.beginPath();
+    ctx.moveTo(px(620), py(364));
+    ctx.lineTo(px(630), py(372));
+    ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** Lift the van's own painted hood on the cowl hinge, with a metal underside and prop rod. */
+function drawRaisedHood(ctx: CanvasRenderingContext2D, hood: HTMLCanvasElement, openK: number) {
+  if (openK <= 0.02) return;
+  const ang = HOOD_OPEN_RAD * openK;
+
+  // Prop sits behind the raised panel so it holds the hood without covering the bay.
+  if (openK > 0.35) {
+    const holdX = 618;
+    const holdY = 378;
+    const tipX = HINGE[0] + (holdX - HINGE[0]) * Math.cos(ang) - (holdY - HINGE[1]) * Math.sin(ang);
+    const tipY = HINGE[1] + (holdX - HINGE[0]) * Math.sin(ang) + (holdY - HINGE[1]) * Math.cos(ang);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(16, 14, 12, ${0.98 * openK})`;
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.moveTo(612, 400);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(176, 184, 192, ${0.98 * openK})`;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(612, 400);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(28, 26, 24, ${openK})`;
+    ctx.beginPath();
+    ctx.arc(612, 400, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.save();
+  ctx.translate(HINGE[0], HINGE[1]);
+  ctx.rotate(ang);
+  ctx.translate(-HINGE[0], -HINGE[1]);
+
+  // Sheet-metal thickness under the van's own hood paint, so the panel is not a flat flap.
+  ctx.save();
+  ctx.translate(1.6, 8);
+  pathPoly(ctx, HOOD_POLY, 0, 0, 1);
+  ctx.fillStyle = `rgba(42, 48, 54, ${0.98 * openK})`;
+  ctx.fill();
+  ctx.strokeStyle = `rgba(12, 14, 16, ${0.96 * openK})`;
+  ctx.lineWidth = 3.6;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.globalAlpha = openK;
+  ctx.drawImage(hood, 0, 0);
+  ctx.globalAlpha = 1;
+  pathPoly(ctx, HOOD_POLY, 0, 0, 1);
+  ctx.strokeStyle = `rgba(18, 16, 14, ${0.94 * openK})`;
+  ctx.lineWidth = 2.8;
+  ctx.stroke();
+  // Olive shut-line lip, matching the van body along the nose edge.
+  ctx.strokeStyle = `rgba(90, 112, 88, ${0.92 * openK})`;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(554, 374);
+  ctx.lineTo(656, 396);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -369,16 +498,42 @@ function drawVan(
   scratch.clearRect(0, 0, van.width, van.height);
   scratch.drawImage(van, 0, 0);
   if (openK > 0.02) {
-    // Punch with a mask. Clip + destination-out left the closed hood in place.
-    const mask = scratchCtx("mask", van.width, van.height);
-    mask.setTransform(1, 0, 0, 1, 0, 0);
-    mask.globalCompositeOperation = "source-over";
-    mask.clearRect(0, 0, van.width, van.height);
-    mask.fillStyle = "#fff";
-    pathPoly(mask, HOOD_POLY, 0, 0, 1);
-    mask.fill();
+    // Lift the painted hood, and open a slightly deeper well so the engine bay reads.
+    const hoodMask = scratchCtx("mask", van.width, van.height);
+    hoodMask.setTransform(1, 0, 0, 1, 0, 0);
+    hoodMask.globalCompositeOperation = "source-over";
+    hoodMask.clearRect(0, 0, van.width, van.height);
+    hoodMask.fillStyle = "#fff";
+    hoodMask.lineJoin = "round";
+    pathPoly(hoodMask, HOOD_POLY, 0, 0, 1);
+    hoodMask.fill();
+
+    const hood = scratchCtx("hood", van.width, van.height);
+    hood.setTransform(1, 0, 0, 1, 0, 0);
+    hood.globalCompositeOperation = "source-over";
+    hood.clearRect(0, 0, van.width, van.height);
+    hood.drawImage(van, 0, 0);
+    hood.globalCompositeOperation = "destination-in";
+    hood.drawImage(hoodMask.canvas, 0, 0);
+    hood.globalCompositeOperation = "source-over";
+
+    // Hood paint is saved. Reuse the mask canvas for the engine-bay well.
+    hoodMask.globalCompositeOperation = "source-over";
+    hoodMask.clearRect(0, 0, van.width, van.height);
+    hoodMask.fillStyle = "#fff";
+    pathPoly(hoodMask, BAY_POLY, 0, 0, 1);
+    hoodMask.fill();
+    hoodMask.globalCompositeOperation = "destination-out";
+    hoodMask.beginPath();
+    hoodMask.ellipse(556, 392, 11, 7, 0, 0, Math.PI * 2);
+    hoodMask.fill();
+    hoodMask.beginPath();
+    hoodMask.ellipse(658, 414, 16, 12, 0, 0, Math.PI * 2);
+    hoodMask.fill();
+    hoodMask.globalCompositeOperation = "source-over";
+
     scratch.globalCompositeOperation = "destination-out";
-    scratch.drawImage(mask.canvas, 0, 0);
+    scratch.drawImage(hoodMask.canvas, 0, 0);
     scratch.globalCompositeOperation = "source-over";
 
     const bay = scratchCtx("bay", van.width, van.height);
@@ -387,73 +542,15 @@ function drawVan(
     bay.clearRect(0, 0, van.width, van.height);
     drawEngineBay(bay, 0, 0, 1, openK, missingPart);
     bay.globalCompositeOperation = "destination-in";
-    bay.drawImage(mask.canvas, 0, 0);
+    bay.drawImage(hoodMask.canvas, 0, 0);
     bay.globalCompositeOperation = "source-over";
     scratch.drawImage(bay.canvas, 0, 0);
-
-    // Extract the hood panel first, then rotate that bitmap. Clipping a rotated
-    // drawImage left only a sliver of the hood in Chromium.
-    const hood = scratchCtx("hood", van.width, van.height);
-    hood.setTransform(1, 0, 0, 1, 0, 0);
-    hood.globalCompositeOperation = "source-over";
-    hood.clearRect(0, 0, van.width, van.height);
-    hood.save();
-    pathPoly(hood, HOOD_POLY, 0, 0, 1);
-    hood.clip();
-    hood.drawImage(van, 0, 0);
-    hood.restore();
-    hood.globalCompositeOperation = "source-atop";
-    hood.fillStyle = `rgba(18, 14, 16, ${0.28 * openK})`;
-    hood.fillRect(0, 0, van.width, van.height);
-    hood.globalCompositeOperation = "source-over";
-
-    scratch.save();
-    scratch.translate(HINGE[0], HINGE[1]);
-    scratch.rotate(HOOD_OPEN_RAD * openK);
-    scratch.translate(-HINGE[0], -HINGE[1]);
-    // Underside first, so the raised panel has thickness instead of a paper edge.
-    scratch.save();
-    scratch.translate(3, 4);
-    pathPoly(scratch, HOOD_POLY, 0, 0, 1);
-    scratch.fillStyle = `rgba(28, 22, 24, ${0.55 + 0.35 * openK})`;
-    scratch.fill();
-    scratch.restore();
-    scratch.drawImage(hood.canvas, 0, 0);
-    scratch.strokeStyle = `rgba(255, 214, 150, ${0.4 + 0.5 * openK})`;
-    scratch.lineWidth = 2.4;
-    pathPoly(scratch, HOOD_POLY, 0, 0, 1);
-    scratch.stroke();
-    scratch.restore();
-
-    if (openK > 0.45) {
-      const ang = HOOD_OPEN_RAD * openK;
-      const tipX = HINGE[0] + (656 - HINGE[0]) * Math.cos(ang) - (404 - HINGE[1]) * Math.sin(ang);
-      const tipY = HINGE[1] + (656 - HINGE[0]) * Math.sin(ang) + (404 - HINGE[1]) * Math.cos(ang);
-      scratch.strokeStyle = `rgba(210, 190, 150, ${0.8 * openK})`;
-      scratch.lineWidth = 2.4;
-      scratch.beginPath();
-      scratch.moveTo(546, 392);
-      scratch.lineTo(tipX - 8, tipY + 6);
-      scratch.stroke();
-    }
+    drawRaisedHood(scratch, hood.canvas, openK);
   }
   ctx.drawImage(scratch.canvas, vx, vy, L.vanW, vanH);
-  if (openK > 0.2) {
-    // Paint the bay in screen space so the radiator, battery, and hoses stay
-    // readable after the hood bitmap is punched out and rotated.
-    drawEngineBay(ctx, vx, vy, s, openK, missingPart);
-  }
-  if (openK > 0.55) {
-    ctx.save();
-    pathPoly(ctx, BAY_POLY, vx, vy, s);
-    ctx.strokeStyle = `rgba(255, 206, 140, ${0.55 + 0.35 * openK})`;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-  }
 
-  const hoodC = { x: vx + 590 * s, y: vy + 362 * s };
-  const nose = { x: vx + 662 * s, y: vy + 408 * s };
+  const hoodC = { x: vx + 604 * s, y: vy + 372 * s };
+  const nose = { x: vx + 668 * s, y: vy + 400 * s };
   return { vx, vy, vanH, s, hoodC, nose, vanW: L.vanW };
 }
 
@@ -636,12 +733,17 @@ export function renderIntermission(
       : 0;
   // The roof cannon sits left of center and reaches the top of the cutout, so the
   // dome has to stay tall at that offset instead of only clearing the van roof.
-  const scx = van.vx + van.vanW * 0.46;
   const lines = dialogueLines(scene);
   const dialogueUp = t >= dialAt && lines.length > 0;
   const ceiling = L.barH + (dialogueUp ? (L.portrait ? 168 : 108) : 0) + 8;
   const sry = Math.min(van.vanH * 1.34, Math.max(72, L.ground + 2 - ceiling));
-  const srxWide = van.vanW * (L.portrait ? 0.58 : 0.68);
+  // Portrait needs a visible gap past the rear bumper. Landscape keeps the nose inside the rim.
+  const rearPad = van.vanW * (L.portrait ? 0.24 : 0.06);
+  const nosePad = van.vanW * (L.portrait ? 0.1 : 0.1);
+  const shieldLeft = van.vx - rearPad;
+  const shieldRight = van.vx + van.vanW + nosePad;
+  const scx = (shieldLeft + shieldRight) / 2;
+  const srxWide = (shieldRight - shieldLeft) / 2;
   const flash = !theft && t > 3.35 && t < 4.15 ? 1 - (t - 3.35) / 0.8 : 0;
 
   if (shieldK > 0 && scene.shieldAlreadyUp) {
@@ -720,7 +822,13 @@ export function renderIntermission(
     }
     if (T_PART0 <= t && t < T_PART1) {
       const k = ease((t - T_PART0) / (T_PART1 - T_PART0));
-      drawPartIcon(ctx, scene.partId, van.hoodC.x + 8, lerp(van.hoodC.y - 8, van.hoodC.y - 78, k), L.portrait ? 2.15 : 2.45);
+      drawPartIcon(
+        ctx,
+        scene.partId,
+        van.hoodC.x + 8,
+        lerp(van.hoodC.y - 8, van.hoodC.y - 70, k),
+        L.portrait ? 2.15 : 2.55,
+      );
     }
   } else {
     for (let i = 0; i < scene.escorts.count; i++) {
@@ -778,50 +886,64 @@ export function renderIntermission(
     }
   }
 
-  for (const b of birds) {
-    if (b.lead) {
-      drawBirdSprite(
-        ctx,
-        assets.lead,
-        !!scene.lead.flock,
-        b.frame,
-        b.x,
-        b.y,
-        (L.portrait ? 100 : 118) * scene.lead.scale,
-        b.faceRight,
-      );
+  const inTalons = scene.partId === "converter" || scene.partId === "belt";
+  const showCarry = !!(carry && t < T_GONE + 0.3 && carry.x < L.W + 150);
+  const drawCarry = () => {
+    if (!carry) return;
+    const leadSize = (L.portrait ? 108 : 128) * scene.lead.scale;
+    const facing = t >= T_LEAVE ? 1 : -1;
+    const anchor = CARRY_ANCHOR[scene.lead.sprite] ?? { beak: [56, 96], talon: [128, 200] };
+    const holdPx = inTalons ? anchor.talon : anchor.beak;
+    const hold = spriteFrac(holdPx[0], holdPx[1]);
+    const holdX = carry.x + (facing > 0 ? -hold[0] : hold[0]) * leadSize;
+    const holdY = carry.y + hold[1] * leadSize;
+    // About half the bird, so the part reads on a phone and the beak or talons stay visible.
+    const partScale = (leadSize / 256) * (inTalons ? 1.95 : 2.08);
+    const grip = partGrip(scene.partId);
+    // Tuck the held end under the beak or talons. The bird is drawn on top of that overlap.
+    const tuck = inTalons ? 0 : facing > 0 ? -4 : 4;
+    const iconX = holdX - grip[0] * partScale * (facing > 0 ? -1 : 1) + tuck;
+    const iconY = holdY - grip[1] * partScale + (inTalons ? 3 : 0);
+    ctx.save();
+    if (facing > 0) {
+      ctx.translate(iconX, iconY);
+      ctx.scale(-1, 1);
+      drawPartIcon(ctx, scene.partId, 0, 0, partScale);
     } else {
-      drawBirdSprite(
-        ctx,
-        assets.escorts,
-        !!scene.escorts.flock,
-        b.frame,
-        b.x,
-        b.y,
-        (L.portrait ? 52 : 58) * scene.escorts.scale,
-        b.faceRight,
-      );
+      drawPartIcon(ctx, scene.partId, iconX, iconY, partScale);
     }
+    ctx.restore();
+  };
+
+  for (const b of birds) {
+    if (b.lead) continue;
+    drawBirdSprite(
+      ctx,
+      assets.escorts,
+      !!scene.escorts.flock,
+      b.frame,
+      b.x,
+      b.y,
+      (L.portrait ? 52 : 58) * scene.escorts.scale,
+      b.faceRight,
+    );
   }
 
-  if (carry && t < T_GONE + 0.3 && carry.x < L.W + 150) {
-    const iconX = Math.min(L.W - (L.portrait ? 36 : 48), carry.x + (t >= T_LEAVE ? 16 : -10));
-    drawPartIcon(
+  // The part sits behind the lead bird so the beak or talons close over the grip.
+  if (showCarry) drawCarry();
+
+  for (const b of birds) {
+    if (!b.lead) continue;
+    drawBirdSprite(
       ctx,
-      scene.partId,
-      iconX,
-      carry.y + 38,
-      L.portrait ? 2.25 : 2.55,
+      assets.lead,
+      !!scene.lead.flock,
+      b.frame,
+      b.x,
+      b.y,
+      (L.portrait ? 108 : 128) * scene.lead.scale,
+      b.faceRight,
     );
-    for (let j = 0; j < 5; j++) {
-      ctx.save();
-      ctx.globalAlpha = 0.55 - j * 0.08;
-      ctx.fillStyle = "#ffe08a";
-      ctx.beginPath();
-      ctx.arc(carry.x - 28 - j * 20, carry.y + 48 + Math.sin(t * 10 + j) * 8, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
   }
 
   if (shieldK > 0 && !scene.shieldAlreadyUp) {
@@ -843,13 +965,27 @@ export function renderIntermission(
     const ii = Math.floor(t * 8) % 8;
     let hop = 0;
     if (theft && t > surpAt && t < surpAt + 0.5) hop = -16 * Math.sin(((t - surpAt) / 0.5) * Math.PI);
-    const stops = L.portrait
-      ? [Math.max(4, van.vx - 108), Math.max(68, van.vx - 36)]
-      : [Math.max(12, van.vx - 176), Math.max(96, van.vx - 36)];
+    const shielded = shieldK > 0.2;
+    const heroScale = shielded && L.portrait ? 0.62 : 1;
+    const grokW = L.heroH * heroScale;
+    const gobW = L.heroH * 0.92 * heroScale;
+    const gap = L.portrait ? 8 : 14;
+    let grokStop: number;
+    let gobStop: number;
+    if (shielded) {
+      // Stand fully left of the dome rim, including the stroke, in both orientations.
+      const rim = shieldLeft - (L.portrait ? 18 : 16);
+      gobStop = Math.max(gap, rim - gobW);
+      grokStop = Math.max(2, gobStop - grokW * 0.72);
+    } else {
+      grokStop = L.portrait ? Math.max(2, van.vx - 108) : Math.max(12, van.vx - 196);
+      gobStop = L.portrait ? Math.max(54, van.vx - 58) : Math.max(96, van.vx - 86);
+    }
+    const stops = [grokStop, gobStop];
     const specs: { sheet: HTMLImageElement; frames: number; x: number; h: number; bob: number }[] = [];
     const heroes = [
-      { run: assets.grokRun, idle: assets.grokIdle, stop: stops[0]!, scale: 1, idx: 0 },
-      { run: assets.gobRun, idle: assets.gobIdle, stop: stops[1]!, scale: 0.92, idx: 1 },
+      { run: assets.grokRun, idle: assets.grokIdle, stop: stops[0]!, scale: heroScale, idx: 0 },
+      { run: assets.gobRun, idle: assets.gobIdle, stop: stops[1]!, scale: 0.92 * heroScale, idx: 1 },
     ];
     for (const hero of heroes) {
       const startx = -220 + hero.idx * 110;

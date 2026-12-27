@@ -443,7 +443,7 @@ export function winCopy(level: LevelDef, lastChaos?: ChaosId): { title: string; 
         ? "Don Corvone laughs. Sorry, your Honey Bun is in another canyon!"
         : op.id === 9
           ? `${level.bossName ?? op.boss} goes down laughing. The forcefield held. Nothing new came off the van.`
-          : `${level.bossName ?? op.boss} goes down laughing. The hood is already open.`;
+          : `${level.bossName ?? op.boss} goes down laughing. The van is parked at the rim.`;
     return {
       title: `${level.bossName ?? op.boss} Down`,
       body: `${lastChaos ? CHAOS_META[lastChaos].name + " locked in. " : ""}${laugh}`,
