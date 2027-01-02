@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; background: transparent; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/modules/three/build/three.module.js",
+    "three/addons/": "/modules/three/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const W = 480;
+const H = 640;
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: false,
+  alpha: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setSize(W, H, false);
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 50);
+
+const key = new THREE.DirectionalLight(0xfff8f2, 3.1);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0x3a516c, 0.07);
+scene.add(fill);
+scene.add(new THREE.AmbientLight(0x60748a, 0.06));
+
+const gradient = (() => {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 1;
+  const g = c.getContext('2d');
+  const img = g.createImageData(4, 1);
+  const stops = [
+    [6, 8, 14],
+    [18, 28, 42],
+    [118, 128, 148],
+    [246, 246, 250],
+  ];
+  for (let i = 0; i < 4; i++) {
+    img.data[i * 4] = stops[i][0];
+    img.data[i * 4 + 1] = stops[i][1];
+    img.data[i * 4 + 2] = stops[i][2];
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+})();
+
+// Bind-space paint for the Xbot skin. Regions are meters in the rest pose.
+// Left-limb bone indices are the skin joints on this file (9–32 arm, 57–61 leg).
+const BIND_VARY = `
+varying vec3 vBind;
+varying float vFar;
+float boneFar(float id) {
+  if (id >= 8.5 && id <= 32.5) return 1.0;
+  if (id >= 56.5 && id <= 61.5) return 1.0;
+  return 0.0;
+}
+`;
+
+const RESHAPE = `
+vec3 bp = transformed;
+float ax = abs(bp.x);
+float bust = smoothstep(1.18, 1.26, bp.y) * (1.0 - smoothstep(1.44, 1.52, bp.y));
+bust *= smoothstep(0.26, 0.12, ax);
+if (bp.z > 0.03) bp.z = mix(bp.z, 0.055, bust);
+float hip = smoothstep(0.76, 0.88, bp.y) * (1.0 - smoothstep(1.12, 1.22, bp.y));
+hip *= smoothstep(0.30, 0.16, ax);
+bp.x *= mix(1.0, 0.72, hip * smoothstep(0.05, 0.12, ax));
+bp.z *= mix(1.0, 0.62, hip);
+float shoulder = smoothstep(1.38, 1.46, bp.y) * (1.0 - smoothstep(1.56, 1.64, bp.y));
+shoulder *= smoothstep(0.10, 0.18, ax) * (1.0 - smoothstep(0.38, 0.50, ax));
+bp.x *= mix(1.0, 1.10, shoulder);
+transformed = bp;
+vBind = bp;
+`;
+
+function skinMaterial() {
+  const mat = new THREE.MeshToonMaterial({
+    color: 0xffffff,
+    gradientMap: gradient,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BIND_VARY}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RESHAPE}`)
+      .replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+         vFar = boneFar(skinIndex.x) * skinWeight.x
+              + boneFar(skinIndex.y) * skinWeight.y
+              + boneFar(skinIndex.z) * skinWeight.z
+              + boneFar(skinIndex.w) * skinWeight.w;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${BIND_VARY}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         {
+           vec3 p = vBind;
+           float ax = abs(p.x);
+           float arm = smoothstep(0.20, 0.30, ax);
+           vec3 suit = vec3(0.106, 0.125, 0.157);
+           vec3 plate = vec3(0.941, 0.941, 0.957);
+           vec3 cyan = vec3(0.322, 0.878, 0.973);
+           vec3 violet = vec3(0.780, 0.439, 0.839);
+           vec3 col = suit;
+           float body = 1.0 - arm;
+           float thigh = body * smoothstep(0.54, 0.62, p.y) * (1.0 - smoothstep(0.96, 1.05, p.y));
+           float knee = body * smoothstep(0.42, 0.48, p.y) * (1.0 - smoothstep(0.56, 0.63, p.y));
+           float shin = body * smoothstep(0.12, 0.18, p.y) * (1.0 - smoothstep(0.44, 0.52, p.y));
+           float boot = body * (1.0 - smoothstep(0.11, 0.17, p.y));
+           col = mix(col, plate, thigh);
+           float stripe = thigh * smoothstep(0.085, 0.11, ax) * (1.0 - smoothstep(0.008, 0.022, abs(p.z)));
+           col = mix(col, violet, stripe);
+           col = mix(col, suit, knee);
+           col = mix(col, plate, shin * smoothstep(-0.015, 0.02, p.z));
+           col = mix(col, suit, shin * (1.0 - smoothstep(-0.02, 0.015, p.z)));
+           float ankle = shin * smoothstep(0.125, 0.145, p.y) * (1.0 - smoothstep(0.165, 0.185, p.y));
+           col = mix(col, cyan, ankle * smoothstep(-0.01, 0.02, p.z));
+           col = mix(col, plate, boot * smoothstep(0.045, 0.07, p.y));
+           col = mix(col, suit, boot * (1.0 - smoothstep(0.04, 0.065, p.y)));
+           float chest = body * smoothstep(1.28, 1.36, p.y) * (1.0 - smoothstep(1.50, 1.56, p.y));
+           chest *= smoothstep(0.22, 0.14, ax);
+           col = mix(col, plate, chest);
+           float yoke = body * smoothstep(1.48, 1.54, p.y) * (1.0 - smoothstep(1.62, 1.68, p.y));
+           yoke *= smoothstep(0.18, 0.10, ax);
+           col = mix(col, suit, yoke);
+           float neck = body * smoothstep(1.60, 1.66, p.y);
+           neck *= smoothstep(0.12, 0.06, ax);
+           col = mix(col, suit, neck);
+           float neckEdge = neck * smoothstep(0.035, 0.07, ax);
+           col = mix(col, vec3(0.239, 0.306, 0.388), neckEdge);
+           float upper = arm * (1.0 - smoothstep(0.54, 0.62, ax));
+           float elbow = arm * smoothstep(0.54, 0.60, ax) * (1.0 - smoothstep(0.66, 0.72, ax));
+           float fore = arm * smoothstep(0.64, 0.70, ax) * (1.0 - smoothstep(0.78, 0.82, ax));
+           float hand = arm * smoothstep(0.76, 0.80, ax);
+           float cuff = arm * smoothstep(0.70, 0.712, ax) * (1.0 - smoothstep(0.728, 0.742, ax));
+           float bar = arm * smoothstep(0.30, 0.312, ax) * (1.0 - smoothstep(0.328, 0.342, ax));
+           col = mix(col, plate, upper * smoothstep(1.30, 1.36, p.y));
+           col = mix(col, suit, elbow);
+           col = mix(col, plate, fore * smoothstep(-0.02, 0.015, p.z));
+           col = mix(col, suit, fore * (1.0 - smoothstep(-0.015, 0.02, p.z)));
+           col = mix(col, cyan, cuff);
+           col = mix(col, cyan, bar);
+           col = mix(col, suit, hand);
+           col = mix(col, col * vec3(0.50, 0.58, 0.70), clamp(vFar, 0.0, 1.0));
+           diffuseColor.rgb = col;
+         }`,
+      );
+  };
+  return mat;
+}
+
+function outlineMaterial() {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x0f1114,
+    side: THREE.BackSide,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${BIND_VARY}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RESHAPE}`)
+      .replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+         transformed += normalize(objectNormal) * 0.009;
+         vFar = 0.0;`,
+      );
+  };
+  return mat;
+}
+
+let model = null;
+let mixer = null;
+let action = null;
+let hips = null;
+let neck = null;
+let head = null;
+let helmetAnchor = null;
+let hipsRest = null;
+let ready = false;
+let fittedFor = null;
+
+const loader = new GLTFLoader();
+loader.load('/source/Xbot.glb', (gltf) => {
+  model = gltf.scene;
+  scene.add(model);
+  const surface = [];
+  model.traverse((obj) => {
+    if (!obj.isMesh) return;
+    if (obj.name.toLowerCase().includes('joint')) {
+      obj.visible = false;
+      return;
+    }
+    surface.push(obj);
+  });
+  for (const obj of surface) {
+    obj.material = skinMaterial();
+    obj.frustumCulled = false;
+    obj.renderOrder = 1;
+    const shell = new THREE.SkinnedMesh(obj.geometry, outlineMaterial());
+    shell.bind(obj.skeleton, obj.bindMatrix);
+    shell.frustumCulled = false;
+    shell.renderOrder = 0;
+    obj.parent.add(shell);
+  }
+  hips = model.getObjectByName('mixamorigHips');
+  neck = model.getObjectByName('mixamorigNeck');
+  head = model.getObjectByName('mixamorigHead');
+  if (head) head.scale.setScalar(0.001);
+  helmetAnchor = new THREE.Object3D();
+  helmetAnchor.position.set(0, 6.2, 0.4);
+  neck.add(helmetAnchor);
+  hipsRest = hips.position.clone();
+  mixer = new THREE.AnimationMixer(model);
+  window.__clips = gltf.animations.map((a) => a.name);
+  window.__gltf = gltf;
+  ready = true;
+});
+
+function project(obj) {
+  const v = new THREE.Vector3();
+  obj.getWorldPosition(v);
+  v.project(camera);
+  return {
+    x: (v.x * 0.5 + 0.5) * W,
+    y: (-v.y * 0.5 + 0.5) * H,
+  };
+}
+
+function fitCamera() {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  model.traverse((obj) => {
+    if (!obj.isBone) return;
+    const n = obj.name;
+    if (n.includes('Head') || n.includes('Eye')) return;
+    obj.getWorldPosition(v);
+    box.expandByPoint(v);
+  });
+  box.expandByScalar(0.11);
+  box.max.y += 0.22;
+  box.min.y -= 0.04;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const yaw = THREE.MathUtils.degToRad(8);
+  const dist = 6;
+  camera.position.set(
+    center.x - Math.cos(yaw) * dist,
+    center.y,
+    center.z + Math.sin(yaw) * dist,
+  );
+  key.position.copy(camera.position);
+  key.position.y += 2.4;
+  fill.position.set(center.x + Math.cos(yaw) * dist, center.y + 0.4, center.z - Math.sin(yaw) * dist);
+  camera.up.set(0, 1, 0);
+  const halfH = Math.max(size.y, 1) * 0.62;
+  const halfW = halfH * (W / H);
+  camera.lookAt(center);
+  camera.left = -halfW;
+  camera.right = halfW;
+  camera.top = halfH;
+  camera.bottom = -halfH;
+  camera.updateProjectionMatrix();
+  window.__fit = { center: center.toArray(), size: size.toArray(), halfH, halfW };
+}
+
+window.renderClipFrame = (clipName, index, count) => {
+  if (!ready) return null;
+  if (!action || action.getClip().name !== clipName) {
+    mixer.stopAllAction();
+    const clip = window.__gltf.animations.find((a) => a.name === clipName);
+    action = mixer.clipAction(clip);
+    action.reset();
+    action.play();
+    fittedFor = null;
+  }
+  const duration = action.getClip().duration;
+  const time = (index / count) * duration;
+  mixer.setTime(time);
+  hips.position.x = hipsRest.x;
+  hips.position.z = hipsRest.z;
+  if (head) head.scale.setScalar(0.001);
+  model.traverse((obj) => {
+    if (obj.isBone && /Hand(Thumb|Index|Middle|Ring|Pinky)/.test(obj.name)) {
+      obj.scale.setScalar(0.04);
+    }
+  });
+  model.updateMatrixWorld(true);
+  if (fittedFor !== clipName) {
+    fitCamera();
+    fittedFor = clipName;
+  }
+  renderer.render(scene, camera);
+  const ground = new THREE.Vector3(0, 0, 0);
+  ground.project(camera);
+  return {
+    png: renderer.domElement.toDataURL('image/png'),
+    neck: project(neck),
+    head: project(head),
+    helmet: project(helmetAnchor || neck),
+    groundY: (-ground.y * 0.5 + 0.5) * H,
+    time,
+    duration,
+  };
+};
+
+window.__ready = () => ready;
+</script>
+</body>
+</html>
