@@ -134,7 +134,7 @@ export const OP_OPENS: (Beat[] | null)[] = [
   null,
   null,
   [
-    { who: "GROK-9", text: "The hood was open when we left. I am logging the missing camshaft position sensor as a theft, not as weather." },
+    { who: "GROK-9", text: "The hood was closed when we left. I am logging the missing camshaft position sensor as a theft, not as weather." },
     { who: "GOBLIN", text: "Aw man, the birds stole the camshaft position sensor! Quick, let's chase after it before they nest on it." },
   ],
   [

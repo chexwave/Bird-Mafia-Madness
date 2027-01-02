@@ -112,7 +112,59 @@ export type IntermissionAssets = {
   gobIdle: HTMLImageElement;
   lead: HTMLImageElement;
   escorts: HTMLImageElement;
+  crowFlight?: Record<string, HTMLImageElement>;
 };
+
+/** PREVIEW ONLY (Op 1 crow flight). 512px cells, all facing left, eye aligned at (150, 250). */
+const CROW_FLIGHT_FRAMES = ["fly_up", "fly_mid", "fly_mid_b", "fly_down", "brake_land", "perch_grab"];
+const CROW_CELL = 704;
+const CROW_EYE: [number, number] = [150, 250];
+/** Body-centre anchor per frame, cell px. Keeps the torso steady while the wings sweep. */
+const CROW_BODY: Record<string, [number, number]> = {
+  fly_up: [291, 420],
+  fly_mid: [345, 365],
+  fly_mid_b: [345, 365],
+  fly_down: [287, 330],
+  brake_land: [345, 349],
+  perch_grab: [296, 360],
+};
+/** Lowest foot pixel and its x, cell px, for the perched pose. */
+const CROW_PERCH_FOOT: Record<string, [number, number]> = {
+  // x is under the body, not the rear toe, so mirroring to face right keeps the bird on its perch.
+  brake_land: [330, 495],
+  perch_grab: [300, 492],
+};
+const CROW_FLAP = ["fly_up", "fly_mid", "fly_down", "fly_mid_b"];
+const CROW_FLAP_FPS = 8;
+
+/**
+ * PREVIEW ONLY: slower Op 1 theft timeline (seconds).
+ * fly in/over -> land on roof -> hop to hood -> pull hood open -> take sensor -> fly away,
+ * with Grok-9 and Goblin returning the moment the birds fly away.
+ */
+const OP1 = {
+  birds: 0.8,
+  over0: 3.4,
+  over1: 5.0,
+  land: 6.4,
+  hop0: 7.4,
+  hop1: 8.2,
+  open0: 8.5,
+  open1: 9.9,
+  reach0: 10.5,
+  grab: 11.3,
+  lift: 12.5,
+  leave: 13.2,
+  gone: 15.8,
+  stop: 15.8,
+  surp: 16.1,
+  dial: 17.4,
+};
+const isOp1Theft = (scene: IntermissionDef) => scene.afterOp === 1 && scene.kind === "theft";
+/** Cell px -> screen px. Tuned so the flying crow reads about the same size as the old standing crow. */
+const crowScale = (L: Layout) => (L.portrait ? 0.25 : 0.3);
+void CROW_CELL; void CROW_EYE;
+
 
 export type Layout = {
   W: number;
@@ -162,7 +214,13 @@ export async function loadIntermissionAssets(scene: IntermissionDef): Promise<In
     loadImage(asset(`/sprites/enemies/${scene.lead.sprite}.png`)),
     loadImage(asset(`/sprites/enemies/${scene.escorts.sprite}.png`)),
   ]);
-  return { van, bg, grokRun, gobRun, grokIdle, gobIdle, lead, escorts };
+  let crowFlight: Record<string, HTMLImageElement> | undefined;
+  if (scene.afterOp === 1 && scene.kind === "theft") {
+    const imgs = await Promise.all(CROW_FLIGHT_FRAMES.map((f) => loadImage(asset(`/sprites/enemies/smagol_flight/${f}.png`))));
+    crowFlight = {};
+    CROW_FLIGHT_FRAMES.forEach((f, i) => (crowFlight![f] = imgs[i]!));
+  }
+  return { van, bg, grokRun, gobRun, grokIdle, gobIdle, lead, escorts, crowFlight };
 }
 
 export function layoutFor(cssW: number, cssH: number, shieldScene = false): Layout {
@@ -227,11 +285,13 @@ export function dialogueLines(scene: IntermissionDef): Beat[] {
 }
 
 export function sceneDuration(scene: IntermissionDef): number {
+  if (isOp1Theft(scene)) return OP1.dial + dialogueLines(scene).length * LINE_SPAN + 0.6;
   const extra = scene.raiseShieldAtEnd ? 1.1 : 0;
   return T_DIAL + extra + dialogueLines(scene).length * LINE_SPAN + 0.6;
 }
 
 export function dialogueStart(scene: IntermissionDef): number {
+  if (isOp1Theft(scene)) return OP1.dial;
   return T_DIAL + (scene.raiseShieldAtEnd ? 1.1 : 0);
 }
 
@@ -710,19 +770,28 @@ export function renderIntermission(
 ) {
   const theft = scene.kind === "theft";
   const dialAt = dialogueStart(scene);
-  const heroAt = T_HERO + (scene.raiseShieldAtEnd ? 1.1 : 0);
-  const stopAt = T_STOP + (scene.raiseShieldAtEnd ? 1.1 : 0);
-  const surpAt = T_SURP + (scene.raiseShieldAtEnd ? 1.1 : 0);
+  const op1 = isOp1Theft(scene);
+  const heroAt = op1 ? OP1.leave : T_HERO + (scene.raiseShieldAtEnd ? 1.1 : 0);
+  const stopAt = op1 ? OP1.stop : T_STOP + (scene.raiseShieldAtEnd ? 1.1 : 0);
+  const surpAt = op1 ? OP1.surp : T_SURP + (scene.raiseShieldAtEnd ? 1.1 : 0);
+  const birdsAt = op1 ? OP1.birds : T_BIRDS;
+  const leaveAt = op1 ? OP1.leave : T_LEAVE;
+  const goneAt = op1 ? OP1.gone : T_GONE;
+  const partGoneAt = op1 ? OP1.grab : T_PART1;
 
   drawCover(ctx, assets.bg, L);
 
   let openK = 0;
-  if (theft) {
+  if (theft && op1) {
+    if (t < OP1.open0) openK = 0;
+    else if (t < OP1.open1) openK = ease((t - OP1.open0) / (OP1.open1 - OP1.open0));
+    else openK = 1;
+  } else if (theft) {
     if (t < T_OPEN0) openK = 0;
     else if (t < T_OPEN1) openK = ease((t - T_OPEN0) / (T_OPEN1 - T_OPEN0));
     else openK = 1;
   }
-  const van = drawVan(ctx, assets.van, L, openK, theft && t >= T_PART1);
+  const van = drawVan(ctx, assets.van, L, openK, theft && t >= partGoneAt);
 
   const shieldK = scene.shieldAlreadyUp
     ? 1
@@ -755,7 +824,7 @@ export function renderIntermission(
 
   if (theft) {
     for (let i = 0; i < scene.escorts.count; i++) {
-      const tt = t - T_BIRDS - i * 0.15;
+      const tt = t - birdsAt - i * (op1 ? 0.3 : 0.15);
       if (tt < 0) continue;
       const size = (L.portrait ? 52 : 58) * scene.escorts.scale;
       const ybase = (L.portrait ? L.H * 0.28 : 110) + (i % 2) * 42 + Math.floor(i / 2) * 16;
@@ -763,26 +832,26 @@ export function renderIntermission(
       let x: number;
       let y: number;
       let faceRight = false;
-      if (tt < 1.6) {
-        const k = ease(tt / 1.6);
+      if (tt < (op1 ? 2.6 : 1.6)) {
+        const k = ease(tt / (op1 ? 2.6 : 1.6));
         x = lerp(L.W + 80, hx, k);
         y = lerp(ybase - 50, ybase, k) + Math.sin(t * 5 + i) * 8;
-      } else if (t < T_LEAVE) {
+      } else if (t < leaveAt) {
         x = hx + Math.sin(t * 2 + i) * 10;
         y = ybase + Math.sin(t * 5 + i) * 8;
       } else {
-        const k = ease((t - T_LEAVE) / (T_GONE - T_LEAVE));
+        const k = ease((t - leaveAt) / (goneAt - leaveAt));
         x = lerp(hx, L.W + 80, k);
         y = ybase - k * 120 + Math.sin(t * 5 + i) * 8;
         faceRight = true;
       }
-      if (x < L.W + 100 && x > -80 && t < T_GONE + 0.3) {
+      if (x < L.W + 100 && x > -80 && t < goneAt + 0.3) {
         birds.push({ x, y, faceRight, frame: Math.floor(t * 9 + i * 2) });
       }
     }
 
-    const tt = t - T_BIRDS;
-    const faceRight = t >= T_LEAVE;
+    const tt = t - birdsAt;
+    const faceRight = t >= leaveAt;
     if (tt >= 0) {
       let x: number;
       let y: number;
@@ -803,15 +872,20 @@ export function renderIntermission(
         x = lerp(van.hoodC.x + 40, L.W + 90, k);
         y = van.hoodC.y - 86 - k * 150 + Math.sin(t * 6) * 6;
       }
-      if (t < T_GONE - 0.15) x = Math.min(x, L.W - (L.portrait ? 78 : 96));
+      if (t < goneAt - 0.15) x = Math.min(x, L.W - (L.portrait ? 78 : 96));
       if (t >= T_PART1) carry = { x, y };
-      if (x < L.W + 150 && x > -100 && t < T_GONE + 0.3) {
+      if (assets.crowFlight) {
+        const pose = crowPoseAt(L, van, t);
+        carry = pose && pose.carry ? { x: pose.x, y: pose.y } : null;
+      } else if (x < L.W + 150 && x > -100 && t < goneAt + 0.3) {
         birds.push({ x, y, faceRight, lead: true, frame: 0 });
       }
     }
 
-    if (T_OPEN0 < t && t < T_OPEN1 + 0.4) {
-      const k = Math.sin(((t - T_OPEN0) / (T_OPEN1 + 0.4 - T_OPEN0)) * Math.PI);
+    const open0 = op1 ? OP1.open0 : T_OPEN0;
+    const open1 = op1 ? OP1.open1 : T_OPEN1;
+    if (open0 < t && t < open1 + 0.4) {
+      const k = Math.sin(((t - open0) / (open1 + 0.4 - open0)) * Math.PI);
       ctx.save();
       ctx.globalAlpha = 0.7 * k;
       ctx.fillStyle = "#ffc85a";
@@ -820,7 +894,7 @@ export function renderIntermission(
       ctx.fill();
       ctx.restore();
     }
-    if (T_PART0 <= t && t < T_PART1) {
+    if (T_PART0 <= t && t < T_PART1 && !(assets.crowFlight && theft)) {
       const k = ease((t - T_PART0) / (T_PART1 - T_PART0));
       drawPartIcon(
         ctx,
@@ -887,9 +961,38 @@ export function renderIntermission(
   }
 
   const inTalons = scene.partId === "converter" || scene.partId === "belt";
-  const showCarry = !!(carry && t < T_GONE + 0.3 && carry.x < L.W + 150);
+  const crowNow = theft && assets.crowFlight ? crowPoseAt(L, van, t) : null;
+  const showCarry = !!(carry && t < goneAt + 0.3 && carry.x < L.W + 150) || !!(crowNow && crowNow.showSeated);
   const drawCarry = () => {
     if (!carry) return;
+    if (assets.crowFlight && theft) {
+      const pose = crowPoseAt(L, van, t);
+      if (pose && pose.showSeated) {
+        const [sx, sy] = enginePart(van, 0);
+        // Portrait: the nose is at the screen edge, so slide the seated sensor left with the crow.
+        drawPartIcon(ctx, scene.partId, sx, sy, L.portrait ? 1.7 : 2.0);
+        return;
+      }
+      if (pose) {
+        const [bx, by] = crowTalon(pose, L);
+        const facing2 = pose.faceRight ? 1 : -1;
+        // Big enough to read on a phone, small enough that the talons stay visible around it.
+        const partScale2 = L.portrait ? 1.0 : 1.2;
+        // Seat the sensor body up inside the claws; the crow is drawn over it so the toes close around it.
+        const iconX2 = bx + (facing2 > 0 ? -8 : 8);
+        const iconY2 = by - 4 * partScale2 - 3;
+        ctx.save();
+        if (facing2 > 0) {
+          ctx.translate(iconX2, iconY2);
+          ctx.scale(-1, 1);
+          drawPartIcon(ctx, scene.partId, 0, 0, partScale2);
+        } else {
+          drawPartIcon(ctx, scene.partId, iconX2, iconY2, partScale2);
+        }
+        ctx.restore();
+        return;
+      }
+    }
     const leadSize = (L.portrait ? 108 : 128) * scene.lead.scale;
     const facing = t >= T_LEAVE ? 1 : -1;
     const anchor = CARRY_ANCHOR[scene.lead.sprite] ?? { beak: [56, 96], talon: [128, 200] };
@@ -945,6 +1048,15 @@ export function renderIntermission(
       b.faceRight,
     );
   }
+  if (theft && assets.crowFlight) {
+    const pose = crowPoseAt(L, van, t);
+    if (pose) drawCrowPose(ctx, assets, pose, L);
+    if (pose && typeof location !== "undefined" && location.search.includes("dbg")) {
+      const pts: [number, number, string][] = [[pose.x, pose.y, "#ff00ff"], [...crowTalon(pose, L), "#00ff00"] as [number, number, string]];
+      for (const [px, py, col] of pts) { ctx.fillStyle = col; ctx.fillRect(px - 3, py - 3, 6, 6); }
+    }
+
+  }
 
   if (shieldK > 0 && !scene.shieldAlreadyUp) {
     drawShield(ctx, scx, L.ground + 2, srxWide, sry * shieldK, t, 0, L.ground);
@@ -988,7 +1100,8 @@ export function renderIntermission(
       { run: assets.gobRun, idle: assets.gobIdle, stop: stops[1]!, scale: 0.92 * heroScale, idx: 1 },
     ];
     for (const hero of heroes) {
-      const startx = -220 + hero.idx * 110;
+      // Op 1 preview: begin just off the left edge so the pair is visible the moment the birds fly away.
+      const startx = op1 ? -L.heroH * 0.8 + hero.idx * (L.heroH * 0.62) : -220 + hero.idx * 110;
       const k = ease((t - heroAt) / (stopAt - heroAt));
       const x = lerp(startx, hero.stop, k);
       const h = L.heroH * hero.scale;
@@ -1025,7 +1138,10 @@ export function renderIntermission(
   ctx.font = `800 ${L.portrait ? 15 : 20}px "Segoe UI", sans-serif`;
   outlineText(ctx, skipLabel, L.W - 14, L.barH * 0.64, "#ffffff", "right");
 
-  if (theft && t > T_LEAVE + 0.1 && t < T_GONE + 0.2 && scene.part) {
+  if (op1 && theft && t > leaveAt + 0.1 && t < OP1.dial - 0.2) {
+    // PREVIEW ONLY: Smagol Magpie (Op 2 boss) brags instead of the "STOLEN" label.
+    drawSmagolBubble(ctx, L, t, leaveAt + 0.1, OP1.dial - 0.2);
+  } else if (theft && t > leaveAt + 0.1 && t < goneAt + 0.2 && scene.part) {
     const label = `STOLEN: ${scene.part.toUpperCase()}`;
     let size = L.portrait ? 28 : 34;
     ctx.font = `900 ${size}px Impact, sans-serif`;
@@ -1082,6 +1198,331 @@ export function renderIntermission(
     ctx.font = `800 18px "Segoe UI", sans-serif`;
     outlineText(ctx, "TAP TO CONTINUE", L.W - 16, L.H - L.barH * 0.38, "#ffffff", "right");
   }
+}
+
+
+
+type CrowPose = {
+  frame: string;
+  x: number;
+  y: number;
+  faceRight: boolean;
+  foot?: boolean;
+  carry: boolean;
+  /** 0..1: how far the sensor has been pulled out of the engine (before it is carried). */
+  pull?: number;
+  /** Draw the sensor seated in the open engine bay (crow reaching for it). */
+  showSeated?: boolean;
+};
+
+type VanGeom = { hoodC: { x: number; y: number }; s: number; vx: number; vy: number; vanW: number };
+
+/** Lowest drawn pixel of each grounded pose, cell px (the perch pose's back toe sits lowest). */
+const CROW_FOOT_Y: Record<string, number> = { brake_land: 495, perch_grab: 492 };
+
+/** Talon grip point in cell px, sprites face left. */
+const CROW_TALON: Record<string, [number, number]> = {
+  fly_up: [338, 500],
+  fly_mid: [345, 434],
+  fly_mid_b: [345, 434],
+  fly_down: [298, 413],
+  brake_land: [225, 428],
+  perch_grab: [250, 470],
+};
+
+function crowAnchor(pose: CrowPose): [number, number] {
+  return pose.foot ? (CROW_PERCH_FOOT[pose.frame] ?? CROW_PERCH_FOOT.perch_grab!) : CROW_BODY[pose.frame]!;
+}
+
+function crowPoint(pose: CrowPose, L: Layout, pt: [number, number]): [number, number] {
+  const k = crowScale(L);
+  const [ax, ay] = crowAnchor(pose);
+  const dx = (pt[0] - ax) * k;
+  const dy = (pt[1] - ay) * k;
+  return [pose.x + (pose.faceRight ? -dx : dx), pose.y + dy];
+}
+
+function crowTalon(pose: CrowPose, L: Layout): [number, number] {
+  return crowPoint(pose, L, CROW_TALON[pose.frame] ?? CROW_TALON.fly_mid!);
+}
+
+/** Screen point of a van-cutout pixel. */
+function vanPt(van: VanGeom, px: number, py: number): [number, number] {
+  return [van.vx + px * van.s, van.vy + py * van.s];
+}
+
+/** Anchor that puts the lowest foot pixel of a grounded pose on a van point. */
+function standAt(L: Layout, van: VanGeom, frame: string, px: number, py: number): { x: number; y: number } {
+  const k = crowScale(L);
+  const foot = CROW_PERCH_FOOT[frame] ?? CROW_PERCH_FOOT.perch_grab!;
+  const [sx, sy] = vanPt(van, px, py);
+  // Grounded poses face right, so x is mirrored around the anchor.
+  return { x: sx + (foot[0] - CROW_PERCH_FOOT[frame]![0]) * k, y: sy - ((CROW_FOOT_Y[frame] ?? foot[1]) - foot[1]) * k };
+}
+
+/** Anchor that puts this frame's talons on a target point, facing right. */
+function grabAnchor(L: Layout, frame: string, target: [number, number]): { x: number; y: number } {
+  const probe: CrowPose = { frame, x: 0, y: 0, faceRight: true, foot: true, carry: true };
+  const [tx, ty] = crowTalon(probe, L);
+  return { x: target[0] - tx, y: target[1] - ty };
+}
+
+/** Sensor position in the engine bay. k=0 seated, k=1 pulled clear. */
+function enginePart(van: VanGeom, k: number): [number, number] {
+  return [van.hoodC.x + 8, lerp(van.hoodC.y - 8, van.hoodC.y - 70, k)];
+}
+
+/** Where the raised hood's front lip is, van-cutout px, for openK 0..1. */
+function hoodLip(openK: number): [number, number] {
+  const ang = -0.92 * openK;
+  const dx = 658 - 550;
+  const dy = 396 - 340;
+  return [550 + dx * Math.cos(ang) - dy * Math.sin(ang), 340 + dx * Math.sin(ang) + dy * Math.cos(ang)];
+}
+
+/** PREVIEW ONLY: Op 1 lead crow flight choreography. Returns null outside the bird window. */
+/** Portrait: the van nose sits near the right edge, so slide the perched/working crow left to keep its head, wings and the sensor on screen. */
+function op1PortraitShift(L: Layout, van: VanGeom, t: number): number {
+  if (!L.portrait) return 0;
+  const nose = van.vx + van.vanW;
+  const want = Math.min(0, L.W - 8 - (nose + 34));
+  let k = 0;
+  if (t >= OP1.land - 0.6 && t < OP1.land) k = ease((t - (OP1.land - 0.6)) / 0.6);
+  else if (t >= OP1.land && t < OP1.leave) k = 1;
+  else if (t >= OP1.leave && t < OP1.leave + 0.8) k = 1 - ease((t - OP1.leave) / 0.8);
+  return want * k;
+}
+
+function crowPoseAt(L: Layout, van: VanGeom, t: number): CrowPose | null {
+  const pose = crowPoseRaw(L, van, t);
+  if (pose) {
+    pose.x += op1PortraitShift(L, van, t);
+    // While it works at the nose, keep the sensor (held out in front) inside the portrait screen.
+  }
+  return pose;
+}
+
+function crowPoseRaw(L: Layout, van: VanGeom, t: number): CrowPose | null {
+  if (t < OP1.birds || t >= OP1.gone + 0.3) return null;
+  const P = L.portrait;
+  const flap = CROW_FLAP[Math.floor(t * CROW_FLAP_FPS) % 4]!;
+  const hc = van.hoodC;
+  const bob = Math.sin(t * 7) * (P ? 2.5 : 3);
+
+  // Flight anchors are body centres.
+  const hoverX = hc.x + (P ? 64 : 110);
+  const hoverY = hc.y - (P ? 150 : 118);
+  const overX = hc.x - (P ? 70 : 150);
+  const overY = hoverY - (P ? 16 : 6);
+
+  // Roof perch: feet between the roof turret and the windshield.
+  const roof = standAt(L, van, "perch_grab", 372, 203);
+  // Standing on the closed hood, near its front lip.
+  const hoodStand = standAt(L, van, "perch_grab", 566, 350);
+  const cowl = standAt(L, van, "perch_grab", 540, 338);
+
+  if (t < OP1.over0) {
+    // fly in from the right, facing left
+    const k = ease((t - OP1.birds) / (OP1.over0 - OP1.birds));
+    return { frame: flap, x: lerp(L.W + 170, hoverX, k), y: lerp(P ? 230 : 96, hoverY, k) + bob, faceRight: false, carry: false };
+  }
+  if (t < OP1.over1) {
+    // fly over the van, still heading left
+    const k = ease((t - OP1.over0) / (OP1.over1 - OP1.over0));
+    return { frame: flap, x: lerp(hoverX, overX, k), y: lerp(hoverY, overY, k) + bob, faceRight: false, carry: false };
+  }
+  if (t < OP1.land) {
+    // turn around and come down onto the roof, braking with wings up
+    const u = (t - OP1.over1) / (OP1.land - OP1.over1);
+    const k = ease(u);
+    const landRoof = standAt(L, van, "brake_land", 372, 203);
+    const frame = u > 0.45 ? "brake_land" : flap;
+    const foot = frame === "brake_land";
+    const target = foot ? landRoof : roof;
+    return {
+      frame,
+      x: lerp(overX, target.x, k),
+      y: lerp(overY, target.y, k) - Math.sin(k * Math.PI) * (P ? 10 : 12) + (foot ? 0 : bob),
+      faceRight: u > 0.12,
+      foot,
+      carry: false,
+    };
+  }
+  if (t < OP1.hop0) {
+    // perched on the roof, hood still closed
+    const settle = t < OP1.land + 0.25;
+    return { frame: settle ? "brake_land" : "perch_grab", x: roof.x, y: roof.y, faceRight: true, foot: true, carry: false };
+  }
+  if (t < OP1.hop1) {
+    // hop forward onto the closed hood
+    const k = ease((t - OP1.hop0) / (OP1.hop1 - OP1.hop0));
+    return {
+      frame: "perch_grab",
+      x: lerp(roof.x, hoodStand.x, k),
+      y: lerp(roof.y, hoodStand.y, k) - Math.sin(k * Math.PI) * (P ? 28 : 36),
+      faceRight: true,
+      foot: true,
+      carry: false,
+    };
+  }
+  if (t < OP1.open0) {
+    // standing on the closed hood, about to pry it open
+    return { frame: "perch_grab", x: hoodStand.x, y: hoodStand.y, faceRight: true, foot: true, carry: false };
+  }
+  if (t < OP1.reach0) {
+    // tug the hood open: step back toward the cowl as the panel lifts in front, with two pulls
+    const u = Math.max(0, Math.min(1, (t - OP1.open0) / (OP1.open1 - OP1.open0)));
+    const back = ease(Math.min(1, u / 0.85));
+    const tug = Math.max(0, Math.sin(u * Math.PI * 2));
+    const pull = tug * (P ? 6 : 8);
+    return {
+      frame: "perch_grab",
+      x: lerp(hoodStand.x, cowl.x, back) - pull,
+      y: lerp(hoodStand.y, cowl.y, back) - pull * 0.45,
+      faceRight: true,
+      foot: true,
+      carry: false,
+    };
+  }
+  if (t < OP1.grab) {
+    // hop up and drop the talons into the open engine bay toward the sensor
+    const k = ease((t - OP1.reach0) / (OP1.grab - OP1.reach0));
+    const to = grabAnchor(L, "brake_land", enginePart(van, 0));
+    return {
+      frame: k < 0.3 ? "perch_grab" : "brake_land",
+      x: lerp(cowl.x, to.x, k),
+      y: lerp(cowl.y, to.y, k) - Math.sin(k * Math.PI) * (P ? 22 : 26),
+      faceRight: true,
+      foot: true,
+      carry: false,
+      showSeated: true,
+    };
+  }
+  if (t < OP1.lift) {
+    // pull the sensor up out of the engine
+    const k = ease((t - OP1.grab) / (OP1.lift - OP1.grab));
+    const g = grabAnchor(L, "brake_land", enginePart(van, k));
+    return { frame: "brake_land", x: g.x, y: g.y, faceRight: true, foot: true, carry: true, pull: k };
+  }
+  if (t < OP1.leave) {
+    // hold the stolen sensor up
+    const k = ease((t - OP1.lift) / (OP1.leave - OP1.lift));
+    const g = grabAnchor(L, "brake_land", enginePart(van, 1));
+    return { frame: "brake_land", x: g.x + 6 * k, y: g.y - 14 * k, faceRight: true, foot: true, carry: true };
+  }
+  // fly away to the right, facing right, carrying the sensor
+  const k = ease((t - OP1.leave) / (OP1.gone - OP1.leave));
+  const g = grabAnchor(L, "brake_land", enginePart(van, 1));
+  const early = t < OP1.leave + 0.3;
+  return {
+    frame: early ? "brake_land" : flap,
+    x: lerp(g.x + 6, L.W + 190, k),
+    y: g.y - 14 - k * (P ? 120 : 90) + (early ? 0 : bob),
+    faceRight: true,
+    foot: early,
+    carry: true,
+  };
+}
+
+function drawCrowPose(ctx: CanvasRenderingContext2D, assets: IntermissionAssets, pose: CrowPose, L: Layout) {
+  const img = assets.crowFlight?.[pose.frame];
+  if (!img) return;
+  const k = crowScale(L);
+  const [ax, ay] = crowAnchor(pose);
+  ctx.save();
+  ctx.translate(pose.x, pose.y);
+  if (pose.faceRight) ctx.scale(-1, 1);
+  ctx.drawImage(img, -ax * k, -ay * k, img.width * k, img.height * k);
+  ctx.restore();
+}
+
+/** PREVIEW ONLY: Op 1 speech bubble from Smagol Magpie, the bird that steals the camshaft sensor. */
+function drawSmagolBubble(
+  ctx: CanvasRenderingContext2D,
+  L: Layout,
+  t: number,
+  t0: number,
+  t1: number,
+) {
+  const P = L.portrait;
+  const fadeIn = Math.min(1, (t - t0) / 0.18);
+  const fadeOut = Math.min(1, (t1 - t) / 0.25);
+  const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+  const pop = 0.85 + 0.15 * ease(fadeIn);
+  const text = "Do-di-doda-di-DI! A camshaft position sensor! I've always wanted one!";
+  const name = "SMAGOL MAGPIE";
+  const fs = P ? 23 : 27;
+  const nfs = P ? 14 : 16;
+  const padX = P ? 16 : 22;
+  const padY = P ? 12 : 12;
+  const lh = fs + 6;
+  ctx.save();
+  ctx.font = `800 ${fs}px "Segoe UI", sans-serif`;
+  const maxTextW = P ? L.W - 28 - padX * 2 : 560;
+  const lines = wrapText(ctx, text, maxTextW);
+  let textW = 0;
+  for (const ln of lines) textW = Math.max(textW, ctx.measureText(ln).width);
+  ctx.font = `900 ${nfs}px "Segoe UI", sans-serif`;
+  const nameW = ctx.measureText(name).width + 18;
+  const bw = Math.min(L.W - 24, Math.max(textW, nameW) + padX * 2);
+  const bh = padY * 2 + lines.length * lh + 2;
+  // Landscape: upper right sky, clear of the van and the pair running in on the left.
+  // Portrait: top of the sky under the kicker bar, above the escort flock.
+  const bx = P ? (L.W - bw) / 2 : L.W - bw - 22;
+  const by = L.barH + (P ? 22 : 18);
+  ctx.globalAlpha = alpha;
+  ctx.translate(bx + bw / 2, by + bh / 2);
+  ctx.scale(pop, pop);
+  ctx.translate(-(bx + bw / 2), -(by + bh / 2));
+  const r = 16;
+  ctx.beginPath();
+  ctx.moveTo(bx + r, by);
+  ctx.lineTo(bx + bw - r, by);
+  ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
+  ctx.lineTo(bx + bw, by + bh - r);
+  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
+  // tail points down toward where Smagol flies off with the sensor
+  const tailX = P ? bx + bw * 0.66 : bx + bw * 0.78;
+  ctx.lineTo(tailX + 16, by + bh);
+  ctx.lineTo(tailX + 26, by + bh + (P ? 22 : 20));
+  ctx.lineTo(tailX - 8, by + bh);
+  ctx.lineTo(bx + r, by + bh);
+  ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+  ctx.lineTo(bx, by + r);
+  ctx.quadraticCurveTo(bx, by, bx + r, by);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(255, 250, 240, 0.96)";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#1a0a2e";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#22e0ff";
+  ctx.stroke();
+  // name tag sitting on the top edge
+  const nh = nfs + 8;
+  const nx = bx + 14;
+  const ny = by - nh / 2;
+  ctx.beginPath();
+  ctx.roundRect(nx, ny, nameW, nh, nh / 2);
+  ctx.fillStyle = "#1a0a2e";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#22e0ff";
+  ctx.stroke();
+  ctx.font = `900 ${nfs}px "Segoe UI", sans-serif`;
+  ctx.fillStyle = "#7df3ff";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(name, nx + 9, ny + nh / 2 + 1);
+  ctx.font = `800 ${fs}px "Segoe UI", sans-serif`;
+  ctx.fillStyle = "#1a0a2e";
+  ctx.textAlign = "center";
+  lines.forEach((ln, i) => {
+    ctx.fillText(ln, bx + bw / 2, by + padY + lh * i + lh / 2 + 1);
+  });
+  ctx.restore();
 }
 
 export function hitSkip(L: Layout, x: number, y: number) {
